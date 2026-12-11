@@ -1,6 +1,12 @@
 //! Faithful pure-Rust reconstruction of bin/xbps-remove/main.c
 //! (plus exec_transaction() & helpers from bin/xbps-install/{transaction,util,question}.c)
 
+
+// NulaOS: alocador mimalloc (feature "mimalloc", desligada por padrão)
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static NULA_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod clean_cache;
 mod xbps_impl;
 

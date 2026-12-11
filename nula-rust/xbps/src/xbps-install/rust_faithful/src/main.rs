@@ -3,6 +3,12 @@
 //! Same command line as bin/xbps-install/main.c:
 //!   xbps-install [OPTIONS] [PKGNAME...]
 
+
+// NulaOS: alocador mimalloc (feature "mimalloc", desligada por padrão)
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static NULA_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use xbps_install::cli;
 use xbps_install::install::{Installer, InstallOptions};
 use xbps_install::Handle;

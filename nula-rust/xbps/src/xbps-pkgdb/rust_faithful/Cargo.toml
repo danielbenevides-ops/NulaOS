@@ -1,0 +1,25 @@
+[package]
+name = "xbps-pkgdb"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful pure-Rust reconstruction of Void Linux xbps-pkgdb (void-linux/xbps b834536)"
+license = "BSD-2-Clause"
+
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
+[dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
+plist = "1.3"
+sha2 = "0.10"
+
+[[bin]]
+name = "xbps-pkgdb"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2

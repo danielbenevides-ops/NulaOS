@@ -7,6 +7,8 @@ license = "BSD-2-Clause"
 repository = "https://github.com/rustos/rustos"
 
 [dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
 # FFI bindings to libxbps live in the local `src/xbps.rs` module.
 # (The former external `xbps` path crate was never created and is redundant.)
 
@@ -65,6 +67,8 @@ xbps-depgraph = { path = "../../xbps-depgraph" }
 
 [features]
 default = ["use-xbps-ffi"]
+# mimalloc opcional (--features mimalloc); ver nota no xbps-query
+mimalloc = ["dep:mimalloc"]
 use-xbps-ffi = []
 
 [dev-dependencies]

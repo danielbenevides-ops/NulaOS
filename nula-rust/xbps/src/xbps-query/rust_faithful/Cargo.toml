@@ -5,7 +5,15 @@ edition = "2021"
 description = "Faithful pure-Rust reconstruction of Void Linux xbps-query (upstream void-linux/xbps b834536)"
 license = "BSD-2-Clause"
 
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
 # pure-Rust only: no libxbps, no libarchive, no openssl
 plist = { version = "1.3", features = ["serde"] }
 regex = "1"
@@ -18,8 +26,8 @@ walkdir = "2"
 tempfile = "3"
 sha2 = "0.10"
 hex = "0.4"
-# reading <arch>-repodata (zstd-compressed tar), pure Rust
-ruzstd = "0.9"
+# reading <arch>-repodata (zstd-compressed tar): libzstd via crate zstd (NulaOS: 2,5x mais rápido que ruzstd)
+zstd = "0.13"
 tar = { version = "0.4", default-features = false }
 
 # Shared infrastructure from xbps-pkgdb

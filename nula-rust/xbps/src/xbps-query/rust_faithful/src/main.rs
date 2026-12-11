@@ -1,6 +1,12 @@
 //! xbps-query — XBPS utility to query for package and repository information
 //! Faithful pure-Rust reconstruction of Void Linux xbps-query (upstream void-linux/xbps b834536)
 
+
+// NulaOS: alocador mimalloc (feature "mimalloc", desligada por padrão)
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static NULA_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod cli;
 mod error;
 mod pkgdb;

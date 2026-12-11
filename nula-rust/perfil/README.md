@@ -21,8 +21,9 @@ tudo ligado por uma chave no `etc/conf` do xbps-src.
   - `xbps-src`: passa essas chaves pra dentro do chroot
   - `common/build-profiles/x86_64.sh`: `-march` no nível escolhido pra C/C++
   - `common/build-helper/rust.sh`: perfil fixo pra todo pacote cargo
-  - `common/build-style/cargo.sh`: se o template tiver `nula_pgo_carga`, o build passa pelo `nula-build`
+  - `common/build-style/cargo.sh`: se o template tiver `nula_pgo_carga` (PGO) ou `nula_enxuto=yes` (modo enxuto), o build passa pelo `nula-build`
   - `common/environment/build-style/cargo.sh`: puxa `nula-build` e `llvm` (e `llvm-bolt`) como hostmakedepends
+- `nula-build --enxuto`: modo pra binário frio (build-std + panic immediate-abort + opt-level s + strip), no rustc estável. Nas 16 do xbps: −44% de tamanho. Detalhes em `../APLICADAS.md`.
 - `xbps-src/srcpkgs/nula-build/template`: pacote do próprio driver.
 - `xbps-src/exemplo-uutils-pgo.template`: as 2 linhas que um template precisa pra ganhar PGO/BOLT.
 - `bench/`: números brutos (hyperfine) e o script que gerou.

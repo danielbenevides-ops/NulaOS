@@ -1,0 +1,60 @@
+[package]
+name = "xbps-fetch"
+version = "0.1.0"
+edition = "2021"
+description = "XBPS file fetcher - HTTP/HTTPS/FTP with resume, SHA256 and signature verification"
+license = "BSD-2-Clause"
+repository = "https://github.com/void-linux/xbps"
+
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
+[dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
+# HTTP client
+reqwest = { version = "0.12", features = ["blocking", "rustls-tls", "cookies", "gzip", "brotli", "deflate", "json", "stream", "trust-dns", "rustls-tls-native-roots"] }
+
+# Alternative: ureq for simpler blocking HTTP
+# ureq = { version = "2.7", features = ["json", "rustls", "cookies", "charset", "gzip", "brotli", "deflate", "socks", "trust-dns"] }
+
+# Cryptography
+ring = "0.17"
+sha2 = "0.10"
+base64 = "0.22"
+rsa = { version = "0.9", features = ["pem", "sha2"] }
+
+# CLI
+clap = { version = "4.5", features = ["derive", "env", "help", "usage", "wrap_help"] }
+
+# Logging
+log = "0.4"
+env_logger = "0.10"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Utilities
+thiserror = "1.0"
+humantime = "2.1"
+indicatif = "0.17"
+url = "2.5"
+hex = "0.4"
+rand = "0.8"
+
+[[bin]]
+name = "xbps-fetch"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+strip = true
+
+[dev-dependencies]
+tempfile = "3"

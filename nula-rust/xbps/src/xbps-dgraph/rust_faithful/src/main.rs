@@ -3,6 +3,12 @@
 //! Faithful Rust reconstruction of the C implementation from void-linux/xbps.
 //! Preserves all behavior, interfaces, and error semantics.
 
+
+// NulaOS: alocador mimalloc (feature "mimalloc", desligada por padrão)
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static NULA_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use clap::Parser;
 use log::{error, info};
 use std::path::PathBuf;

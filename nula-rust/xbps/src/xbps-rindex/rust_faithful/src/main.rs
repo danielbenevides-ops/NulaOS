@@ -3,6 +3,12 @@
 //! Rust reconstruction of bin/xbps-rindex from void-linux/xbps.
 //! Same command line and exit codes as the C tool.
 
+
+// NulaOS: alocador mimalloc (feature "mimalloc", desligada por padrão)
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static NULA_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use std::path::PathBuf;
 use std::process;
 

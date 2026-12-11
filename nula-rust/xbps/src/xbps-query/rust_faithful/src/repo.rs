@@ -297,22 +297,27 @@ fn conf_repositories(rootdir: &str, confdir: Option<&str>) -> Vec<String> {
     out
 }
 
+/// Abre um arquivo que pode estar comprimido com zstd e devolve um leitor em fluxo.
+/// NulaOS: libzstd via crate zstd (~2,5x mais rápido que o ruzstd) e sem carregar o
+/// arquivo inteiro nem o tar descomprimido na memória.
+fn open_maybe_zstd(path: &str) -> Option<Box<dyn std::io::Read>> {
+    use std::io::{BufRead, BufReader};
+    let mut f = BufReader::with_capacity(1 << 16, std::fs::File::open(path).ok()?);
+    let is_zstd = f.fill_buf().ok()?.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]);
+    if is_zstd {
+        Some(Box::new(zstd::stream::read::Decoder::with_buffer(f).ok()?))
+    } else {
+        Some(Box::new(f))
+    }
+}
+
 /// Read index.plist, stage.plist and index-meta.plist from a repodata archive.
 fn read_repodata(path: &str) -> Option<(plist::Dictionary, plist::Dictionary, plist::Dictionary)> {
     use std::io::Read;
-    let raw = std::fs::read(path).ok()?;
-    let tar_data = if raw.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
-        let mut dec = ruzstd::decoding::StreamingDecoder::new(&raw[..]).ok()?;
-        let mut out = Vec::new();
-        dec.read_to_end(&mut out).ok()?;
-        out
-    } else {
-        raw
-    };
+    let mut ar = tar::Archive::new(open_maybe_zstd(path)?);
     let mut index = plist::Dictionary::new();
     let mut stage = plist::Dictionary::new();
     let mut meta = plist::Dictionary::new();
-    let mut ar = tar::Archive::new(&tar_data[..]);
     for entry in ar.entries().ok()? {
         let mut entry = entry.ok()?;
         let name = entry.path().ok()?.to_string_lossy().trim_start_matches("./").to_string();
@@ -372,16 +377,9 @@ fn rekey_by_pkgver(d: plist::Dictionary, uri: &str) -> plist::Dictionary {
 /// Read a member (e.g. "files.plist") of a binary package as a dictionary.
 pub fn binpkg_plist(path: &str, member: &str) -> Option<plist::Dictionary> {
     use std::io::Read;
-    let raw = std::fs::read(path).ok()?;
-    let tar_data = if raw.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
-        let mut dec = ruzstd::decoding::StreamingDecoder::new(&raw[..]).ok()?;
-        let mut out = Vec::new();
-        dec.read_to_end(&mut out).ok()?;
-        out
-    } else {
-        raw
-    };
-    let mut ar = tar::Archive::new(&tar_data[..]);
+    // lê em fluxo e para no membro pedido: o files.plist fica no começo do .xbps,
+    // então não precisa descomprimir o pacote inteiro
+    let mut ar = tar::Archive::new(open_maybe_zstd(path)?);
     for entry in ar.entries().ok()? {
         let mut entry = entry.ok()?;
         let name = entry.path().ok()?.to_string_lossy().trim_start_matches("./").to_string();

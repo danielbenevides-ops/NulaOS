@@ -41,7 +41,7 @@ diff --git a/common/build-style/cargo.sh b/common/build-style/cargo.sh
 index 94449ca..5e5856c 100644
 --- a/common/build-style/cargo.sh
 +++ b/common/build-style/cargo.sh
-@@ -6,6 +6,17 @@ do_build() {
+@@ -6,6 +6,26 @@ do_build() {
  	: ${make_cmd:=cargo auditable}
  	: ${make_verbose:=-v}
  
@@ -56,6 +56,15 @@ index 94449ca..5e5856c 100644
 +		return
 +	fi
 +
++	# NulaOS: binário frio (template com nula_enxuto=yes): std recompilada junto,
++	# panic immediate-abort, opt-level s e strip; ~40% menor e mesma velocidade.
++	if [ "$XBPS_NULA" = yes ] && [ -n "$nula_enxuto" ] && [ -z "$CROSS_BUILD" ]; then
++		NULA_CARGO="${make_cmd}" nula-build --enxuto --sem-perfil -- \
++			${XBPS_VERBOSE+${make_verbose}} --release --locked --target ${RUST_TARGET} \
++			${configure_args} ${make_build_args}
++		return
++	fi
++
  	${make_cmd} build ${XBPS_VERBOSE+${make_verbose}} --release --locked --target ${RUST_TARGET} \
   		${configure_args} ${make_build_args}
  }
@@ -63,7 +72,7 @@ diff --git a/common/environment/build-style/cargo.sh b/common/environment/build-
 index 473750c..df3e1fc 100644
 --- a/common/environment/build-style/cargo.sh
 +++ b/common/environment/build-style/cargo.sh
-@@ -9,3 +9,12 @@ if [ "$CROSS_BUILD" ]; then
+@@ -9,3 +9,18 @@ if [ "$CROSS_BUILD" ]; then
  fi
  
  build_helper+=" rust"
@@ -75,6 +84,12 @@ index 473750c..df3e1fc 100644
 +	if [ "$XBPS_NULA_BOLT" = yes ]; then
 +		hostmakedepends+=" llvm-bolt"
 +	fi
++fi
++
++# NulaOS: modo enxuto (nula_enxuto=yes no template) precisa do nula-build e do
++# código-fonte da std da mesma versão do rustc
++if [ "$XBPS_NULA" = yes ] && [ -n "$nula_enxuto" ] && [ -z "$CROSS_BUILD" ]; then
++	hostmakedepends+=" nula-build rust-src"
 +fi
 diff --git a/etc/defaults.conf b/etc/defaults.conf
 index 8cb02c6..fce453b 100644

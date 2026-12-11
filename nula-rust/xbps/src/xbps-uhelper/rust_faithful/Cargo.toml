@@ -6,7 +6,15 @@ description = "Faithful Rust reconstruction of xbps-uhelper - XBPS user helper u
 license = "BSD-2-Clause"
 repository = "https://github.com/rustos/rustos"
 
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
 libc = "0.2"
 clap = { version = "4", features = ["derive", "cargo"] }
 thiserror = "1.0"

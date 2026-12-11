@@ -1,0 +1,28 @@
+[package]
+name = "xbps-checkvers"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful pure-Rust reconstruction of Void Linux xbps-checkvers (xbps b834536)"
+license = "BSD-2-Clause"
+
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
+[dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
+plist = "1"
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+zstd = "0.13"
+lzma-rs = "0.3"
+
+[[bin]]
+name = "xbps-checkvers"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2

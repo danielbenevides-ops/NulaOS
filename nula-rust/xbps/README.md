@@ -5,7 +5,7 @@ Resumão: **as 16 ferramentas compilam** com `cargo build --release` (Rust stabl
 ## O que tem nesta pasta
 
 ```
-bin/                 os 16 binários release (a pasta é noexec, então copie pra outro lugar antes de rodar)
+bin/                 os 16 binários (perfil Nula fixo, sem símbolos; a pasta é noexec, então copie pra outro lugar antes de rodar)
 src/xbps-depgraph/   crate compartilhado NOVO (grafo de deps, versão dewey, pkgpattern_match, fulldeptree)
 src/xbps-rindex/     \
 src/xbps-dgraph/      |
@@ -123,7 +123,7 @@ Também cruzei as ferramentas, Rust com C:
 ## O que ainda é diferente do C
 
 Coisas que vi comparando os logs:
-1. **Tamanho do .xbps**: o xbps-create em Rust gera pacotes de ~984 bytes, contra 688 no C, porque o zstd em Rust puro (ruzstd) só tem o nível mais rápido. Os pacotes funcionam, mas `filename-size` e `filename-sha256` mudam.
+1. **Tamanho do .xbps**: resolvido em 11/12 (zstd nível 9 como o C): 686 bytes no Rust, 688 no C. Ver `../APLICADAS.md`.
 2. **Espaço livre no disco**:
    - O C calcula `f_bfree*f_bsize` e mostra 237GB aqui.
    - O install em Rust copia esse jeito (237GB).

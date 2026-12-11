@@ -1,0 +1,35 @@
+[package]
+name = "xbps-fbulk"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful Rust reconstruction of xbps-fbulk - XBPS fast bulk build utility"
+license = "BSD-2-Clause"
+repository = "https://github.com/rustos/rustos"
+
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
+[dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
+libc = "0.2"
+clap = { version = "4", features = ["derive", "cargo"] }
+thiserror = "1.0"
+anyhow = "1.0"
+env_logger = "0.10"
+log = "0.4"
+walkdir = "2"
+tempfile = "3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+tempfile = "3"
+predicates = "3"
+
+[[bin]]
+name = "xbps-fbulk"
+path = "src/main.rs"

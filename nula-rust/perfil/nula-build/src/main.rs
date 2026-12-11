@@ -5,6 +5,8 @@
 //!   2. PGO: compila instrumentado, roda a carga de treino, junta o perfil, recompila com ele
 //!   3. BOLT: reordena o binário final com dados de uma segunda rodada da carga (modo instrumentado,
 //!      não precisa de perf)
+//!   ou, no lugar de 2 e 3, o modo enxuto (--enxuto) pra binário frio: recompila a std junto
+//!   (build-std), panic=immediate-abort (sem código de unwind nem mensagem), opt-level s e strip.
 //!
 //! Uso:
 //!   nula-build [opções] -- <argumentos do `cargo build`>
@@ -14,8 +16,13 @@
 //!   --bins a,b          quais binários otimizar com BOLT (padrão: todos os executáveis da pasta release)
 //!   --nivel x86-64-v3   nível de CPU (padrão: $NULA_NIVEL ou x86-64-v3)
 //!   --sem-perfil        não força o perfil fixo (usa o do Cargo.toml do projeto)
+//!   --enxuto            binário frio: build-std + panic immediate-abort + opt-level s + strip.
+//!                       Usa o rustc estável com RUSTC_BOOTSTRAP=1 (precisa do rust-src da mesma
+//!                       versão); NULA_NIGHTLY=1 desliga o RUSTC_BOOTSTRAP (pra quem já usa nightly).
+//!                       Não combina com --pgo: o que é quente vai de PGO, o que é frio vai enxuto.
 //! Variáveis: NULA_CARGO (padrão "cargo"; no xbps-src vira "cargo auditable"),
-//!   NULA_PROFDATA (llvm-profdata, tem que bater com o LLVM do rustc), NULA_BOLT (llvm-bolt).
+//!   NULA_PROFDATA (llvm-profdata, tem que bater com o LLVM do rustc), NULA_BOLT (llvm-bolt),
+//!   NULA_OPT (opt-level do modo enxuto; padrão "s").
 
 use std::env;
 use std::fs;
@@ -28,6 +35,7 @@ struct Opts {
     bins: Vec<String>,
     nivel: String,
     perfil: bool,
+    enxuto: bool,
     cargo_args: Vec<String>,
 }
 
@@ -47,6 +55,7 @@ fn parse() -> Opts {
         bins: vec![],
         nivel: env::var("NULA_NIVEL").unwrap_or_else(|_| "x86-64-v3".into()),
         perfil: true,
+        enxuto: false,
         cargo_args: vec![],
     };
     let mut it = env::args().skip(1);
@@ -65,8 +74,9 @@ fn parse() -> Opts {
             }
             "--nivel" => o.nivel = it.next().unwrap_or_else(|| die("--nivel precisa de um valor")),
             "--sem-perfil" => o.perfil = false,
+            "--enxuto" => o.enxuto = true,
             "-h" | "--help" => {
-                println!("uso: nula-build [--pgo CMD] [--bolt] [--bins a,b] [--nivel N] [--sem-perfil] -- <args do cargo build>");
+                println!("uso: nula-build [--pgo CMD] [--bolt] [--bins a,b] [--nivel N] [--sem-perfil] [--enxuto] -- <args do cargo build>");
                 exit(0)
             }
             "--" => {
@@ -79,7 +89,41 @@ fn parse() -> Opts {
     if o.bolt && o.pgo.is_none() {
         die("--bolt precisa de --pgo (a mesma carga de treino serve pros dois)");
     }
+    if o.enxuto {
+        if o.pgo.is_some() {
+            die("--enxuto não combina com --pgo: binário quente vai de PGO, binário frio vai enxuto");
+        }
+        // build-std exige --target explícito; se não veio, usa o da máquina
+        if cargo_opt(&o.cargo_args, "--target").is_none() && env::var("CARGO_BUILD_TARGET").is_err() {
+            o.cargo_args.push("--target".into());
+            o.cargo_args.push(host_triple());
+        }
+        checa_rust_src();
+    }
     o
+}
+
+/// Triple da máquina, tirado do `rustc -vV`.
+fn host_triple() -> String {
+    let out = Command::new("rustc").arg("-vV").output().unwrap_or_else(|e| die(&format!("rustc -vV: {e}")));
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .find_map(|l| l.strip_prefix("host: ").map(str::to_string))
+        .unwrap_or_else(|| die("não achei o host no rustc -vV"))
+}
+
+/// O build-std recompila a std a partir do código-fonte dela (rust-src), que tem que ser da
+/// mesma versão do rustc. Sem ele o cargo falha com uma mensagem confusa, então avisa antes.
+fn checa_rust_src() {
+    let Ok(out) = Command::new("rustc").args(["--print", "sysroot"]).output() else { return };
+    let sysroot = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let lib = Path::new(&sysroot).join("lib/rustlib/src/rust/library/std");
+    if !lib.exists() {
+        die(&format!(
+            "--enxuto precisa do código-fonte da std em {} (rustup: `rustup component add rust-src`; Void: pacote rust-src)",
+            lib.display()
+        ));
+    }
 }
 
 /// Valor de uma opção do cargo, aceitando `--opt valor` e `--opt=valor`.
@@ -129,7 +173,19 @@ fn cargo(o: &Opts, extra_rustflags: &str, what: &str) {
     c.args(&o.cargo_args);
 
     let mut rf = env::var("RUSTFLAGS").unwrap_or_default();
-    if o.perfil {
+    if o.enxuto {
+        c.args(["-Z", "build-std=std,panic_abort", "-Z", "panic-immediate-abort"]);
+        if env::var("NULA_NIGHTLY").map(|v| v != "1").unwrap_or(true) {
+            // libera os -Z no rustc estável; é o mesmo mecanismo que o próprio Rust usa pra se compilar
+            c.env("RUSTC_BOOTSTRAP", "1");
+        }
+        c.env("CARGO_PROFILE_RELEASE_OPT_LEVEL", env::var("NULA_OPT").unwrap_or_else(|_| "s".into()))
+            .env("CARGO_PROFILE_RELEASE_LTO", "fat")
+            .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1")
+            .env("CARGO_PROFILE_RELEASE_PANIC", "immediate-abort")
+            .env("CARGO_PROFILE_RELEASE_STRIP", "true");
+        rf.push_str(&format!(" -C target-cpu={}", o.nivel));
+    } else if o.perfil {
         c.env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "3")
             .env("CARGO_PROFILE_RELEASE_LTO", "fat")
             .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1")
@@ -210,7 +266,8 @@ fn main() {
     let abs = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
 
     let Some(carga) = o.pgo.clone() else {
-        cargo(&o, "", "compilando com o perfil Nula");
+        let what = if o.enxuto { "compilando no modo enxuto (build-std + immediate-abort)" } else { "compilando com o perfil Nula" };
+        cargo(&o, "", what);
         return;
     };
 

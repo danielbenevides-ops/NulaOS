@@ -5,7 +5,15 @@ edition = "2021"
 description = "Faithful pure-Rust reconstruction of Void Linux xbps-install (upstream b834536)"
 license = "BSD-2-Clause"
 
+[features]
+# mimalloc: opcional (cargo build --features mimalloc). Medido: só compensa no xbps-query -s em
+# repositório grande (1,4x); no install e no create a RAM mais que dobra e não fica mais rápido.
+default = []
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+# NulaOS: mimalloc opcional (só com --features mimalloc)
+mimalloc = { version = "0.1", default-features = false, optional = true }
 plist = "1.7"
 tar = "0.4"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
