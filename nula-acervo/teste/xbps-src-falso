@@ -1,0 +1,37 @@
+#!/bin/sh
+# xbps-src de mentira, só pro teste do acervo (o mirror do Void é bloqueado na
+# máquina de teste). "Compila" gerando um .xbps com xbps-create a partir do
+# template: um /usr/bin/<nome> que imprime nome e versão. Respeita -r <subrepo>
+# e compila antes as dependências que vieram do Acervo, como o de verdade faz.
+set -e
+cd "$(dirname "$0")"
+sub=
+if [ "$1" = -r ]; then sub=$2; shift 2; fi
+[ "$1" = pkg ] || { echo "xbps-src-falso: só sei 'pkg'" >&2; exit 1; }
+repo=hostdir/binpkgs/$sub
+mkdir -p "$repo"
+compila() {
+	local t v r d deps dstr dest dep
+	t=srcpkgs/$1/template
+	v=$(sed -n 's/^version=//p' "$t"); r=$(sed -n 's/^revision=//p' "$t")
+	d=$(sed -n 's/^short_desc="\(.*\)"/\1/p' "$t")
+	deps=$(sed -n 's/^depends="\(.*\)"/\1/p' "$t")
+	dstr=
+	for dep in $deps; do
+		if grep -qx "$dep" .acervo-copiados 2>/dev/null; then compila "$dep"; fi
+		dstr="$dstr $dep>=0"
+	done
+	dest=$(mktemp -d)
+	mkdir -p "$dest/usr/bin"
+	printf '#!/bin/sh\necho "%s %s"\n' "$1" "$v" >"$dest/usr/bin/$1"
+	chmod 755 "$dest/usr/bin/$1"
+	echo "=> $1-${v}_$r: compilando (falso)"
+	if [ -n "$dstr" ]; then
+		(cd "$repo" && xbps-create -A x86_64 -n "$1-${v}_$r" -s "$d" -D "${dstr# }" "$dest")
+	else
+		(cd "$repo" && xbps-create -A x86_64 -n "$1-${v}_$r" -s "$d" "$dest")
+	fi
+	xbps-rindex -a "$repo/$1-${v}_$r.x86_64.xbps" >/dev/null
+	rm -rf "$dest"
+}
+compila "$2"

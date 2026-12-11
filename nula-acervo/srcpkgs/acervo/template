@@ -1,0 +1,25 @@
+# Template file for 'acervo'
+pkgname=acervo
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: pacotes mantidos por usuários (templates xbps-src), estilo yay"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+depends="git xtools"
+conf_files="/etc/acervo.conf"
+# Ainda não testado num xbps-src de verdade (mirror do Void bloqueado na nuvem).
+# Fonte local em ../../nula-acervo; compila com o perfil Nula.
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-acervo/acervo/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vconf ${FILESDIR}/../../../nula-acervo/files/acervo.conf
+	vdoc ${FILESDIR}/../../../nula-acervo/README.md
+	vdoc ${FILESDIR}/../../../nula-acervo/ENVIAR.md
+	vdoc ${FILESDIR}/../../../nula-acervo/REVISAR.md
+}

@@ -1,0 +1,16 @@
+# Template file for 'mangojuice'
+# Convertido do AUR (mangojuice 0.9.0-1) com `acervo aur` e revisado à mão.
+# Falta só o checksum: rode `xgensum -i mangojuice` numa máquina com internet.
+pkgname=mangojuice
+version=0.9.0
+revision=1
+build_style=meson
+hostmakedepends="pkg-config meson vala glib-devel gettext"
+makedepends="glib-devel gtk4-devel libadwaita-devel libgee-devel pango-devel fontconfig-devel"
+depends="hicolor-icon-theme MangoHud"
+short_desc="A convenient alternative to GOverlay for configuring MangoHud"
+maintainer="dani"
+license="GPL-3.0-or-later"
+homepage="https://github.com/radiolamp/mangojuice"
+distfiles="https://github.com/radiolamp/mangojuice/archive/refs/tags/${version}.tar.gz"
+checksum=REVISAR_rode_xgensum

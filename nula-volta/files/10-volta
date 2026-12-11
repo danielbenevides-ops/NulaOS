@@ -1,0 +1,5 @@
+#!/bin/sh
+# NulaOS: gancho do xbps-install. Tira um ponto de volta (snapshot btrfs)
+# antes de instalar/atualizar/remover. Em raiz que não é btrfs não faz nada.
+command -v volta >/dev/null 2>&1 || exit 0
+exec volta --raiz "${XBPS_GANCHO_RAIZ:-/}" auto "xbps: ${XBPS_GANCHO_PACOTES}"

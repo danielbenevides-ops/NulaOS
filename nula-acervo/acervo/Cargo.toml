@@ -1,0 +1,16 @@
+[package]
+name = "acervo"
+version = "0.1.0"
+edition = "2021"
+description = "NulaOS: ajudante do Acervo (repositório de templates xbps-src mantido por usuários), estilo yay/paru"
+license = "MIT"
+
+# Sem dependências: o git, o xbps-src e o xbps-install fazem o trabalho pesado.
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

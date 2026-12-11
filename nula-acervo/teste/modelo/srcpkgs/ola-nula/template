@@ -1,0 +1,12 @@
+# Template file for 'ola-nula'
+pkgname=ola-nula
+version=1.0
+revision=1
+build_style=gnu-makefile
+depends="libola-nula"
+short_desc="Programa de teste do Acervo"
+maintainer="Teste <teste@nulaos.local>"
+license="MIT"
+homepage="https://nulaos.local"
+distfiles="https://nulaos.local/ola-${version}.tar.gz"
+checksum=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

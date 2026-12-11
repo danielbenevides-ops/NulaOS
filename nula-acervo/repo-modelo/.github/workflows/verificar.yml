@@ -1,0 +1,27 @@
+# Roda o lint do acervo em cada template mudado no PR.
+# AINDA NÃO TESTADO: escrito sem acesso a um runner.
+name: verificar
+on:
+  pull_request:
+    paths: ["srcpkgs/**"]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: compila o acervo
+        run: cargo build --release --manifest-path ferramentas/acervo/Cargo.toml
+      - name: verifica os templates mudados
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          mudados=$(git diff --name-only "$base"...HEAD -- srcpkgs | cut -d/ -f2 | sort -u)
+          falhou=0
+          for p in $mudados; do
+            [ -d "srcpkgs/$p" ] || continue
+            ferramentas/acervo/target/release/acervo verificar "srcpkgs/$p" || falhou=1
+          done
+          exit $falhou

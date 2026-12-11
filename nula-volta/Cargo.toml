@@ -1,0 +1,20 @@
+[package]
+name = "nula-volta"
+version = "0.1.0"
+edition = "2021"
+description = "NulaOS: pontos de volta (snapshots btrfs) antes de cada instalação, e volta com um comando"
+license = "MIT"
+
+# Sem dependências e sem btrfs-progs: fala direto com o kernel (ioctl).
+[dependencies]
+
+[[bin]]
+name = "volta"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

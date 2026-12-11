@@ -1,0 +1,23 @@
+# Template file for 'nula-volta'
+pkgname=nula-volta
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: pontos de volta (btrfs) antes de cada instalação, e volta com um comando"
+maintainer="dani"
+license="MIT"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+conf_files="/etc/nula/volta.conf"
+# Precisa do xbps-install em Rust do NulaOS (ele roda os ganchos de
+# /usr/libexec/xbps-ganchos/antes). Ainda não testado num xbps-src de verdade.
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-volta/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vinstall ${FILESDIR}/../../../nula-volta/files/volta.conf 644 etc/nula
+	vinstall ${FILESDIR}/../../../nula-volta/files/10-volta 755 usr/libexec/xbps-ganchos/antes
+	vdoc ${FILESDIR}/../../../nula-volta/README.md
+}

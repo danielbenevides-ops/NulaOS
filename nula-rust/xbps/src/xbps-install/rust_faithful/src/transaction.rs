@@ -243,6 +243,10 @@ impl<'a> TransactionExecutor<'a> {
             metas.push(crate::unpack::read_package_meta(path)?);
         }
 
+        // NulaOS: ganchos "antes" (ex.: ponto de volta btrfs), depois de verificar
+        // os pacotes e antes de mexer em qualquer arquivo
+        self.rodar_ganchos_antes(&items, &remove_items);
+
         // removals happen before unpacking, like in libxbps
         for item in &remove_items {
             self.process_remove(item)?;
@@ -401,6 +405,38 @@ impl<'a> TransactionExecutor<'a> {
     }
     
     /// Verify package checksum
+    /// NulaOS: roda os executáveis de `<raiz>/usr/libexec/xbps-ganchos/antes/` em ordem.
+    /// Só na raiz de verdade (`-r /`), pra não disparar dentro do masterdir do xbps-src.
+    /// Gancho que falha só gera aviso: nunca impede a instalação.
+    /// `NULA_VOLTA=0` desliga; `XBPS_GANCHOS=1` liga mesmo com `-r` (testes).
+    fn rodar_ganchos_antes(&self, items: &[(TransactionItem, bool)], removes: &[TransactionItem]) {
+        let forcar = std::env::var("XBPS_GANCHOS").as_deref() == Ok("1");
+        if (self.handle.rootdir != "/" && !forcar) || std::env::var("NULA_VOLTA").as_deref() == Ok("0") {
+            return;
+        }
+        if items.is_empty() && removes.is_empty() {
+            return;
+        }
+        let dir = std::path::Path::new(&self.handle.rootdir).join("usr/libexec/xbps-ganchos/antes");
+        let Ok(rd) = std::fs::read_dir(&dir) else { return };
+        let mut ganchos: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+        ganchos.sort();
+        let mut resumo: Vec<String> = items.iter().map(|(i, _)| i.pkgver.clone()).collect();
+        resumo.extend(removes.iter().map(|i| format!("-{}", i.pkgver)));
+        let resumo = resumo.join(" ");
+        for g in ganchos {
+            let st = std::process::Command::new(&g)
+                .env("XBPS_GANCHO_RAIZ", &self.handle.rootdir)
+                .env("XBPS_GANCHO_PACOTES", &resumo)
+                .status();
+            match st {
+                Ok(s) if s.success() => {}
+                Ok(s) => eprintln!("aviso: gancho {} saiu com {s}", g.display()),
+                Err(e) => eprintln!("aviso: gancho {} não rodou: {e}", g.display()),
+            }
+        }
+    }
+
     fn verify_checksum(&self, pkg_path: &PathBuf, pkgver: &str) -> Result<()> {
         if let Some(pkg) = self.repo_data.packages.get(pkgver) {
             let expected = &pkg.sha256;
