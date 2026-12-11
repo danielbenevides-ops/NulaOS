@@ -1,5 +1,5 @@
 diff --git a/common/build-helper/rust.sh b/common/build-helper/rust.sh
-index 4ec6ff4..3a2977d 100644
+index 4ec6ff44..3a2977d3 100644
 --- a/common/build-helper/rust.sh
 +++ b/common/build-helper/rust.sh
 @@ -33,6 +33,17 @@ fi
@@ -21,7 +21,7 @@ index 4ec6ff4..3a2977d 100644
  export PKG_CONFIG_ALLOW_CROSS=1
  
 diff --git a/common/build-profiles/x86_64.sh b/common/build-profiles/x86_64.sh
-index 1986bd6..12d1bcc 100644
+index 1986bd67..12d1bcc7 100644
 --- a/common/build-profiles/x86_64.sh
 +++ b/common/build-profiles/x86_64.sh
 @@ -7,3 +7,12 @@ XBPS_ZIG_TARGET="x86_64-linux-gnu"
@@ -38,7 +38,7 @@ index 1986bd6..12d1bcc 100644
 +	XBPS_TARGET_LDFLAGS="-Wl,-O1,--as-needed"
 +fi
 diff --git a/common/build-style/cargo.sh b/common/build-style/cargo.sh
-index 94449ca..5e5856c 100644
+index 94449caf..525899ee 100644
 --- a/common/build-style/cargo.sh
 +++ b/common/build-style/cargo.sh
 @@ -6,6 +6,26 @@ do_build() {
@@ -68,8 +68,22 @@ index 94449ca..5e5856c 100644
  	${make_cmd} build ${XBPS_VERBOSE+${make_verbose}} --release --locked --target ${RUST_TARGET} \
   		${configure_args} ${make_build_args}
  }
+@@ -19,6 +39,13 @@ do_check() {
+ }
+ 
+ do_install() {
++	# NulaOS: com PGO/BOLT ou modo enxuto o binario otimizado ja esta em target/; cargo install recompilaria do zero
++	if [ "$XBPS_NULA" = yes ] && [ -z "$CROSS_BUILD" ] && { { [ "$XBPS_NULA_PGO" = yes ] && [ -n "$nula_pgo_carga" ]; } || [ -n "$nula_enxuto" ]; }; then
++		for _b in ${nula_bolt_bins:-$pkgname}; do
++			vbin target/${RUST_TARGET}/release/${_b}
++		done
++		return
++	fi
+ 	: ${make_cmd:=cargo auditable}
+ 	: ${make_install_args:=--path .}
+ 	: ${make_verbose:=-v}
 diff --git a/common/environment/build-style/cargo.sh b/common/environment/build-style/cargo.sh
-index 473750c..df3e1fc 100644
+index 473750c7..611cdba4 100644
 --- a/common/environment/build-style/cargo.sh
 +++ b/common/environment/build-style/cargo.sh
 @@ -9,3 +9,18 @@ if [ "$CROSS_BUILD" ]; then
@@ -79,10 +93,10 @@ index 473750c..df3e1fc 100644
 +
 +# NulaOS: PGO/BOLT passam pelo nula-build quando o template define nula_pgo_carga
 +if [ "$XBPS_NULA" = yes ] && [ "$XBPS_NULA_PGO" = yes ] && [ -n "$nula_pgo_carga" ] && [ -z "$CROSS_BUILD" ]; then
-+	# llvm tem que ser da mesma versao do LLVM do rustc (rustc -vV); o nula-build avisa se nao for
-+	hostmakedepends+=" nula-build llvm"
++	# llvm tem que ser da mesma versao do LLVM do rustc (rustc -vV); o rust atual usa LLVM 23
++	hostmakedepends+=" nula-build llvm23"
 +	if [ "$XBPS_NULA_BOLT" = yes ]; then
-+		hostmakedepends+=" llvm-bolt"
++		hostmakedepends+=" llvm-bolt23"
 +	fi
 +fi
 +
@@ -92,7 +106,7 @@ index 473750c..df3e1fc 100644
 +	hostmakedepends+=" nula-build rust-src"
 +fi
 diff --git a/etc/defaults.conf b/etc/defaults.conf
-index 8cb02c6..fce453b 100644
+index 8cb02c67..fce453b0 100644
 --- a/etc/defaults.conf
 +++ b/etc/defaults.conf
 @@ -165,3 +165,12 @@ XBPS_SUCMD="sudo /bin/sh -c"
@@ -109,7 +123,7 @@ index 8cb02c6..fce453b 100644
 +#XBPS_NULA_PGO=yes
 +#XBPS_NULA_BOLT=no
 diff --git a/xbps-src b/xbps-src
-index d235286..7f07531 100755
+index d2352865..7f07531c 100755
 --- a/xbps-src
 +++ b/xbps-src
 @@ -727,7 +727,8 @@ export XBPS_SHUTILSDIR XBPS_CROSSPFDIR XBPS_TRIGGERSDIR \
