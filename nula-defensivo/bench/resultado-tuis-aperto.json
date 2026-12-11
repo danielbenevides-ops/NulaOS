@@ -1,0 +1,90 @@
+[
+ {
+  "nome": "nula-top",
+  "primeira_tela_ms": 10.75,
+  "rss_kib": 1224,
+  "pss_kib": 1216,
+  "travado_kib": 1216,
+  "tecla_mediana_ms": 0.16,
+  "tecla_p95_ms": 0.68,
+  "tecla_max_ms": 2.92,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "nula-top --sem-defesa",
+  "primeira_tela_ms": 7.06,
+  "rss_kib": 592,
+  "pss_kib": 588,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 0.17,
+  "tecla_p95_ms": 1.14,
+  "tecla_max_ms": 560.38,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "top",
+  "primeira_tela_ms": 219.28,
+  "rss_kib": 5652,
+  "pss_kib": 3685,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 2.01,
+  "tecla_p95_ms": 2.85,
+  "tecla_max_ms": 9.6,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "htop",
+  "primeira_tela_ms": 106.57,
+  "rss_kib": 4240,
+  "pss_kib": 1952,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 0.31,
+  "tecla_p95_ms": 4.31,
+  "tecla_max_ms": 19.06,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "nula-top",
+  "primeira_tela_ms": 23.32,
+  "rss_kib": 1228,
+  "pss_kib": 1220,
+  "travado_kib": 1220,
+  "tecla_mediana_ms": 0.14,
+  "tecla_p95_ms": 0.6,
+  "tecla_max_ms": 8.58,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "nula-top --sem-defesa",
+  "primeira_tela_ms": 13.77,
+  "rss_kib": 512,
+  "pss_kib": 508,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 0.14,
+  "tecla_p95_ms": 0.63,
+  "tecla_max_ms": 1.15,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "top",
+  "primeira_tela_ms": 231.69,
+  "rss_kib": 5628,
+  "pss_kib": 3687,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 1.75,
+  "tecla_p95_ms": 2.05,
+  "tecla_max_ms": 4.9,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ },
+ {
+  "nome": "htop",
+  "primeira_tela_ms": 105.36,
+  "rss_kib": 4724,
+  "pss_kib": 2372,
+  "travado_kib": 0,
+  "tecla_mediana_ms": 0.31,
+  "tecla_p95_ms": 4.72,
+  "tecla_max_ms": 9.33,
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB (perto do limite, despeja cache)"
+ }
+]

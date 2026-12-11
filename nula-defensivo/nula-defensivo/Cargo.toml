@@ -1,0 +1,9 @@
+[package]
+name = "nula-defensivo"
+description = "Padrões de arquitetura defensiva mínima pros componentes do NulaOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true

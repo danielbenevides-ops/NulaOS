@@ -1,0 +1,16 @@
+# Atalhos globais do NulaOS (nula-atalhos). Formato parecido com o do sxhkd:
+# uma linha com as teclas, e o comando na linha de baixo, com recuo.
+# Modificadores: super, ctrl, alt, shift. Recarregar: kill -HUP ou rodar de novo.
+# Comando sem | ; & $ < > ` aspas etc. roda direto, sem shell (mais rápido).
+
+super + Return
+    foot
+
+super + d
+    fuzzel
+
+super + l
+    nula-trava -f
+
+ctrl + alt + Delete
+    nula-sos

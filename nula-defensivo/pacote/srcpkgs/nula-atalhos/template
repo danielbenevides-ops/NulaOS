@@ -1,0 +1,25 @@
+# Template file for 'nula-atalhos'
+#
+# Atalhos globais lendo o teclado direto do kernel (evdev), funciona em
+# qualquer compositor Wayland e no console. Estático (musl): não depende de
+# libc.so, igual às ferramentas de emergência do nula-defensivo.
+# ATENÇÃO: quem lê /dev/input/event* vê todas as teclas (inclusive senhas).
+# Rode como seu usuário no grupo input, ou como root com --usuario SEU_NOME.
+pkgname=nula-atalhos
+version=0.1.0
+revision=1
+build_style=cargo
+make_build_args="-p nula-atalhos --target x86_64-unknown-linux-musl"
+hostmakedepends="rust-std-x86_64-unknown-linux-musl"
+short_desc="NulaOS: daemon de atalhos globais via evdev com arquitetura defensiva"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+conf_files="/etc/nula/atalhos"
+do_fetch() {
+	cp -a ${FILESDIR}/src/. ${wrksrc}/
+}
+do_install() {
+	vbin target/x86_64-unknown-linux-musl/release/nula-atalhos
+	vinstall ${FILESDIR}/atalhos 644 etc/nula
+}

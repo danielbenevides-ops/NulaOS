@@ -1,0 +1,30 @@
+# Template file for 'nula-defensivo'
+#
+# Perfil NulaOS (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do
+# toolchain do Nula, igual aos outros pacotes nula-*. Aqui só o que é deste pacote.
+# Binários estáticos (musl) de propósito: ferramenta de emergência não pode
+# depender de libc.so nem do ld.so, que podem estar quebrados ou fora da RAM.
+pkgname=nula-defensivo
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: monitor, matador de OOM e console de emergência com arquitetura defensiva"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+# Código local (ainda sem repositório público): copiar o fonte pra srcpkgs/nula-defensivo/files/src
+# e usar do_fetch, ou publicar e trocar por distfiles + checksum.
+do_fetch() {
+	cp -a ${FILESDIR}/src/. ${wrksrc}/
+}
+make_build_args="--target x86_64-unknown-linux-musl"
+hostmakedepends="rust-std-x86_64-unknown-linux-musl"
+
+do_install() {
+	for b in nula-top nula-oom nula-sos; do
+		vbin target/x86_64-unknown-linux-musl/release/${b}
+	done
+	vsv nula-oom
+	vdoc README.md
+	vdoc COMPONENTES.md
+}

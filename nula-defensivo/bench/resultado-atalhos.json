@@ -1,0 +1,101 @@
+[
+ {
+  "daemon": "nula-atalhos",
+  "cenario": "sem carga",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 792,
+  "pss_kb": 785,
+  "lat_med_ms": 1.29,
+  "lat_p95_ms": 2.092,
+  "lat_max_ms": 4.461
+ },
+ {
+  "daemon": "nula-atalhos --sem-defesa",
+  "cenario": "sem carga",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 504,
+  "pss_kb": 504,
+  "lat_med_ms": 1.394,
+  "lat_p95_ms": 2.132,
+  "lat_max_ms": 2.852
+ },
+ {
+  "daemon": "sxhkd (X11, via sh -c)",
+  "cenario": "sem carga",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 2296,
+  "pss_kb": 628,
+  "lat_med_ms": 3.029,
+  "lat_p95_ms": 3.948,
+  "lat_max_ms": 4.711
+ },
+ {
+  "daemon": "nula-atalhos",
+  "cenario": "CPU 8 threads em 4 nucleos",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 792,
+  "pss_kb": 784,
+  "lat_med_ms": 3.362,
+  "lat_p95_ms": 4.775,
+  "lat_max_ms": 6.638
+ },
+ {
+  "daemon": "nula-atalhos --sem-defesa",
+  "cenario": "CPU 8 threads em 4 nucleos",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 448,
+  "pss_kb": 448,
+  "lat_med_ms": 8.742,
+  "lat_p95_ms": 8.814,
+  "lat_max_ms": 12.165
+ },
+ {
+  "daemon": "sxhkd (X11, via sh -c)",
+  "cenario": "CPU 8 threads em 4 nucleos",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 2332,
+  "pss_kb": 609,
+  "lat_med_ms": 15.668,
+  "lat_p95_ms": 17.717,
+  "lat_max_ms": 22.243
+ },
+ {
+  "daemon": "nula-atalhos",
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 788,
+  "pss_kb": 780,
+  "lat_med_ms": 2.415,
+  "lat_p95_ms": 4.781,
+  "lat_max_ms": 7.048
+ },
+ {
+  "daemon": "nula-atalhos --sem-defesa",
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 68,
+  "pss_kb": 68,
+  "lat_med_ms": 8.759,
+  "lat_p95_ms": 10.481,
+  "lat_max_ms": 22.698
+ },
+ {
+  "daemon": "sxhkd (X11, via sh -c)",
+  "cenario": "aperto de memoria: CPU 8 + ~13,4 GB",
+  "injetadas": 50,
+  "disparos": 50,
+  "rss_kb": 1952,
+  "pss_kb": 373,
+  "lat_med_ms": 14.27,
+  "lat_p95_ms": 20.843,
+  "lat_max_ms": 39.441
+ }
+]

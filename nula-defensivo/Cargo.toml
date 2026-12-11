@@ -1,0 +1,19 @@
+[workspace]
+members = ["nula-defensivo", "nula-top", "nula-oom", "nula-sos", "nula-tela", "nula-trava", "nula-senha", "nula-atalhos"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "BSD-2-Clause"
+
+[workspace.dependencies]
+libc = "0.2"
+
+# Perfil Nula: binário pequeno, sem unwinding, LTO total.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

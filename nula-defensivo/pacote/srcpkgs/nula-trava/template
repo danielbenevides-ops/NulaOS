@@ -1,0 +1,24 @@
+# Template file for 'nula-trava'
+#
+# Tela de bloqueio do NulaOS (ext-session-lock-v1). Linkada com a glibc de
+# propósito: o PAM carrega módulos com dlopen, o que não funciona num binário
+# estático com musl. Perfil NulaOS (LTO fat, cgu=1, panic=abort) vem do Cargo.toml.
+pkgname=nula-trava
+version=0.1.0
+revision=1
+build_style=cargo
+make_build_args="-p nula-trava"
+makedepends="pam-devel libxkbcommon-devel"
+depends="pam libxkbcommon"
+short_desc="NulaOS: tela de bloqueio Wayland leve com arquitetura defensiva"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+conf_files="/etc/pam.d/nula-trava"
+do_fetch() {
+	cp -a ${FILESDIR}/src/. ${wrksrc}/
+}
+do_install() {
+	vbin target/${RUST_TARGET}/release/nula-trava
+	vinstall ${FILESDIR}/nula-trava.pam 644 etc/pam.d nula-trava
+}

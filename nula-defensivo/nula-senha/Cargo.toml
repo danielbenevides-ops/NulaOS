@@ -1,0 +1,11 @@
+[package]
+name = "nula-senha"
+description = "Agente de autenticação do polkit pro NulaOS (D-Bus e Wayland feitos à mão)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true
+nula-defensivo = { path = "../nula-defensivo" }
+nula-tela = { path = "../nula-tela" }
