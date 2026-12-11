@@ -1,0 +1,3 @@
+$ /home/user/c-xbps/inst/bin/xbps-uhelper getpkgversion app-2.0_1
+2.0_1
+[exit 0]

@@ -1,0 +1,39 @@
+# Template file for 'nula-zlib-rs'
+#
+# Perfil de compilacao NulaOS: LTO fat, codegen-units=1, panic=abort, opt-level=3,
+# target-cpu=x86-64-v3. NADA disso esta escrito aqui: vem do patch do toolchain do
+# NulaOS (common/environment + nula-env.sh), que vale pra todo build_style=cargo.
+# panic=abort e obrigatorio aqui de qualquer jeito (unwind atravessando a ABI C = UB).
+#
+# Gera um libz.so.1 com soname libz.so.1 e versionamento de simbolos (ZLIB_1.2.x),
+# ABI igual a da zlib 1.3 MENOS gzprintf/gzvprintf (precisam de Rust nightly,
+# feature c_variadic). Fica em /usr/lib/nula/zlib-rs pra NAO brigar com o pacote zlib.
+pkgname=nula-zlib-rs
+version=0.6.9
+revision=1
+build_style=cargo
+build_wrksrc=libz-rs-sys-cdylib
+configure_args="--features gz"
+short_desc="Memory-safe zlib implementation in Rust (libz.so.1 drop-in, opt-in)"
+maintainer="DC·ДК <nula@localhost>"
+license="Zlib"
+homepage="https://github.com/trifectatechfoundation/zlib-rs"
+changelog="https://github.com/trifectatechfoundation/zlib-rs/releases"
+distfiles="https://github.com/trifectatechfoundation/zlib-rs/archive/refs/tags/v${version}.tar.gz"
+# TODO: rodar `xgensum -f srcpkgs/nula-zlib-rs` (download bloqueado onde foi escrito).
+checksum=@CHECKSUM@
+shlib_provides="libz.so.1"
+
+do_install() {
+	# o crate cdylib esta fora do workspace: o target/ dele fica dentro de build_wrksrc
+	local _a=target/${RUST_TARGET}/release/libz_rs.a
+	${CC} -shared -Wl,--gc-sections \
+		-Wl,--whole-archive ${_a} -Wl,--no-whole-archive \
+		-Wl,--version-script=../libz-rs-sys/include/zlib.map \
+		-Wl,--undefined-version -Wl,-soname,libz.so.1 ${LDFLAGS} \
+		-lc -o libz.so.1
+	vinstall libz.so.1 755 usr/lib/nula/zlib-rs
+	vinstall ${FILESDIR}/zlib-rs.conf 644 usr/share/nula-zlib-rs
+	vbin ${FILESDIR}/zlib-rs-run
+	vlicense LICENSE
+}

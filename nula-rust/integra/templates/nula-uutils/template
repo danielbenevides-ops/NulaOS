@@ -1,0 +1,40 @@
+# Template file for 'nula-uutils'
+#
+# Perfil de compilacao NulaOS: LTO fat, codegen-units=1, panic=abort, opt-level=3,
+# target-cpu=x86-64-v3. NADA disso esta escrito aqui: vem do patch do toolchain do
+# NulaOS (common/environment + nula-env.sh), que vale pra todo build_style=cargo.
+# (O proprio upstream ja usa lto=fat/cgu=1/panic=abort no [profile.release]; o que
+# o perfil Nula acrescenta de fato e o target-cpu.)
+pkgname=nula-uutils
+version=0.13.0
+revision=1
+build_style=cargo
+build_helper=qemu
+configure_args="--features unix"
+short_desc="Cross-platform Rust rewrite of the GNU coreutils (NulaOS defaults)"
+maintainer="DC·ДК <nula@localhost>"
+license="MIT"
+homepage="https://github.com/uutils/coreutils"
+changelog="https://github.com/uutils/coreutils/releases"
+distfiles="https://github.com/uutils/coreutils/archive/refs/tags/${version}.tar.gz"
+# TODO: rodar `xgensum -f srcpkgs/nula-uutils` (o download do tarball foi bloqueado
+# no ambiente onde este template foi escrito; a fonte foi obtida via git tag 0.13.0).
+checksum=@CHECKSUM@
+# GNU coreutils continua instalado: ele fornece cp/mv/rm e e o fallback em /usr/bin.
+depends="coreutils"
+# Utilitarios que NAO ganham symlink:
+#  - cp mv rm: TOCTOU em aberto (auditoria; Ubuntu manteve GNU em abr/2026)
+#  - hostname kill more uptime: no Void vem de outros pacotes (inetutils/util-linux/procps-ng)
+_nula_skip="cp mv rm hostname kill more uptime"
+
+do_install() {
+	vbin target/${RUST_TARGET}/release/coreutils
+	vmkdir usr/lib/nula/uutils/bin
+	local _u
+	for _u in $(vtargetrun ${DESTDIR}/usr/bin/coreutils --list); do
+		case " ${_nula_skip} " in *" ${_u} "*) continue ;; esac
+		ln -s ../../../../bin/coreutils "${DESTDIR}/usr/lib/nula/uutils/bin/${_u}"
+	done
+	vinstall ${FILESDIR}/nula-uutils.sh 644 etc/profile.d
+	vlicense LICENSE
+}

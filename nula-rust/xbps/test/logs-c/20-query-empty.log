@@ -1,0 +1,2 @@
+$ /home/user/c-xbps/inst/bin/xbps-query -r /tmp/e2e-C/root -l
+[exit 0]

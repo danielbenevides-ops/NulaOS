@@ -1,0 +1,111 @@
+hostmakedepends: cargo cargo-auditable
+RUSTFLAGS=-C target-cpu=x86-64-v3 LTO=fat PANIC=abort
+[1mnula-build:[0m PGO 1/3: compilando instrumentado
+    Finished `release` profile [optimized] target(s) in 1m 05s
+[1mnula-build:[0m PGO 2/3: rodando a carga de treino
+[1mnula-build:[0m PGO: juntando o perfil
+[1mnula-build:[0m PGO 3/3: recompilando com o perfil
+    Finished `release` profile [optimized] target(s) in 29.61s
+[1mnula-build:[0m BOLT 1/3: instrumentando sort
+BOLT-INFO: shared object or position-independent executable detected
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x0
+BOLT-INFO: creating new program header table at address 0x400000, offset 0x400000
+BOLT-WARNING: debug info will be stripped from the binary. Use -update-debug-sections to keep it.
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: forcing -jump-tables=move for instrumentation
+BOLT-INFO: enabling lite mode
+BOLT-INFO: 0 out of 2244 functions in the binary (0.0%) have non-empty execution profile
+BOLT-INSTRUMENTER: Number of indirect call site descriptors: 4328
+BOLT-INSTRUMENTER: Number of indirect call target descriptors: 2164
+BOLT-INSTRUMENTER: Number of function descriptors: 2164
+BOLT-INSTRUMENTER: Number of branch counters: 31097
+BOLT-INSTRUMENTER: Number of ST leaf node counters: 17120
+BOLT-INSTRUMENTER: Number of direct call counters: 1648
+BOLT-INSTRUMENTER: Total number of counters: 49865
+BOLT-INSTRUMENTER: Total size of counters: 398920 bytes (static alloc memory)
+BOLT-INSTRUMENTER: Total size of string table emitted: 293404 bytes in file
+BOLT-INSTRUMENTER: Total size of descriptors: 3086476 bytes in file
+BOLT-INSTRUMENTER: Profile will be saved to file /home/user/build/glue/target/x86_64-unknown-linux-gnu/nula-pgo/bolt/sort.fdata
+BOLT-INFO: 22622 instructions were shortened
+BOLT-INFO: removed 59 empty blocks
+BOLT-INFO: UCE removed 386 blocks and 23510 bytes of code
+BOLT-INFO: padding code to 0xa00000 to accommodate hot text
+BOLT-INFO: output linked against instrumentation runtime library, lib entry point is 0xaa2a30
+BOLT-INFO: clear procedure is 0xa9e3b0
+BOLT-INFO: patched build-id (flipped last bit)
+BOLT-INFO: setting __bolt_runtime_start to 0xaa29e0
+BOLT-INFO: setting __bolt_runtime_fini to 0xaa2a30
+BOLT-INFO: setting __hot_start to 0x600000
+BOLT-INFO: setting __hot_end to 0x8e0df8
+[1mnula-build:[0m BOLT 2/3: rodando a carga de treino de novo
+[1mnula-build:[0m BOLT 3/3: otimizando sort
+BOLT-INFO: shared object or position-independent executable detected
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x0
+BOLT-INFO: creating new program header table at address 0x400000, offset 0x400000
+BOLT-WARNING: debug info will be stripped from the binary. Use -update-debug-sections to keep it.
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: enabling lite mode
+BOLT-INFO: pre-processing profile using branch profile reader
+BOLT-INFO: forcing -jump-tables=move as PIC jump table was detected in function _RNvCslN44NK5ENAA_7uu_sort10compare_by/1(*2)
+BOLT-INFO: 401 out of 2244 functions in the binary (17.9%) have non-empty execution profile
+BOLT-INFO: 11 functions with profile could not be optimized
+BOLT-INFO: profile for 1 objects was ignored
+BOLT-INFO: among the hottest 401 functions top 5% function CFG discontinuity is 0.00%
+BOLT-INFO: 5739 instructions were shortened
+BOLT-INFO: removed 133 empty blocks
+BOLT-INFO: ICF folded 8 out of 2246 functions in 3 passes. 0 functions had jump tables.
+BOLT-INFO: Removing all identical functions will save 0.37 KB of code space. Folded functions were called 61 times based on profile.
+BOLT-INFO: basic block reordering modified layout of 200 functions (49.88% of profiled, 8.94% of total)
+BOLT-INFO: UCE removed 1 blocks and 7 bytes of code
+BOLT-INFO: splitting separates 126752 hot bytes from 169485 cold bytes (42.79% of split functions is hot).
+BOLT-INFO: 3 Functions were reordered by LoopInversionPass
+BOLT-INFO: program-wide dynostats after all optimizations before SCTC and FOP:
+
+           710051426 : executed forward branches
+            38899971 : taken forward branches
+            61078973 : executed backward branches
+            48545074 : taken backward branches
+            11631057 : executed unconditional branches
+            23226432 : all function calls
+            20597283 : indirect calls
+                   1 : PLT calls
+          4227652335 : executed instructions
+          1351074105 : executed load instructions
+           466313594 : executed store instructions
+                  32 : taken jump table branches
+                   0 : taken unknown indirect branches
+           782761456 : total branches
+            99076102 : taken branches
+           683685354 : non-taken conditional branches
+            87445045 : taken conditional branches
+           771130399 : all conditional branches
+
+           657786644 : executed forward branches (-7.4%)
+             1137130 : taken forward branches (-97.1%)
+           113343755 : executed backward branches (+85.6%)
+            44907332 : taken backward branches (-7.5%)
+             7624654 : executed unconditional branches (-34.4%)
+            23226432 : all function calls (=)
+            20597283 : indirect calls (=)
+                   1 : PLT calls (=)
+          4209925288 : executed instructions (-0.4%)
+          1351074105 : executed load instructions (=)
+           466313594 : executed store instructions (=)
+                  32 : taken jump table branches (=)
+                   0 : taken unknown indirect branches (=)
+           778755053 : total branches (-0.5%)
+            53669116 : taken branches (-45.8%)
+           725085937 : non-taken conditional branches (+6.1%)
+            46044462 : taken conditional branches (-47.3%)
+           771130399 : all conditional branches (=)
+
+BOLT-INFO: padding code to 0x800000 to accommodate hot text
+BOLT-INFO: patched build-id (flipped last bit)
+BOLT-INFO: setting __hot_start to 0x600000
+BOLT-INFO: setting __hot_end to 0x629c93
+[1mnula-build:[0m pronto (PGO + BOLT): /home/user/build/glue/target/x86_64-unknown-linux-gnu/release
+-rwxr-xr-x 2 root root 9029216 Dec 11 21:15 /home/user/build/glue/target/x86_64-unknown-linux-gnu/release/sort

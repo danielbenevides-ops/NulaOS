@@ -1,0 +1,49 @@
+$ /home/user/c-xbps/inst/bin/xbps-dgraph -r /tmp/e2e-C/root app
+/* Graph created for app-2.0_1 by xbps-graph XBPS: 0.60.7 API: 20250629 GIT: b8345365 */
+
+digraph pkg_dictionary {
+	graph [nodesep=".1",rankdir="LR",ranksep=".1",ratio="compress",splines="polyline",label="[XBPS] app-2.0_1 metadata properties"];
+	edge [arrowhead="vee",arrowsize=".4",constraint="true",fontname="Sans",fontsize="8"];
+	node [fontname="Sans",fontsize="8",height=".1",shape="ellipse",width=".1"];
+	main [style=filled,fillcolor="darksalmon",label="Dictionary"];
+	main -> architecture [label="string"];
+	architecture -> architecture_value;
+	architecture_value [style="filled",fillcolor="yellowgreen",label="x86_64"];
+	main -> conf_files [label="array"];
+	conf_files -> conf_files_0_string [label="string"];
+	conf_files_0_string [style="filled",fillcolor="yellowgreen",label="/etc/app.conf"];
+	main -> filename_sha256 [label="string"];
+	filename_sha256 -> filename_sha256_value;
+	filename_sha256_value [style="filled",fillcolor="yellowgreen",label="c8a61c19572547d1c7fc92b3d792af7cef37fde8b1e76da9ad0b27bbc5f501ef"];
+	main -> filename_size [label="integer"];
+	filename_size -> filename_size_value;
+	filename_size_value [style="filled",fillcolor="yellowgreen",label="688 bytes"];
+	main -> install_date [label="string"];
+	install_date -> install_date_value;
+	install_date_value [style="filled",fillcolor="yellowgreen",label="2026-12-11 20:57 UTC"];
+	main -> installed_size [label="integer"];
+	installed_size -> installed_size_value;
+	installed_size_value [style="filled",fillcolor="yellowgreen",label="25 bytes"];
+	main -> metafile_sha256 [label="string"];
+	metafile_sha256 -> metafile_sha256_value;
+	metafile_sha256_value [style="filled",fillcolor="yellowgreen",label="e7ecdc5418ac5272686541f5222705c4517512f072fdc740f578fe688b454ce0"];
+	main -> pkgname [label="string"];
+	pkgname -> pkgname_value;
+	pkgname_value [style="filled",fillcolor="yellowgreen",label="app"];
+	main -> pkgver [label="string"];
+	pkgver -> pkgver_value;
+	pkgver_value [style="filled",fillcolor="yellowgreen",label="app-2.0_1"];
+	main -> repository [label="string"];
+	repository -> repository_value;
+	repository_value [style="filled",fillcolor="yellowgreen",label="/tmp/e2e-C/repo"];
+	main -> run_depends [label="array"];
+	run_depends -> run_depends_0_string [label="string"];
+	run_depends_0_string [style="filled",fillcolor="yellowgreen",label="liba>=1.0_1"];
+	main -> short_desc [label="string"];
+	short_desc -> short_desc_value;
+	short_desc_value [style="filled",fillcolor="yellowgreen",label="test app"];
+	main -> state [label="string"];
+	state -> state_value;
+	state_value [style="filled",fillcolor="yellowgreen",label="installed"];
+}
+[exit 0]

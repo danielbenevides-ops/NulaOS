@@ -1,0 +1,3 @@
+$ /home/user/build/xbps/release/xbps-uhelper getpkgname app-2.0_1
+app
+[exit 0]

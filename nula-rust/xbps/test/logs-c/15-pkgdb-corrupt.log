@@ -1,0 +1,4 @@
+$ /home/user/c-xbps/inst/bin/xbps-pkgdb -r /tmp/e2e-C/root -a
+ERROR: liba: hash mismatch for /usr/share/liba/a.txt.
+ERROR: liba: files check FAILED.
+[exit 1]

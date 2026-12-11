@@ -1,0 +1,4 @@
+$ /home/user/c-xbps/inst/bin/xbps-create -A x86_64 -n libb-0.5_1 -s test lib B /tmp/e2e-C/destdir/libb
+libb-0.5_1: adding `./usr/lib/libb.so.1' ...
+libb-0.5_1: binary package created successfully (libb-0.5_1.x86_64.xbps)
+[exit 0]

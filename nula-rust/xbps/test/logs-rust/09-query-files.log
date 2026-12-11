@@ -1,0 +1,5 @@
+$ /home/user/build/xbps/release/xbps-query -r /tmp/e2e-R/root -f liba
+/usr/lib/liba.so.1
+/usr/share/liba/a.txt
+/usr/lib/liba.so -> /usr/lib/liba.so.1
+[exit 0]

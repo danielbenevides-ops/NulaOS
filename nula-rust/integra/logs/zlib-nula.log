@@ -1,0 +1,11 @@
+ Downloading crates ...
+  Downloaded libc v0.2.172
+   Compiling libc v0.2.172
+   Compiling zlib-rs v0.6.9 (/home/user/build/integra/src/zlib-rs/zlib-rs)
+   Compiling libz-rs-sys v0.6.9 (/home/user/build/integra/src/zlib-rs/libz-rs-sys)
+   Compiling libz-rs-sys-cdylib v0.6.9 (/home/user/build/integra/src/zlib-rs/libz-rs-sys-cdylib)
+    Finished `release` profile [optimized] target(s) in 3.92s
+
+real	0m3.971s
+user	0m3.454s
+sys	0m0.193s

@@ -1,0 +1,5 @@
+sort GNU=4c54571d3435a1d8 uutils-nula=4c54571d3435a1d8 IGUAL
+wc GNU=8341cc953d927f56 uutils-nula=8341cc953d927f56 IGUAL
+base64 GNU=3480ea2bfd793e2d uutils-nula=3480ea2bfd793e2d IGUAL
+sha256sum GNU=6792f7756ac3e32f uutils-nula=6792f7756ac3e32f IGUAL
+cat GNU=a94009562cff0823 uutils-nula=a94009562cff0823 IGUAL

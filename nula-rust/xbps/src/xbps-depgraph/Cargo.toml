@@ -1,0 +1,15 @@
+[package]
+name = "xbps-depgraph"
+version = "0.1.0"
+edition = "2021"
+description = "Shared dependency-graph + dewey version code used by xbps-dgraph and xbps-install (NulaOS)"
+license = "BSD-2-Clause"
+
+[dependencies]
+petgraph = "0.6"
+itertools = "0.12"
+regex = "1"
+thiserror = "1.0"
+
+[lib]
+path = "src/lib.rs"

@@ -1,0 +1,18 @@
+h-plain
+  base  wall   457ms ± 17 (1.00x)   cpu  1044ms (1.00x)
+  nula  wall   466ms ± 30 (0.98x)   cpu  1070ms (0.98x)
+  pgo   wall   387ms ± 32 (1.18x)   cpu   906ms (1.15x)
+  bolt  wall   387ms ± 15 (1.18x)   cpu   906ms (1.15x)
+  gnu   wall   679ms ± 39 (0.67x)   cpu  1545ms (0.68x)
+h-num
+  base  wall  1409ms ± 44 (1.00x)   cpu  4084ms (1.00x)
+  nula  wall  1496ms ± 62 (0.94x)   cpu  4350ms (0.94x)
+  pgo   wall  1377ms ± 30 (1.02x)   cpu  4078ms (1.00x)
+  bolt  wall  1352ms ± 47 (1.04x)   cpu  4008ms (1.02x)
+  gnu   wall   974ms ± 29 (1.45x)   cpu  2369ms (1.72x)
+h-uniq
+  base  wall  1762ms ± 49 (1.00x)   cpu  4853ms (1.00x)
+  nula  wall  1774ms ± 46 (0.99x)   cpu  4952ms (0.98x)
+  pgo   wall  1640ms ± 62 (1.07x)   cpu  4604ms (1.05x)
+  bolt  wall  1575ms ± 70 (1.12x)   cpu  4316ms (1.12x)
+  gnu   wall   737ms ± 49 (2.39x)   cpu  1614ms (3.01x)

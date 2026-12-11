@@ -1,0 +1,109 @@
+diff --git a/common/build-helper/rust.sh b/common/build-helper/rust.sh
+index 4ec6ff4..3a2977d 100644
+--- a/common/build-helper/rust.sh
++++ b/common/build-helper/rust.sh
+@@ -33,6 +33,17 @@ fi
+ # prevent cargo stripping debug symbols
+ export CARGO_PROFILE_RELEASE_STRIP=false
+ 
++# NulaOS: perfil fixo de release pra todo pacote Rust (nativo; no cross fica o padrao)
++if [ "$XBPS_NULA" = yes ] && [ -z "$CROSS_BUILD" ] && [ -z "$nula_sem_perfil" ]; then
++	: ${XBPS_NULA_NIVEL:=x86-64-v3}
++	export NULA_NIVEL="$XBPS_NULA_NIVEL"
++	export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
++	export CARGO_PROFILE_RELEASE_LTO=${nula_lto:-fat}
++	export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
++	export CARGO_PROFILE_RELEASE_PANIC=${nula_panic:-abort}
++	export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=${XBPS_NULA_NIVEL}"
++fi
++
+ # For cross-compiling rust -sys crates
+ export PKG_CONFIG_ALLOW_CROSS=1
+ 
+diff --git a/common/build-profiles/x86_64.sh b/common/build-profiles/x86_64.sh
+index 1986bd6..12d1bcc 100644
+--- a/common/build-profiles/x86_64.sh
++++ b/common/build-profiles/x86_64.sh
+@@ -7,3 +7,12 @@ XBPS_ZIG_TARGET="x86_64-linux-gnu"
+ XBPS_ZIG_CPU="baseline"
+ XBPS_LDC_TARGET="x86_64-linux-gnu"
+ XBPS_LDC_DFLAGS="-mcpu=generic"
++
++# NulaOS: perfil de CPU (etc/conf: XBPS_NULA=yes, XBPS_NULA_NIVEL=x86-64-v3)
++if [ "$XBPS_NULA" = yes ]; then
++	: ${XBPS_NULA_NIVEL:=x86-64-v3}
++	XBPS_TARGET_CFLAGS="-march=${XBPS_NULA_NIVEL} -mtune=generic"
++	XBPS_TARGET_CXXFLAGS="$XBPS_TARGET_CFLAGS"
++	XBPS_TARGET_FFLAGS="$XBPS_TARGET_CFLAGS"
++	XBPS_TARGET_LDFLAGS="-Wl,-O1,--as-needed"
++fi
+diff --git a/common/build-style/cargo.sh b/common/build-style/cargo.sh
+index 94449ca..5e5856c 100644
+--- a/common/build-style/cargo.sh
++++ b/common/build-style/cargo.sh
+@@ -6,6 +6,17 @@ do_build() {
+ 	: ${make_cmd:=cargo auditable}
+ 	: ${make_verbose:=-v}
+ 
++	# NulaOS: com PGO ligado e uma carga de treino no template, o nula-build
++	# compila instrumentado, roda a carga, junta o perfil e recompila (e BOLT, se ligado).
++	if [ "$XBPS_NULA" = yes ] && [ "$XBPS_NULA_PGO" = yes ] && [ -n "$nula_pgo_carga" ] && [ -z "$CROSS_BUILD" ]; then
++		local _nula_bolt=
++		[ "$XBPS_NULA_BOLT" = yes ] && _nula_bolt="--bolt ${nula_bolt_bins:+--bins ${nula_bolt_bins}}"
++		NULA_CARGO="${make_cmd}" nula-build --pgo "${nula_pgo_carga}" ${_nula_bolt} --sem-perfil -- \
++			${XBPS_VERBOSE+${make_verbose}} --release --locked --target ${RUST_TARGET} \
++			${configure_args} ${make_build_args}
++		return
++	fi
++
+ 	${make_cmd} build ${XBPS_VERBOSE+${make_verbose}} --release --locked --target ${RUST_TARGET} \
+  		${configure_args} ${make_build_args}
+ }
+diff --git a/common/environment/build-style/cargo.sh b/common/environment/build-style/cargo.sh
+index 473750c..df3e1fc 100644
+--- a/common/environment/build-style/cargo.sh
++++ b/common/environment/build-style/cargo.sh
+@@ -9,3 +9,12 @@ if [ "$CROSS_BUILD" ]; then
+ fi
+ 
+ build_helper+=" rust"
++
++# NulaOS: PGO/BOLT passam pelo nula-build quando o template define nula_pgo_carga
++if [ "$XBPS_NULA" = yes ] && [ "$XBPS_NULA_PGO" = yes ] && [ -n "$nula_pgo_carga" ] && [ -z "$CROSS_BUILD" ]; then
++	# llvm tem que ser da mesma versao do LLVM do rustc (rustc -vV); o nula-build avisa se nao for
++	hostmakedepends+=" nula-build llvm"
++	if [ "$XBPS_NULA_BOLT" = yes ]; then
++		hostmakedepends+=" llvm-bolt"
++	fi
++fi
+diff --git a/etc/defaults.conf b/etc/defaults.conf
+index 8cb02c6..fce453b 100644
+--- a/etc/defaults.conf
++++ b/etc/defaults.conf
+@@ -165,3 +165,12 @@ XBPS_SUCMD="sudo /bin/sh -c"
+ # This can also be set or exported as a regular environment variable.
+ #
+ #XBPS_UPDATE_CHECK_VERBOSE=yes
++
++# [OPTIONAL] NulaOS
++# Liga o perfil de compilação Nula: -march/target-cpu no nível abaixo, e nos
++# pacotes Rust também LTO fat + codegen-units 1 + panic=abort + opt-level 3.
++#XBPS_NULA=yes
++#XBPS_NULA_NIVEL=x86-64-v3
++# PGO (e BOLT) nos templates que definem nula_pgo_carga. Precisa do pacote nula-build.
++#XBPS_NULA_PGO=yes
++#XBPS_NULA_BOLT=no
+diff --git a/xbps-src b/xbps-src
+index d235286..7f07531 100755
+--- a/xbps-src
++++ b/xbps-src
+@@ -727,7 +727,8 @@ export XBPS_SHUTILSDIR XBPS_CROSSPFDIR XBPS_TRIGGERSDIR \
+     XBPS_LIBEXECDIR XBPS_DISTDIR XBPS_DISTFILES_MIRROR XBPS_ALLOW_RESTRICTED \
+     XBPS_USE_GIT_COMMIT_DATE XBPS_PKG_COMPTYPE XBPS_REPO_COMPTYPE \
+     XBPS_BUILDHELPERDIR XBPS_USE_BUILD_MTIME XBPS_BUILD_ENVIRONMENT \
+-    XBPS_PRESERVE_PKGS XBPS_IGNORE_BROKENNESS XBPS_DISTFILES_FALLBACK
++    XBPS_PRESERVE_PKGS XBPS_IGNORE_BROKENNESS XBPS_DISTFILES_FALLBACK \
++    XBPS_NULA XBPS_NULA_NIVEL XBPS_NULA_PGO XBPS_NULA_BOLT
+ 
+ for i in REPOSITORY DESTDIR BUILDDIR SRCDISTDIR; do
+     eval val="\$XBPS_$i"

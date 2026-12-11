@@ -1,0 +1,8 @@
+   Compiling libc v0.2.191
+   Compiling glob v0.3.4
+   Compiling sudo-rs v0.2.16 (/home/user/build/integra/src/sudo-rs)
+    Finished `release` profile [optimized] target(s) in 21.23s
+
+real	0m21.277s
+user	0m20.568s
+sys	0m0.581s

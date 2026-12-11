@@ -1,0 +1,4 @@
+$ /home/user/build/xbps/release/xbps-pkgdb -r /tmp/e2e-R/root -a
+ERROR: liba: hash mismatch for /usr/share/liba/a.txt.
+ERROR: liba: files check FAILED.
+[exit 1]

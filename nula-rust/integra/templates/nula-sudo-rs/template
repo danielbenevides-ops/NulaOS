@@ -1,0 +1,48 @@
+# Template file for 'nula-sudo-rs'
+#
+# Perfil de compilacao NulaOS: LTO fat, codegen-units=1, panic=abort, opt-level=3,
+# target-cpu=x86-64-v3. NADA disso esta escrito aqui: vem do patch do toolchain do
+# NulaOS (common/environment + nula-env.sh), que vale pra todo build_style=cargo.
+# Obs. panic=abort: o sudo-rs usa catch_unwind so pra nao deixar panic atravessar o
+# callback C do PAM; com abort nao existe unwind, entao um panic ali vira abort
+# (falha fechada). Seguro, por isso mantido.
+pkgname=nula-sudo-rs
+version=0.2.16
+revision=1
+build_style=cargo
+configure_args="--features pam-login"
+makedepends="pam-devel"
+short_desc="Memory-safe implementation of sudo and su (Rust)"
+maintainer="DC·ДК <nula@localhost>"
+license="Apache-2.0, MIT"
+homepage="https://trifectatech.org/projects/sudo-rs/"
+changelog="https://github.com/trifectatechfoundation/sudo-rs/blob/main/CHANGELOG.md"
+distfiles="https://github.com/trifectatechfoundation/sudo-rs/archive/refs/tags/v${version}.tar.gz"
+# TODO: rodar `xgensum -f srcpkgs/nula-sudo-rs` (download bloqueado onde foi escrito).
+checksum=@CHECKSUM@
+conf_files="/etc/pam.d/sudo /etc/pam.d/sudo-i /etc/sudoers"
+make_dirs="/etc/sudoers.d 0750 root root"
+# (o /etc/sudoers tem @includedir /etc/sudoers.d: se o diretorio faltar, o sudo-rs
+#  recusa o arquivo inteiro. Por isso tambem vai um LEIAME.txt la dentro.)
+# substitui o sudo C (mesmos caminhos). O su continua sendo o do util-linux;
+# o su do sudo-rs vai como /usr/bin/su-rs.
+replaces="sudo>=0"
+provides="sudo-1.9.17_1"
+
+do_install() {
+	local _t=target/${RUST_TARGET}/release
+	vinstall ${_t}/sudo 4755 usr/bin
+	vinstall ${_t}/su 4755 usr/bin su-rs
+	vinstall ${_t}/visudo 755 usr/bin
+	ln -s sudo ${DESTDIR}/usr/bin/sudoedit
+	vinstall ${FILESDIR}/sudo.pam 644 etc/pam.d sudo
+	vinstall ${FILESDIR}/sudo-i.pam 644 etc/pam.d sudo-i
+	vinstall ${FILESDIR}/sudoers 440 etc
+	vinstall ${FILESDIR}/sudoers.d-LEIAME.txt 440 etc/sudoers.d LEIAME.txt
+	vman docs/man/sudo.8.man sudo.8
+	vman docs/man/visudo.8.man visudo.8
+	vman docs/man/sudoers.5.man sudoers.5
+	vman docs/man/su.1.man su-rs.1
+	vlicense LICENSE-MIT
+	vlicense LICENSE-APACHE
+}

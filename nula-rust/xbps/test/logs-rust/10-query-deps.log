@@ -1,0 +1,3 @@
+$ /home/user/build/xbps/release/xbps-query -r /tmp/e2e-R/root -x app
+liba>=1.0_1
+[exit 0]

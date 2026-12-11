@@ -1,0 +1,40 @@
+binários: /home/user/build/xbps/release
+trabalho: /tmp/e2e-R  (arch: x86_64)
+
+PASS  create-libb — xbps-create libb-0.5_1
+PASS  create-liba — xbps-create liba-1.0_1 (dep libb>=0.5_1)
+PASS  create-app — xbps-create app-2.0_1 (dep liba>=1.0_1, conf_file)
+PASS  rindex — xbps-rindex -a gera x86_64-repodata
+PASS  rindex-again — xbps-rindex -a de novo (já registrados) não falha
+PASS  query-repo — xbps-query --repository -s lista os 3 pacotes do índice
+PASS  install — xbps-install -r ROOT -R REPO -y app (exit 0)
+PASS  install-files — arquivos dos 3 pacotes extraídos (inclui symlink e conf)
+PASS  install-content — conteúdo do arquivo extraído confere
+PASS  install-pkgdb — pkgdb-0.38.plist criado
+PASS  query-list — xbps-query -l mostra os 3 como ii
+PASS  query-files — xbps-query -f liba lista arquivos + symlink
+PASS  query-deps — xbps-query -x app mostra liba>=1.0_1
+PASS  query-revdeps — xbps-query -X liba mostra app-2.0_1
+PASS  query-show — xbps-query -S app (pkgver/state)
+PASS  query-ownedby — xbps-query -o /usr/bin/app
+PASS  pkgdb — xbps-pkgdb -a sem erros numa instalação limpa
+PASS  pkgdb-corrupt — xbps-pkgdb -a detecta arquivo modificado (exit != 0)
+PASS  dgraph — xbps-dgraph app (grafo de metadados, formato dot)
+PASS  dgraph-full — xbps-dgraph -f app (árvore completa de deps)
+PASS  remove — xbps-remove app apaga /usr/bin/app
+PASS  remove-keeps-deps — remove sem -R mantém liba
+PASS  remove-orphans — xbps-remove -o remove órfãos liba+libb
+PASS  remove-dirs — diretórios vazios removidos
+PASS  query-empty — xbps-query -l vazio depois do remove
+PASS  uhelper cmpver 1.0_1 1.0_2 — exit esperado 255
+PASS  uhelper cmpver 1.0_2 1.0_1 — exit esperado 1
+PASS  uhelper cmpver 1.0_1 1.0_1 — exit esperado 0
+PASS  uhelper cmpver 1.10_1 1.9_1 — exit esperado 1
+PASS  uhelper cmpver 1.0rc1_1 1.0_1 — exit esperado 255
+PASS  uhelper pkgmatch app-2.0_1 app>=1.0 — exit esperado 1
+PASS  uhelper pkgmatch app-2.0_1 app<1.0 — exit esperado 0
+PASS  uhelper getpkgname — getpkgname app-2.0_1 = app
+PASS  uhelper getpkgversion — getpkgversion app-2.0_1 = 2.0_1
+PASS  uhelper getpkgrevision — getpkgrevision app-2.0_1 = 1
+
+TOTAL: 35 passaram, 0 falharam  (logs em /tmp/e2e-R/logs)

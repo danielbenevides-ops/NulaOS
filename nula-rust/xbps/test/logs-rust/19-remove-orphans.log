@@ -1,0 +1,16 @@
+$ /home/user/build/xbps/release/xbps-remove -r /tmp/e2e-R/root -y -o
+2 packages will be removed:
+
+  liba-1.0_1 
+  libb-0.5_1 
+
+Size freed on disk:              40B
+Space available on disk:        53GB
+
+Removing `liba-1.0_1' ...
+Removed `liba-1.0_1' successfully.
+Removing `libb-0.5_1' ...
+Removed `libb-0.5_1' successfully.
+
+0 downloaded, 0 installed, 0 updated, 0 configured, 2 removed, 0 on hold.
+[exit 0]

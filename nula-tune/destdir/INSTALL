@@ -1,0 +1,10 @@
+# nula-tune: liga os serviços por padrão na instalação
+case "$1" in
+post)
+	[ "$4" = yes ] && exit 0
+	mkdir -p etc/runit/runsvdir/default
+	for s in nula-zram earlyoom; do
+		[ -d "etc/sv/$s" ] && [ ! -e "etc/runit/runsvdir/default/$s" ] && ln -s "/etc/sv/$s" "etc/runit/runsvdir/default/$s"
+	done
+	;;
+esac

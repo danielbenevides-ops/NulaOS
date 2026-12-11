@@ -1,0 +1,13 @@
+[package]
+name = "nula-build"
+version = "0.1.0"
+edition = "2021"
+description = "Driver do perfil de compilação do NulaOS: x86-64-v3 + LTO + PGO + BOLT por cima do cargo"
+license = "MIT"
+
+[dependencies]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

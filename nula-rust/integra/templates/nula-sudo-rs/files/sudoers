@@ -1,0 +1,10 @@
+## /etc/sudoers — sudo-rs (NulaOS). Edite SEMPRE com: visudo
+## sudo-rs le /etc/sudoers-rs se existir; senao, este arquivo.
+Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin"
+
+root ALL=(ALL:ALL) ALL
+
+## Descomente pra liberar o grupo wheel (padrao do Void):
+# %wheel ALL=(ALL:ALL) ALL
+
+@includedir /etc/sudoers.d

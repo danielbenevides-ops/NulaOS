@@ -1,0 +1,17 @@
+$ /home/user/c-xbps/inst/bin/xbps-query -r /tmp/e2e-C/root -S app
+architecture: x86_64
+conf_files:
+	/etc/app.conf
+filename-sha256: c8a61c19572547d1c7fc92b3d792af7cef37fde8b1e76da9ad0b27bbc5f501ef
+filename-size: 688B
+install-date: 2026-12-11 20:57 UTC
+installed_size: 25B
+metafile-sha256: e7ecdc5418ac5272686541f5222705c4517512f072fdc740f578fe688b454ce0
+pkgname: app
+pkgver: app-2.0_1
+repository: /tmp/e2e-C/repo
+run_depends:
+	liba>=1.0_1
+short_desc: test app
+state: installed
+[exit 0]

@@ -1,0 +1,5 @@
+# Trecho pra colar no template do uutils (ou qualquer pacote cargo) pra ligar PGO/BOLT.
+# Só vale com XBPS_NULA=yes e XBPS_NULA_PGO=yes no etc/conf.
+# $NULA_BIN aponta pra pasta dos binários recém-compilados (instrumentados).
+nula_pgo_carga='T=$(mktemp); seq 1 400000 | shuf > $T; for i in 1 2 3; do $NULA_BIN/coreutils sort $T >/dev/null; $NULA_BIN/coreutils sort -n $T >/dev/null; $NULA_BIN/coreutils sort -u $T >/dev/null; done; rm -f $T'
+nula_bolt_bins="coreutils"

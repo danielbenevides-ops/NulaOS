@@ -1,0 +1,13 @@
+$ /home/user/build/xbps/release/xbps-remove -r /tmp/e2e-R/root -y app
+1 package will be removed:
+
+  app-2.0_1 
+
+Size freed on disk:              25B
+Space available on disk:        53GB
+
+Removing `app-2.0_1' ...
+Removed `app-2.0_1' successfully.
+
+0 downloaded, 0 installed, 0 updated, 0 configured, 1 removed, 0 on hold.
+[exit 0]

@@ -1,0 +1,15 @@
+Benchmark 1: sudo-rs base (opt-level s) (100 runs)
+                mean     ±       σ          min     …     max
+  Wall Time      3.5 ms  ±     0.4 ms       3.1 ms  …     4.4 ms
+  Memory         4.5 MiB ±     0.1 MiB      4.3 MiB …     4.7 MiB
+ 
+Benchmark 2: sudo-rs nula (100 runs)
+                mean     ±       σ          min     …     max
+  Wall Time      3.4 ms  ±     0.5 ms       3.1 ms  …     6.4 ms            -0.7%
+  Memory         4.5 MiB ±     0.1 MiB      4.4 MiB …     4.6 MiB           +0.4%
+ 
+Benchmark 3: sudo C (Ubuntu) (100 runs)
+                mean     ±       σ          min     …     max
+  Wall Time      4.9 ms  ±     1.2 ms       3.9 ms  …    14.2 ms           +40.4%  (1.4x slower)
+  Memory         6.0 MiB ±     0.1 MiB      5.8 MiB …     6.0 MiB          +33.2%  (1.3x more)
+ 

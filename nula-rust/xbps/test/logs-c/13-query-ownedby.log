@@ -1,0 +1,3 @@
+$ /home/user/c-xbps/inst/bin/xbps-query -r /tmp/e2e-C/root -o /usr/bin/app
+app-2.0_1: /usr/bin/app (regular file)
+[exit 0]

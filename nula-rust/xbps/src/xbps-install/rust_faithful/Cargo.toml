@@ -1,0 +1,36 @@
+[package]
+name = "xbps-install"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful pure-Rust reconstruction of Void Linux xbps-install (upstream b834536)"
+license = "BSD-2-Clause"
+
+[dependencies]
+plist = "1.7"
+tar = "0.4"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+zstd = { version = "0.12", features = ["zstdmt"] }
+bzip2 = "0.4"
+xz2 = "0.1"
+lz4_flex = "0.11"
+sha2 = "0.10"
+hex = "0.4"
+fs2 = "0.4"
+clap = { version = "4", features = ["derive"] }
+walkdir = "2"
+tempfile = "3"
+petgraph = "0.6"
+itertools = "0.12"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+thiserror = "1"
+xbps-depgraph = { path = "../../xbps-depgraph" }
+
+[profile.release]
+opt-level = 2
+
+[[bin]]
+name = "xbps-install"
+path = "src/main.rs"

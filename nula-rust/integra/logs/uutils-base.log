@@ -1,0 +1,351 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling either v1.19.0
+   Compiling writeable v0.6.4
+   Compiling bitflags v2.13.2
+   Compiling syn v3.0.10
+   Compiling typenum v1.20.1
+   Compiling litemap v0.8.3
+   Compiling syn v2.0.119
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling zerocopy v0.8.57
+   Compiling autocfg v1.5.1
+   Compiling smallvec v1.16.1
+   Compiling synstructure v0.14.0
+   Compiling rustix v1.1.6
+   Compiling memchr v2.8.3
+   Compiling zerofrom-derive v0.1.8
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling zerovec-derive v0.11.7
+   Compiling yoke v0.8.4
+   Compiling zerotrie v0.2.5
+   Compiling zerocopy-derive v0.8.57
+   Compiling zerovec v0.11.9
+   Compiling hybrid-array v0.4.15
+   Compiling linux-raw-sys v0.12.1
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling libm v0.2.16
+   Compiling icu_provider v2.4.0
+   Compiling icu_locale_fallback v2.4.0
+   Compiling num-traits v0.2.19
+   Compiling cfg_aliases v0.2.2
+   Compiling ppv-lite86 v0.2.21
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling getrandom v0.2.17
+   Compiling rand_core v0.6.4
+   Compiling digest v0.11.3
+   Compiling unic-langid-impl v0.9.6
+   Compiling version_check v0.9.5
+   Compiling unicode-width v0.2.3
+   Compiling icu_calendar_data v2.4.0
+   Compiling generic-array v0.14.7
+   Compiling unic-langid v0.9.6
+   Compiling rand_chacha v0.3.1
+   Compiling core_maths v0.1.1
+   Compiling cpufeatures v0.3.1
+   Compiling thiserror v2.0.21
+   Compiling utf8_iter v1.0.4
+   Compiling icu_time_data v2.4.0
+   Compiling rand v0.8.8
+   Compiling icu_collections v2.4.0
+   Compiling calendrical_calculations v0.2.4
+   Compiling num-integer v0.1.47
+   Compiling thiserror-impl v2.0.21
+   Compiling icu_plurals_data v2.4.0
+   Compiling find-msvc-tools v0.1.13
+   Compiling icu_normalizer_data v2.4.0
+   Compiling utf8parse v0.2.2
+   Compiling shlex v2.0.1
+   Compiling rustc-hash v2.1.3
+   Compiling icu_decimal_data v2.4.0
+   Compiling cc v1.4.7
+   Compiling type-map v0.5.1
+   Compiling anstyle-parse v1.0.0
+   Compiling num-bigint v0.4.8
+   Compiling icu_calendar v2.4.0
+   Compiling nix v0.31.3
+   Compiling terminal_size v0.4.4
+   Compiling fixed_decimal v0.7.3
+   Compiling anstyle v1.0.14
+   Compiling icu_locale_data v2.4.0
+   Compiling colorchoice v1.0.5
+   Compiling jiff-core v0.1.8
+   Compiling anstyle-query v1.1.5
+   Compiling icu_collator_data v2.4.0
+   Compiling icu_datetime_data v2.4.0
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling icu_time v2.4.0
+   Compiling anstream v1.0.0
+   Compiling crypto-common v0.1.7
+   Compiling blake3 v1.8.7
+   Compiling fluent-syntax v0.12.0
+   Compiling intl-memoizer v0.5.3
+   Compiling jiff v0.2.46
+   Compiling fluent-langneg v0.13.1
+   Compiling intl_pluralrules v7.0.2
+   Compiling bigdecimal v0.4.11
+   Compiling keccak v0.2.2
+   Compiling strsim v0.11.1
+   Compiling write16 v1.0.0
+   Compiling num-conv v0.2.2
+   Compiling arrayvec v0.7.8
+   Compiling data-encoding v2.11.1
+   Compiling constant_time_eq v0.4.2
+   Compiling hex v0.4.3
+   Compiling procfs v0.18.0
+   Compiling same-file v1.0.6
+   Compiling self_cell v1.3.0
+   Compiling time-core v0.1.9
+   Compiling clap_lex v1.1.1
+   Compiling utf16_iter v1.0.5
+   Compiling sponge-cursor v0.1.0
+   Compiling icu_normalizer v2.4.0
+   Compiling clap_builder v4.6.7
+   Compiling time-macros v0.2.32
+   Compiling walkdir v2.5.0
+   Compiling fluent-bundle v0.16.0
+   Compiling data-encoding-macro-internal v0.1.19
+   Compiling procfs-core v0.18.0
+   Compiling icu_decimal v2.4.0
+   Compiling icu_plurals v2.4.0
+   Compiling digest v0.10.7
+   Compiling icu_properties v2.4.0
+   Compiling uucore v0.13.0 (/home/user/build/integra/src/uutils/src/uucore)
+   Compiling icu_pattern v0.5.1
+   Compiling socket2 v0.6.5
+   Compiling yansi v1.0.1
+   Compiling num_threads v0.1.7
+   Compiling outref v0.5.2
+   Compiling unit-prefix v0.5.2
+   Compiling spin v0.10.1
+   Compiling powerfmt v0.2.0
+   Compiling deranged v0.5.8
+   Compiling vsimd v0.8.0
+   Compiling base64-simd v0.8.0
+   Compiling data-encoding-macro v0.1.21
+   Compiling crc-fast v1.10.0
+   Compiling time v0.3.55
+   Compiling ariadne v0.6.0
+   Compiling dns-lookup v4.0.2
+   Compiling icu_datetime v2.4.0
+   Compiling icu_collator v2.4.0
+   Compiling icu_locale v2.4.0
+   Compiling fluent v0.17.0
+   Compiling clap v4.6.8
+   Compiling jiff-icu v0.2.4
+   Compiling sha3 v0.12.0
+   Compiling shake v0.1.0
+   Compiling blake2b_simd v1.0.5
+   Compiling sha1 v0.11.0
+   Compiling sha2 v0.11.1
+   Compiling os_display v0.1.4
+   Compiling md-5 v0.11.0
+   Compiling sm3 v0.5.0
+   Compiling xattr v1.7.0
+   Compiling bstr v1.13.1
+   Compiling uucore_procs v0.13.0 (/home/user/build/integra/src/uutils/src/uucore_procs)
+   Compiling itertools v0.15.0
+   Compiling dunce v1.0.5
+   Compiling z85 v3.0.7
+   Compiling glob v0.3.4
+   Compiling aho-corasick v1.1.5
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling regex-syntax v0.8.12
+   Compiling regex-automata v0.4.19
+   Compiling uu_checksum_common v0.13.0 (/home/user/build/integra/src/uutils/src/uu/checksum_common)
+   Compiling foldhash v0.2.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling allocator-api2 v0.2.21
+   Compiling once_cell v1.21.4
+   Compiling crossbeam-epoch v0.9.21
+   Compiling equivalent v1.0.2
+   Compiling portable-atomic v1.15.0
+   Compiling log v0.4.34
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling mio v1.2.4
+   Compiling regex v1.13.2
+   Compiling chacha20 v0.10.2
+   Compiling errno v0.3.14
+   Compiling signal-hook v0.3.18
+   Compiling radium v0.7.0
+   Compiling parking_lot_core v0.9.12
+   Compiling crossbeam-deque v0.8.8
+   Compiling inotify-sys v0.1.8
+   Compiling siphasher v1.0.3
+   Compiling phf_shared v0.14.0
+   Compiling signal-hook-registry v1.4.8
+   Compiling rand v0.10.4
+   Compiling ansi-width v0.1.1
+   Compiling console v0.16.6
+   Compiling hostname v0.4.2
+   Compiling tap v1.0.1
+   Compiling rayon-core v1.13.0
+   Compiling rlimit v0.11.0
+   Compiling scopeguard v1.2.0
+   Compiling nu-ansi-term v0.50.3
+   Compiling lscolors v0.21.0
+   Compiling lock_api v0.4.14
+   Compiling phf_generator v0.14.0
+   Compiling indicatif v0.18.6
+   Compiling wyz v0.5.1
+   Compiling uutils_term_grid v0.8.1
+   Compiling hashbrown v0.16.1
+   Compiling winnow v1.0.4
+   Compiling linktime-proc-macro v0.2.3
+   Compiling uu_stdbuf_libstdbuf v0.13.0 (/home/user/build/integra/src/uutils/src/uu/stdbuf/src/libstdbuf)
+   Compiling litrs v1.0.0
+   Compiling link-section v0.19.4
+   Compiling funty v2.0.0
+   Compiling bit-vec v0.8.0
+   Compiling document-features v0.2.12
+   Compiling bit-set v0.8.0
+   Compiling bitvec v1.1.1
+   Compiling ctor v1.0.14
+   Compiling parse_datetime v0.17.0
+   Compiling lru v0.16.4
+   Compiling inotify v0.11.5
+   Compiling parking_lot v0.12.5
+   Compiling signal-hook-mio v0.2.5
+   Compiling uu_ls v0.13.0 (/home/user/build/integra/src/uutils/src/uu/ls)
+   Compiling phf_codegen v0.14.0
+   Compiling uu_base32 v0.13.0 (/home/user/build/integra/src/uutils/src/uu/base32)
+   Compiling num-modular v0.6.5
+   Compiling uu_stty v0.13.0 (/home/user/build/integra/src/uutils/src/uu/stty)
+   Compiling platform-info v2.2.1
+   Compiling filetime v0.2.29
+   Compiling notify-types v2.1.0
+   Compiling bytecount v0.6.9
+   Compiling uu_stdbuf v0.13.0 (/home/user/build/integra/src/uutils/src/uu/stdbuf)
+   Compiling itoa v1.0.19
+   Compiling num-prime v0.7.0
+   Compiling notify v8.2.2
+   Compiling coreutils v0.13.0 (/home/user/build/integra/src/uutils)
+   Compiling rayon v1.12.0
+   Compiling crossterm v0.29.0
+   Compiling fancy-regex v0.20.2
+   Compiling hashbrown v0.17.1
+   Compiling rand_chacha v0.10.0
+   Compiling ctrlc v3.5.3
+   Compiling half v2.7.1
+   Compiling nom v8.0.0
+   Compiling memmap2 v0.9.12
+   Compiling uu_tac v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tac)
+   Compiling uu_od v0.13.0 (/home/user/build/integra/src/uutils/src/uu/od)
+   Compiling uu_sort v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sort)
+   Compiling uu_tr v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tr)
+   Compiling uu_shuf v0.13.0 (/home/user/build/integra/src/uutils/src/uu/shuf)
+   Compiling uu_tsort v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tsort)
+   Compiling uu_expr v0.13.0 (/home/user/build/integra/src/uutils/src/uu/expr)
+   Compiling uu_more v0.13.0 (/home/user/build/integra/src/uutils/src/uu/more)
+   Compiling uu_tail v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tail)
+   Compiling uu_factor v0.13.0 (/home/user/build/integra/src/uutils/src/uu/factor)
+   Compiling phf v0.14.0
+   Compiling uu_nl v0.13.0 (/home/user/build/integra/src/uutils/src/uu/nl)
+   Compiling uu_wc v0.13.0 (/home/user/build/integra/src/uutils/src/uu/wc)
+   Compiling uu_cp v0.13.0 (/home/user/build/integra/src/uutils/src/uu/cp)
+   Compiling uu_touch v0.13.0 (/home/user/build/integra/src/uutils/src/uu/touch)
+   Compiling uu_uname v0.13.0 (/home/user/build/integra/src/uutils/src/uu/uname)
+   Compiling uu_arch v0.13.0 (/home/user/build/integra/src/uutils/src/uu/arch)
+   Compiling uu_basenc v0.13.0 (/home/user/build/integra/src/uutils/src/uu/basenc)
+   Compiling uu_base64 v0.13.0 (/home/user/build/integra/src/uutils/src/uu/base64)
+   Compiling uu_vdir v0.13.0 (/home/user/build/integra/src/uutils/src/uu/vdir)
+   Compiling uu_dir v0.13.0 (/home/user/build/integra/src/uutils/src/uu/dir)
+   Compiling uu_timeout v0.13.0 (/home/user/build/integra/src/uutils/src/uu/timeout)
+   Compiling uu_date v0.13.0 (/home/user/build/integra/src/uutils/src/uu/date)
+   Compiling uu_rm v0.13.0 (/home/user/build/integra/src/uutils/src/uu/rm)
+   Compiling uu_mv v0.13.0 (/home/user/build/integra/src/uutils/src/uu/mv)
+   Compiling uu_hostname v0.13.0 (/home/user/build/integra/src/uutils/src/uu/hostname)
+   Compiling uu_mktemp v0.13.0 (/home/user/build/integra/src/uutils/src/uu/mktemp)
+   Compiling uu_shred v0.13.0 (/home/user/build/integra/src/uutils/src/uu/shred)
+   Compiling uu_csplit v0.13.0 (/home/user/build/integra/src/uutils/src/uu/csplit)
+   Compiling uu_ptx v0.13.0 (/home/user/build/integra/src/uutils/src/uu/ptx)
+   Compiling uu_pr v0.13.0 (/home/user/build/integra/src/uutils/src/uu/pr)
+   Compiling uu_split v0.13.0 (/home/user/build/integra/src/uutils/src/uu/split)
+   Compiling uu_b2sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/b2sum)
+   Compiling uu_sha1sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sha1sum)
+   Compiling uu_sha384sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sha384sum)
+   Compiling uu_cksum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/cksum)
+   Compiling uu_sha512sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sha512sum)
+   Compiling uu_sha224sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sha224sum)
+   Compiling uu_sha256sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sha256sum)
+   Compiling uu_md5sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/md5sum)
+   Compiling uu_dirname v0.13.0 (/home/user/build/integra/src/uutils/src/uu/dirname)
+   Compiling uu_pathchk v0.13.0 (/home/user/build/integra/src/uutils/src/uu/pathchk)
+   Compiling uu_numfmt v0.13.0 (/home/user/build/integra/src/uutils/src/uu/numfmt)
+   Compiling uu_printf v0.13.0 (/home/user/build/integra/src/uutils/src/uu/printf)
+   Compiling uu_expand v0.13.0 (/home/user/build/integra/src/uutils/src/uu/expand)
+   Compiling uu_who v0.13.0 (/home/user/build/integra/src/uutils/src/uu/who)
+   Compiling uu_sum v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sum)
+   Compiling uu_true v0.13.0 (/home/user/build/integra/src/uutils/src/uu/true)
+   Compiling uu_chroot v0.13.0 (/home/user/build/integra/src/uutils/src/uu/chroot)
+   Compiling uu_pinky v0.13.0 (/home/user/build/integra/src/uutils/src/uu/pinky)
+   Compiling uu_head v0.13.0 (/home/user/build/integra/src/uutils/src/uu/head)
+   Compiling uu_kill v0.13.0 (/home/user/build/integra/src/uutils/src/uu/kill)
+   Compiling uu_id v0.13.0 (/home/user/build/integra/src/uutils/src/uu/id)
+   Compiling uu_false v0.13.0 (/home/user/build/integra/src/uutils/src/uu/false)
+   Compiling uu_dd v0.13.0 (/home/user/build/integra/src/uutils/src/uu/dd)
+   Compiling uu_fmt v0.13.0 (/home/user/build/integra/src/uutils/src/uu/fmt)
+   Compiling uu_hostid v0.13.0 (/home/user/build/integra/src/uutils/src/uu/hostid)
+   Compiling uu_basename v0.13.0 (/home/user/build/integra/src/uutils/src/uu/basename)
+   Compiling uu_sync v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sync)
+   Compiling uu_unlink v0.13.0 (/home/user/build/integra/src/uutils/src/uu/unlink)
+   Compiling uu_printenv v0.13.0 (/home/user/build/integra/src/uutils/src/uu/printenv)
+   Compiling uu_sleep v0.13.0 (/home/user/build/integra/src/uutils/src/uu/sleep)
+   Compiling uu_cat v0.13.0 (/home/user/build/integra/src/uutils/src/uu/cat)
+   Compiling uu_fold v0.13.0 (/home/user/build/integra/src/uutils/src/uu/fold)
+   Compiling uu_mkfifo v0.13.0 (/home/user/build/integra/src/uutils/src/uu/mkfifo)
+   Compiling uu_nproc v0.13.0 (/home/user/build/integra/src/uutils/src/uu/nproc)
+   Compiling uu_tty v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tty)
+   Compiling uu_rmdir v0.13.0 (/home/user/build/integra/src/uutils/src/uu/rmdir)
+   Compiling uu_comm v0.13.0 (/home/user/build/integra/src/uutils/src/uu/comm)
+   Compiling uu_mknod v0.13.0 (/home/user/build/integra/src/uutils/src/uu/mknod)
+   Compiling uu_unexpand v0.13.0 (/home/user/build/integra/src/uutils/src/uu/unexpand)
+   Compiling uu_uniq v0.13.0 (/home/user/build/integra/src/uutils/src/uu/uniq)
+   Compiling uu_logname v0.13.0 (/home/user/build/integra/src/uutils/src/uu/logname)
+   Compiling uu_link v0.13.0 (/home/user/build/integra/src/uutils/src/uu/link)
+   Compiling uu_pwd v0.13.0 (/home/user/build/integra/src/uutils/src/uu/pwd)
+   Compiling uu_whoami v0.13.0 (/home/user/build/integra/src/uutils/src/uu/whoami)
+   Compiling uu_df v0.13.0 (/home/user/build/integra/src/uutils/src/uu/df)
+   Compiling uu_du v0.13.0 (/home/user/build/integra/src/uutils/src/uu/du)
+   Compiling uu_join v0.13.0 (/home/user/build/integra/src/uutils/src/uu/join)
+   Compiling uu_chown v0.13.0 (/home/user/build/integra/src/uutils/src/uu/chown)
+   Compiling uu_ln v0.13.0 (/home/user/build/integra/src/uutils/src/uu/ln)
+   Compiling uu_mkdir v0.13.0 (/home/user/build/integra/src/uutils/src/uu/mkdir)
+   Compiling uu_install v0.13.0 (/home/user/build/integra/src/uutils/src/uu/install)
+   Compiling uu_yes v0.13.0 (/home/user/build/integra/src/uutils/src/uu/yes)
+   Compiling uu_env v0.13.0 (/home/user/build/integra/src/uutils/src/uu/env)
+   Compiling uu_realpath v0.13.0 (/home/user/build/integra/src/uutils/src/uu/realpath)
+   Compiling uu_nice v0.13.0 (/home/user/build/integra/src/uutils/src/uu/nice)
+   Compiling uu_users v0.13.0 (/home/user/build/integra/src/uutils/src/uu/users)
+   Compiling uu_groups v0.13.0 (/home/user/build/integra/src/uutils/src/uu/groups)
+   Compiling uu_readlink v0.13.0 (/home/user/build/integra/src/uutils/src/uu/readlink)
+   Compiling uu_seq v0.13.0 (/home/user/build/integra/src/uutils/src/uu/seq)
+   Compiling uu_cut v0.13.0 (/home/user/build/integra/src/uutils/src/uu/cut)
+   Compiling uu_test v0.13.0 (/home/user/build/integra/src/uutils/src/uu/test)
+   Compiling uu_nohup v0.13.0 (/home/user/build/integra/src/uutils/src/uu/nohup)
+   Compiling uu_uptime v0.13.0 (/home/user/build/integra/src/uutils/src/uu/uptime)
+   Compiling uu_stat v0.13.0 (/home/user/build/integra/src/uutils/src/uu/stat)
+   Compiling uu_paste v0.13.0 (/home/user/build/integra/src/uutils/src/uu/paste)
+   Compiling uu_chmod v0.13.0 (/home/user/build/integra/src/uutils/src/uu/chmod)
+   Compiling uu_tee v0.13.0 (/home/user/build/integra/src/uutils/src/uu/tee)
+   Compiling uu_truncate v0.13.0 (/home/user/build/integra/src/uutils/src/uu/truncate)
+   Compiling uu_dircolors v0.13.0 (/home/user/build/integra/src/uutils/src/uu/dircolors)
+   Compiling uu_echo v0.13.0 (/home/user/build/integra/src/uutils/src/uu/echo)
+   Compiling uu_chgrp v0.13.0 (/home/user/build/integra/src/uutils/src/uu/chgrp)
+   Compiling textwrap v0.16.4
+    Finished `release` profile [optimized] target(s) in 2m 34s
+
+real	2m34.087s
+user	4m10.565s
+sys	0m15.167s

@@ -1,0 +1,57 @@
+### rodada 1 sistema
+zlibVersion=1.3 entrada=103637760 bytes
+nivel=6 comprimido=43423514 razao=0.4190 deflate_ms=3708.4 inflate_ms=457.8 deflate_MBps=26.7 inflate_MBps=215.9 roundtrip=OK
+nivel=9 comprimido=43215983 razao=0.4170 deflate_ms=6311.6 inflate_ms=383.0 deflate_MBps=15.7 inflate_MBps=258.1 roundtrip=OK
+### rodada 1 zlib-rs-base
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1719.9 inflate_ms=213.6 deflate_MBps=57.5 inflate_MBps=462.8 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3187.3 inflate_ms=188.1 deflate_MBps=31.0 inflate_MBps=525.4 roundtrip=OK
+### rodada 1 zlib-rs-nula
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1685.5 inflate_ms=227.5 deflate_MBps=58.6 inflate_MBps=434.4 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3145.7 inflate_ms=198.9 deflate_MBps=31.4 inflate_MBps=496.8 roundtrip=OK
+### rodada 1 zlib-rs-nula-linkdireto
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1668.6 inflate_ms=223.7 deflate_MBps=59.2 inflate_MBps=441.9 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3110.0 inflate_ms=197.7 deflate_MBps=31.8 inflate_MBps=499.9 roundtrip=OK
+### rodada 2 sistema
+zlibVersion=1.3 entrada=103637760 bytes
+nivel=6 comprimido=43423514 razao=0.4190 deflate_ms=3780.6 inflate_ms=416.3 deflate_MBps=26.1 inflate_MBps=237.4 roundtrip=OK
+nivel=9 comprimido=43215983 razao=0.4170 deflate_ms=6304.3 inflate_ms=379.7 deflate_MBps=15.7 inflate_MBps=260.3 roundtrip=OK
+### rodada 2 zlib-rs-base
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1867.3 inflate_ms=220.7 deflate_MBps=52.9 inflate_MBps=447.8 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3202.9 inflate_ms=189.9 deflate_MBps=30.9 inflate_MBps=520.4 roundtrip=OK
+### rodada 2 zlib-rs-nula
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1694.9 inflate_ms=232.6 deflate_MBps=58.3 inflate_MBps=425.0 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3142.8 inflate_ms=200.9 deflate_MBps=31.4 inflate_MBps=492.0 roundtrip=OK
+### rodada 2 zlib-rs-nula-linkdireto
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1686.5 inflate_ms=232.9 deflate_MBps=58.6 inflate_MBps=424.5 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3201.8 inflate_ms=209.0 deflate_MBps=30.9 inflate_MBps=472.8 roundtrip=OK
+### rodada 3 sistema
+zlibVersion=1.3 entrada=103637760 bytes
+nivel=6 comprimido=43423514 razao=0.4190 deflate_ms=3713.8 inflate_ms=422.7 deflate_MBps=26.6 inflate_MBps=233.8 roundtrip=OK
+nivel=9 comprimido=43215983 razao=0.4170 deflate_ms=6302.7 inflate_ms=381.8 deflate_MBps=15.7 inflate_MBps=258.9 roundtrip=OK
+### rodada 3 zlib-rs-base
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1734.2 inflate_ms=242.0 deflate_MBps=57.0 inflate_MBps=408.4 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3294.3 inflate_ms=191.6 deflate_MBps=30.0 inflate_MBps=515.7 roundtrip=OK
+### rodada 3 zlib-rs-nula
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1658.7 inflate_ms=258.8 deflate_MBps=59.6 inflate_MBps=381.9 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3204.2 inflate_ms=197.0 deflate_MBps=30.8 inflate_MBps=501.6 roundtrip=OK
+### rodada 3 zlib-rs-nula-linkdireto
+zlibVersion=1.3.0-zlib-rs-0.6.9 entrada=103637760 bytes
+nivel=6 comprimido=43614391 razao=0.4208 deflate_ms=1725.7 inflate_ms=266.5 deflate_MBps=57.3 inflate_MBps=370.8 roundtrip=OK
+nivel=9 comprimido=43248489 razao=0.4173 deflate_ms=3124.3 inflate_ms=199.1 deflate_MBps=31.6 inflate_MBps=496.4 roundtrip=OK
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /home/user/build/integra/data/zdata100.bin
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-base.l6.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-base.l9.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-direct.l6.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-direct.l9.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-nula.l6.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-nula.l9.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-sys.l6.out
+319eacd2ec22a248a3b8ebe959dca4887ba85f1d542a25e1ef9c6ba1b49272d0  /tmp/zb-sys.l9.out

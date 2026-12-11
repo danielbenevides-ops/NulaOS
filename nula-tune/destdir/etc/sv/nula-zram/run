@@ -1,0 +1,18 @@
+#!/bin/sh
+# nula-tune: cria swap comprimida na RAM (zram) no boot
+exec 2>&1
+[ -r /etc/nula-tune.conf ] && . /etc/nula-tune.conf
+ALG=${ZRAM_ALG:-zstd}
+PCT=${ZRAM_PCT:-50}
+PRIO=${ZRAM_PRIO:-100}
+if ! grep -q '^/dev/zram0 ' /proc/swaps; then
+	[ -e /sys/block/zram0 ] || modprobe zram num_devices=1 || exit 1
+	echo 1 > /sys/block/zram0/reset 2>/dev/null
+	echo "$ALG" > /sys/block/zram0/comp_algorithm 2>/dev/null || echo "nula-zram: $ALG indisponível, usando o padrão do kernel"
+	mem=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+	echo "$((mem * PCT / 100))K" > /sys/block/zram0/disksize || exit 1
+	mkswap /dev/zram0 >/dev/null || exit 1
+	swapon -p "$PRIO" /dev/zram0 2>/dev/null || swapon /dev/zram0 || exit 1
+	echo "nula-zram: $((mem * PCT / 100 / 1024)) MiB com $(cat /sys/block/zram0/comp_algorithm | sed 's/.*\[\(.*\)\].*/\1/')"
+fi
+exec chpst -b nula-zram pause

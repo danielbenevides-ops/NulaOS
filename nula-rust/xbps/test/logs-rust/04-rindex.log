@@ -1,0 +1,6 @@
+$ /home/user/build/xbps/release/xbps-rindex -a /tmp/e2e-R/repo/app-2.0_1.x86_64.xbps /tmp/e2e-R/repo/liba-1.0_1.x86_64.xbps /tmp/e2e-R/repo/libb-0.5_1.x86_64.xbps
+index: added `app-2.0_1' (x86_64).
+index: added `liba-1.0_1' (x86_64).
+index: added `libb-0.5_1' (x86_64).
+index: 3 packages registered.
+[exit 0]

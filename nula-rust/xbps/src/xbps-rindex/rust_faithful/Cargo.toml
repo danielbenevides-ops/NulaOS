@@ -1,0 +1,76 @@
+[package]
+name = "xbps-rindex"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful Rust reconstruction of xbps-rindex - XBPS repository index management tool"
+license = "BSD-2-Clause"
+repository = "https://github.com/rustos/rustos"
+
+[dependencies]
+# FFI bindings to libxbps live in the local `src/xbps.rs` module.
+# (The former external `xbps` path crate was never created and is redundant.)
+
+# For actual implementation, we'll use libxbps via FFI
+libc = "0.2"
+# Archive handling - using tar crate directly instead of libarchive for portability
+tar = "0.4"
+flate2 = "1.0"
+bzip2 = "0.4"
+xz2 = "0.1"
+zstd = "0.12"
+lz4_flex = "0.9"
+# OpenSSL replaced with ring for pure Rust crypto
+ring = "0.17"
+
+# CLI parsing
+clap = { version = "4", features = ["derive", "cargo"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Logging
+env_logger = "0.10"
+log = "0.4"
+
+# File operations
+walkdir = "2"
+tempfile = "3"
+
+# Serialization (for property lists)
+plist = { version = "1.3", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# SHA256
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+num-traits = "0.2"
+
+# Regex for version comparison
+regex = "1"
+
+# Path handling
+pathdiff = "0.2"
+
+# Cross-platform file locking
+fs2 = "0.4"
+
+# Atomic file operations
+atomicwrites = "0.4"
+
+# Shared dewey version comparison (xbps_cmpver)
+xbps-depgraph = { path = "../../xbps-depgraph" }
+
+[features]
+default = ["use-xbps-ffi"]
+use-xbps-ffi = []
+
+[dev-dependencies]
+tempfile = "3"
+predicates = "3"
+
+[[bin]]
+name = "xbps-rindex"
+path = "src/main.rs"

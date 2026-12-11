@@ -1,0 +1,2 @@
+$ /home/user/build/xbps/release/xbps-uhelper cmpver 1.0_2 1.0_1
+[exit 1]

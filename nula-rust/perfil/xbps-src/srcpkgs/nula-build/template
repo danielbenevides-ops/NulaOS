@@ -1,0 +1,18 @@
+# Template file for 'nula-build'
+# Driver do perfil de compilação do NulaOS (PGO + BOLT em volta do cargo).
+# O código fica junto deste template em files/ até ter repositório próprio.
+pkgname=nula-build
+version=0.1.0
+revision=1
+build_style=cargo
+depends="cargo"
+short_desc="NulaOS build driver: x86-64-v3, LTO, PGO and BOLT around cargo"
+maintainer="Dani <dani@nulaos.local>"
+license="MIT"
+homepage="https://github.com/"
+# sem distfiles: o código vem de files/
+nula_sem_perfil=yes
+
+do_extract() {
+	cp -r ${FILESDIR}/nula-build/. .
+}

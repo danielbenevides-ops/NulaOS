@@ -1,0 +1,6 @@
+# nula-tune: desliga o serviço do zram antes de remover
+case "$1" in
+pre)
+	rm -f etc/runit/runsvdir/default/nula-zram
+	;;
+esac

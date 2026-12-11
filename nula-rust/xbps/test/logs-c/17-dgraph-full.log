@@ -1,0 +1,14 @@
+$ /home/user/c-xbps/inst/bin/xbps-dgraph -r /tmp/e2e-C/root -f app
+/* Graph created for app-2.0_1 by xbps-graph XBPS: 0.60.7 API: 20250629 GIT: b8345365 */
+
+digraph pkg_dictionary {
+	graph [nodesep=".1",rankdir="LR",ranksep=".1",ratio="compress",splines="polyline",label="[XBPS] app-2.0_1 full dependency graph [pkgdb]"];
+	edge [arrowhead="vee",arrowsize=".4",constraint="true",fontname="Sans",fontsize="8"];
+	node [fontname="Sans",fontsize="8",height=".1",shape="ellipse",width=".1"];
+	0 [label="libb-0.5_1"]
+	1 -> 0;
+	1 [label="liba-1.0_1"]
+	2 [label="app-2.0_1",style="filled",fillcolor="darksalmon"];
+	2 -> 1;
+}
+[exit 0]

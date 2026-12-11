@@ -1,0 +1,2 @@
+$ /home/user/build/xbps/release/xbps-pkgdb -r /tmp/e2e-R/root -a
+[exit 0]

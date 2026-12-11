@@ -1,0 +1,34 @@
+[package]
+name = "xbps-uhelper"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful Rust reconstruction of xbps-uhelper - XBPS user helper utilities"
+license = "BSD-2-Clause"
+repository = "https://github.com/rustos/rustos"
+
+[dependencies]
+libc = "0.2"
+clap = { version = "4", features = ["derive", "cargo"] }
+thiserror = "1.0"
+anyhow = "1.0"
+env_logger = "0.10"
+log = "0.4"
+walkdir = "2"
+tempfile = "3"
+plist = { version = "1.3", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+pathdiff = "0.2"
+fs2 = "0.4"
+atomicwrites = "0.4"
+
+[dev-dependencies]
+tempfile = "3"
+predicates = "3"
+
+[[bin]]
+name = "xbps-uhelper"
+path = "src/main.rs"

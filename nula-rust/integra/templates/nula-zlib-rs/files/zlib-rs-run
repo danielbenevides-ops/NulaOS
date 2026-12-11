@@ -1,0 +1,4 @@
+#!/bin/sh
+# zlib-rs-run <programa> [args...] — roda UM programa usando a zlib-rs no lugar da libz do sistema.
+# Pra trocar no sistema inteiro: ln -s /usr/share/nula-zlib-rs/zlib-rs.conf /etc/ld.so.conf.d/ && ldconfig
+LD_LIBRARY_PATH="/usr/lib/nula/zlib-rs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "$@"

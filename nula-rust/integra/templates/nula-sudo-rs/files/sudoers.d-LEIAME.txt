@@ -1,0 +1,2 @@
+Coloque aqui arquivos de regras extras do sudo-rs (edite com: visudo -f /etc/sudoers.d/<nome>).
+Arquivos com ponto no nome (como este) ou terminados em ~ sao ignorados.

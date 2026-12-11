@@ -1,0 +1,6 @@
+   Compiling sudo-rs v0.2.16 (/home/user/build/integra/src/sudo-rs)
+    Finished `release` profile [optimized] target(s) in 24.29s
+
+real	0m24.344s
+user	0m22.514s
+sys	0m0.443s

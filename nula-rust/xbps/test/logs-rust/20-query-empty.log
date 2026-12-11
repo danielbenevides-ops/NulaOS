@@ -1,0 +1,2 @@
+$ /home/user/build/xbps/release/xbps-query -r /tmp/e2e-R/root -l
+[exit 0]

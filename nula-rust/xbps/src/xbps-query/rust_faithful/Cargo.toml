@@ -1,0 +1,35 @@
+[package]
+name = "xbps-query"
+version = "0.1.0"
+edition = "2021"
+description = "Faithful pure-Rust reconstruction of Void Linux xbps-query (upstream void-linux/xbps b834536)"
+license = "BSD-2-Clause"
+
+[dependencies]
+# pure-Rust only: no libxbps, no libarchive, no openssl
+plist = { version = "1.3", features = ["serde"] }
+regex = "1"
+terminal_size = "0.4"
+clap = { version = "4", features = ["derive", "cargo"] }
+thiserror = "1.0"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+walkdir = "2"
+tempfile = "3"
+sha2 = "0.10"
+hex = "0.4"
+# reading <arch>-repodata (zstd-compressed tar), pure Rust
+ruzstd = "0.9"
+tar = { version = "0.4", default-features = false }
+
+# Shared infrastructure from xbps-pkgdb
+xbps-pkgdb = { path = "../../xbps-pkgdb/rust_faithful" }
+# shared with xbps-install/xbps-dgraph: fulldeptree port
+xbps-depgraph = { path = "../../xbps-depgraph" }
+
+[profile.release]
+opt-level = 3
+
+[[bin]]
+name = "xbps-query"
+path = "src/main.rs"

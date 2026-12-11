@@ -1,0 +1,5 @@
+$ /home/user/build/xbps/release/xbps-query -R --repository=/tmp/e2e-R/repo -s 
+[-] app-2.0_1  test app
+[-] liba-1.0_1 test lib A
+[-] libb-0.5_1 test lib B
+[exit 0]
