@@ -1,0 +1,200 @@
+//! Config simples: `chave = valor`, `#` comenta, listas separadas por vírgula.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub varredura_s: u64,
+    pub espera_saida_s: u64,
+    pub detectar_exe: bool,
+    pub detectar_steam: bool,
+    pub detectar_gamescope: bool,
+    pub jogos: Vec<String>,
+    pub ignorar_exe: Vec<String>,
+
+    pub cpu_epp_eco: String,
+    pub cpu_epp_jogo: String,
+    pub cpu_governor_eco: String,
+    pub cpu_governor_jogo: String,
+    pub cpu_boost_eco: Option<bool>,
+    pub cpu_boost_jogo: Option<bool>,
+
+    pub gpu_nivel_eco: String,
+    pub gpu_nivel_jogo: String,
+    pub gpu_perfil_eco: String,
+    pub gpu_perfil_jogo: String,
+    pub gpu_limite_eco: u32,
+    pub gpu_limite_jogo: u32,
+
+    pub nice_jogo: i32,
+    pub ionice_jogo: bool,
+
+    pub scx_eco: String,
+    pub scx_jogo: String,
+
+    pub pausar_servicos: Vec<String>,
+    pub sysctl_jogo: Vec<(String, String)>,
+    pub arquivos_jogo: Vec<(String, String)>,
+
+    pub travar_memoria: bool,
+}
+
+const IGNORAR_PADRAO: &[&str] = &[
+    // processos do próprio Wine
+    "explorer.exe", "services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe",
+    "rpcss.exe", "conhost.exe", "start.exe", "wineboot.exe", "winemenubuilder.exe",
+    "tabtip.exe", "rundll32.exe", "cmd.exe", "regedit.exe", "msiexec.exe", "winecfg.exe",
+    "iexplore.exe", "mscorsvw.exe", "control.exe", "reg.exe", "taskmgr.exe",
+    // clientes e launchers (não são o jogo)
+    "steam.exe", "steamwebhelper.exe", "steamservice.exe", "steamerrorreporter.exe",
+    "epicgameslauncher.exe", "epicwebhelper.exe", "galaxyclient.exe", "galaxyclient helper.exe",
+    "eadesktop.exe", "eabackgroundservice.exe", "upc.exe", "ubisoftconnect.exe",
+    "battle.net.exe", "crashreportclient.exe", "unitycrashhandler64.exe",
+];
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            varredura_s: 30,
+            espera_saida_s: 10,
+            detectar_exe: true,
+            detectar_steam: true,
+            detectar_gamescope: true,
+            jogos: vec![],
+            ignorar_exe: IGNORAR_PADRAO.iter().map(|s| s.to_string()).collect(),
+            cpu_epp_eco: "balance_power".into(),
+            cpu_epp_jogo: "performance".into(),
+            cpu_governor_eco: "schedutil".into(),
+            cpu_governor_jogo: "performance".into(),
+            cpu_boost_eco: None,
+            cpu_boost_jogo: Some(true),
+            gpu_nivel_eco: "auto".into(),
+            gpu_nivel_jogo: "manual".into(),
+            gpu_perfil_eco: "POWER_SAVING".into(),
+            gpu_perfil_jogo: "3D_FULL_SCREEN".into(),
+            gpu_limite_eco: 0,
+            gpu_limite_jogo: 0,
+            nice_jogo: -5,
+            ionice_jogo: true,
+            scx_eco: String::new(),
+            scx_jogo: "scx_lavd --performance".into(),
+            pausar_servicos: vec![],
+            sysctl_jogo: vec![("vm.compaction_proactiveness".into(), "0".into())],
+            arquivos_jogo: vec![],
+            travar_memoria: true,
+        }
+    }
+}
+
+fn sim(v: &str) -> Option<bool> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "sim" | "s" | "1" | "true" | "on" | "yes" => Some(true),
+        "nao" | "não" | "n" | "0" | "false" | "off" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+fn lista(v: &str) -> Vec<String> {
+    v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+}
+
+fn pares(v: &str) -> Vec<(String, String)> {
+    lista(v)
+        .into_iter()
+        .filter_map(|p| p.split_once('=').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())))
+        .collect()
+}
+
+impl Config {
+    pub fn carregar(caminho: &Path) -> (Config, Vec<String>) {
+        let mut c = Config::default();
+        let mut avisos = vec![];
+        let texto = match fs::read_to_string(caminho) {
+            Ok(t) => t,
+            Err(_) => {
+                avisos.push(format!("sem {}, usando padrões", caminho.display()));
+                return (c, avisos);
+            }
+        };
+        let mut kv: HashMap<String, String> = HashMap::new();
+        for (n, linha) in texto.lines().enumerate() {
+            let l = linha.split('#').next().unwrap_or("").trim();
+            if l.is_empty() {
+                continue;
+            }
+            match l.split_once('=') {
+                Some((k, v)) => {
+                    kv.insert(k.trim().to_string(), v.trim().to_string());
+                }
+                None => avisos.push(format!("linha {} ignorada: {}", n + 1, l)),
+            }
+        }
+        for (k, v) in kv {
+            let v0 = v.clone();
+            let num = |v: &str| v.parse::<u64>().ok();
+            let ok = match k.as_str() {
+                "varredura" => num(&v).map(|x| c.varredura_s = x.max(5)).is_some(),
+                "espera_saida" => num(&v).map(|x| c.espera_saida_s = x).is_some(),
+                "detectar_exe" => sim(&v).map(|x| c.detectar_exe = x).is_some(),
+                "detectar_steam" => sim(&v).map(|x| c.detectar_steam = x).is_some(),
+                "detectar_gamescope" => sim(&v).map(|x| c.detectar_gamescope = x).is_some(),
+                "jogos" => {
+                    c.jogos = lista(&v);
+                    true
+                }
+                "ignorar_exe_extra" => {
+                    c.ignorar_exe.extend(lista(&v).into_iter().map(|s| s.to_ascii_lowercase()));
+                    true
+                }
+                "cpu_epp_eco" => { c.cpu_epp_eco = v; true }
+                "cpu_epp_jogo" => { c.cpu_epp_jogo = v; true }
+                "cpu_governor_eco" => { c.cpu_governor_eco = v; true }
+                "cpu_governor_jogo" => { c.cpu_governor_jogo = v; true }
+                "cpu_boost_eco" => { c.cpu_boost_eco = sim(&v); true }
+                "cpu_boost_jogo" => { c.cpu_boost_jogo = sim(&v); true }
+                "gpu_nivel_eco" => { c.gpu_nivel_eco = v; true }
+                "gpu_nivel_jogo" => { c.gpu_nivel_jogo = v; true }
+                "gpu_perfil_eco" => { c.gpu_perfil_eco = v; true }
+                "gpu_perfil_jogo" => { c.gpu_perfil_jogo = v; true }
+                "gpu_limite_eco" => v.parse().map(|x: u32| c.gpu_limite_eco = x.min(100)).is_ok(),
+                "gpu_limite_jogo" => v.parse().map(|x: u32| c.gpu_limite_jogo = x.min(100)).is_ok(),
+                "nice_jogo" => v.parse().map(|x: i32| c.nice_jogo = x.clamp(-20, 0)).is_ok(),
+                "ionice_jogo" => sim(&v).map(|x| c.ionice_jogo = x).is_some(),
+                "scx_eco" => { c.scx_eco = v; true }
+                "scx_jogo" => { c.scx_jogo = v; true }
+                "pausar_servicos" => { c.pausar_servicos = lista(&v); true }
+                "sysctl_jogo" => { c.sysctl_jogo = pares(&v); true }
+                "arquivos_jogo" => { c.arquivos_jogo = pares(&v); true }
+                "travar_memoria" => sim(&v).map(|x| c.travar_memoria = x).is_some(),
+                _ => {
+                    avisos.push(format!("chave desconhecida: {}", k));
+                    true
+                }
+            };
+            if !ok {
+                avisos.push(format!("valor inválido em {}: {}", k, v0));
+            }
+        }
+        (c, avisos)
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn le_config() {
+        let d = std::env::temp_dir().join(format!("ng-cfg-{}", std::process::id()));
+        fs::write(&d, "# x\njogos = minecraft, java\nnice_jogo = -30\ncpu_boost_eco = nao\nsysctl_jogo = a.b=1, c.d = 2\nfoo=1\n").unwrap();
+        let (c, av) = Config::carregar(&d);
+        assert_eq!(c.jogos, vec!["minecraft", "java"]);
+        assert_eq!(c.nice_jogo, -20);
+        assert_eq!(c.cpu_boost_eco, Some(false));
+        assert_eq!(c.sysctl_jogo.len(), 2);
+        assert!(av.iter().any(|a| a.contains("foo")));
+        fs::remove_file(d).ok();
+    }
+}

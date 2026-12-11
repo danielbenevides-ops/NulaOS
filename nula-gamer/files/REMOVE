@@ -1,0 +1,6 @@
+case "${ACTION}" in
+pre)
+	rm -f etc/runit/runsvdir/default/nula-gamer
+	[ -x usr/bin/nula-gamer ] && usr/bin/nula-gamer restaurar >/dev/null 2>&1 || :
+	;;
+esac

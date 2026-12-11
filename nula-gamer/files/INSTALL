@@ -1,0 +1,8 @@
+# liga o serviço na primeira instalação (não em update)
+case "${ACTION}" in
+post)
+	if [ "${UPDATE}" = "no" ] && [ -d etc/runit/runsvdir/default ]; then
+		[ -e etc/runit/runsvdir/default/nula-gamer ] || ln -sf /etc/sv/nula-gamer etc/runit/runsvdir/default/nula-gamer
+	fi
+	;;
+esac

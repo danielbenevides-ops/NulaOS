@@ -1,0 +1,2 @@
+# NTSYNC: sincronização do Windows no kernel (Wine 11 / Proton com ntsync). Kernel 6.14+ já cria 0666; isso garante.
+KERNEL=="ntsync", MODE="0666"

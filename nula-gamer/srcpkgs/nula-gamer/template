@@ -1,0 +1,27 @@
+# Template file for 'nula-gamer'
+pkgname=nula-gamer
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: modo economia por padrão, modo jogo quando um jogo abre"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/nulaos"
+depends="runit-void"
+conf_files="/etc/nula-gamer.conf"
+# Ainda não testado num xbps-src de verdade (mirror do Void bloqueado na nuvem).
+# no NulaOS: compila com o perfil Nula (nula-rust/perfil); fonte local em ../../nula-gamer
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-gamer/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vconf ${FILESDIR}/../../../nula-gamer/files/nula-gamer.conf
+	vmkdir etc/sv
+	cp -r ${FILESDIR}/../../../nula-gamer/files/sv/nula-gamer ${DESTDIR}/etc/sv/
+	vinstall ${FILESDIR}/../../../nula-gamer/files/sysctl.d/99-nula-gamer.conf 644 usr/lib/sysctl.d
+	vinstall ${FILESDIR}/../../../nula-gamer/files/udev/60-ntsync.rules 644 usr/lib/udev/rules.d
+	vinstall ${FILESDIR}/../../../nula-gamer/files/modules-load.d/ntsync.conf 644 usr/lib/modules-load.d
+}

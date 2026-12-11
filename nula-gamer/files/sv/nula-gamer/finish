@@ -1,0 +1,3 @@
+#!/bin/sh
+# se o daemon caiu sem restaurar, o diário em /run/nula-gamer devolve os valores originais
+exec nula-gamer restaurar >/dev/null 2>&1

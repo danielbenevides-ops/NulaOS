@@ -1,0 +1,4 @@
+#!/bin/sh
+# troca sozinho entre modo economia e modo jogo
+exec 2>&1
+exec nula-gamer daemon
