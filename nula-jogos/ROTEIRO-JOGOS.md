@@ -1,12 +1,14 @@
 # Roteiro de teste: o que o nula-jogos ganha no teu PC
 
-Usa as mesmas regras e ferramentas de `nula-gamer/ROTEIRO-TESTE.md`:
+Usa as mesmas regras do roteiro do nula-gamer (`nula-gamer/ROTEIRO-TESTE.md`, na pasta irmã):
 - mesmo jogo e configuração;
 - 1 rodada de aquecimento e depois 3 rodadas;
 - CapFrameX no Windows e MangoHud no NulaOS;
-- `resumo_fps.py` pros números.
+- `teste/comparar.py` pros números (FPS médio e 1% low com % contra a base).
 
 Aqui só entram os testes novos. **Mude uma coisa por vez.**
+
+Começando do zero? Siga o `COMECE-AQUI.md`, que é o caminho mais curto por este roteiro.
 
 Escolha 2 jogos: um com benchmark embutido (ex.: Shadow of the Tomb Raider) e o que você mais joga.
 
