@@ -1,0 +1,19 @@
+# Template file for 'nulit'  (opcional: NÃO substitui o runit por padrão)
+pkgname=nulit
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="Init do NulaOS em Rust: grafo pré-compilado, boot paralelo"
+maintainer="@PREENCHER@"
+license="@DEFINIR@"  # o repo ainda não tem licença
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+distfiles="https://github.com/danielbenevides-ops/NulaOS/archive/nulit.tar.gz"
+checksum=@PREENCHER@
+build_wrksrc=nulit
+
+do_install() {
+	vbin target/${RUST_TARGET}/release/nulit
+	vmkdir etc/nulit/servicos
+	vinstall exemplos/nulit.conf 644 etc/nulit
+	vdoc README.md
+}

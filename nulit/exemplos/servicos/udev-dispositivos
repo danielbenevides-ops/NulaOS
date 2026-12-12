@@ -1,0 +1,4 @@
+# oneshot: só quem precisa dos dispositivos espera por ele
+exec = sh -c "udevadm trigger --action=add && udevadm settle"
+tipo = unico
+depende = udevd

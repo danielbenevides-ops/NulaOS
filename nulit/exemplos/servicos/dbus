@@ -1,0 +1,3 @@
+exec = dbus-daemon --system --nofork --nopidfile --print-address=4
+pronto = fd:4
+depende = udev-dispositivos

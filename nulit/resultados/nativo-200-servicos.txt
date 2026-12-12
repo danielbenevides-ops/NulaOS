@@ -1,0 +1,15 @@
+/usr/local/sbin/nulit | NULIT-MED pid1_ms=2494936 todos_ms=2494960 ram_usada_kb=503620 pss_init_kb=632 pid1_rss_kb=636
+/usr/sbin/runit | NULIT-MED pid1_ms=2498009 todos_ms=2498160 ram_usada_kb=542028 pss_init_kb=18674 pid1_rss_kb=1440
+/usr/bin/s6-svscan /etc/s6/sv | NULIT-MED pid1_ms=2501276 todos_ms=2501410 ram_usada_kb=552092 pss_init_kb=27453 pid1_rss_kb=2132
+/usr/local/sbin/nulit | NULIT-MED pid1_ms=2504484 todos_ms=2504500 ram_usada_kb=535112 pss_init_kb=632 pid1_rss_kb=636
+/usr/sbin/runit | NULIT-MED pid1_ms=2507562 todos_ms=2507710 ram_usada_kb=542500 pss_init_kb=18846 pid1_rss_kb=1440
+/usr/bin/s6-svscan /etc/s6/sv | NULIT-MED pid1_ms=2510838 todos_ms=2510970 ram_usada_kb=553840 pss_init_kb=27421 pid1_rss_kb=2132
+/usr/local/sbin/nulit | NULIT-MED pid1_ms=2514046 todos_ms=2514070 ram_usada_kb=522392 pss_init_kb=640 pid1_rss_kb=644
+/usr/sbin/runit | NULIT-MED pid1_ms=2517126 todos_ms=2517270 ram_usada_kb=540740 pss_init_kb=18762 pid1_rss_kb=1440
+/usr/bin/s6-svscan /etc/s6/sv | NULIT-MED pid1_ms=2520366 todos_ms=2520490 ram_usada_kb=551228 pss_init_kb=27449 pid1_rss_kb=2116
+/usr/local/sbin/nulit | NULIT-MED pid1_ms=2523577 todos_ms=2523610 ram_usada_kb=526284 pss_init_kb=636 pid1_rss_kb=640
+/usr/sbin/runit | NULIT-MED pid1_ms=2526654 todos_ms=2526800 ram_usada_kb=545964 pss_init_kb=18758 pid1_rss_kb=1440
+/usr/bin/s6-svscan /etc/s6/sv | NULIT-MED pid1_ms=2529933 todos_ms=2530060 ram_usada_kb=552496 pss_init_kb=27481 pid1_rss_kb=2136
+/usr/local/sbin/nulit | NULIT-MED pid1_ms=2533146 todos_ms=2533180 ram_usada_kb=533968 pss_init_kb=636 pid1_rss_kb=640
+/usr/sbin/runit | NULIT-MED pid1_ms=2536223 todos_ms=2536370 ram_usada_kb=544348 pss_init_kb=18794 pid1_rss_kb=1440
+/usr/bin/s6-svscan /etc/s6/sv | NULIT-MED pid1_ms=2539458 todos_ms=2539590 ram_usada_kb=551180 pss_init_kb=27497 pid1_rss_kb=2132
