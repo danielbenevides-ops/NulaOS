@@ -1,4 +1,4 @@
-# NulaOS: 200 melhorias, do Rust ao kernel
+# NulaOS: 263 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -2062,6 +2062,673 @@ Rodar cargo audit em todo PR do repositório, contra a base RustSec.
 
 **Nota:** Complementa o cargo-vet da lista.
 
+## 201 a 263: medido aqui (ISO, memória, scripts, backup, Python, JS)
+
+#### 201. SWC no lugar do terser pra minificar JS
+**Categoria:** ferramentas · **Componente:** terser · **Esforço:** baixo · **Risco:** baixo
+
+Na hora de minificar JavaScript (apps próprios do Nula, páginas, extensões), usar swc minify em vez do terser.
+
+**Ganho:** rollup.js de 1,04 MB: swc em 0,27 a 0,32 s contra 3,3 a 3,9 s do terser (cerca de 12x), e saída 1% menor (487.567 contra 492.213 bytes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Item diferente do SWC no lugar do Babel: aqui é só a minificação.
+
+#### 202. rolldown no lugar do rollup
+**Categoria:** ferramentas · **Componente:** rollup + plugins resolve/commonjs/json · **Esforço:** baixo · **Risco:** médio
+
+Empacotar JS com rolldown, que aceita a mesma config do rollup na maior parte dos casos.
+
+**Ganho:** Empacotar @babel/core + preset-env: 486 ms e 220 MB de RAM contra 4.755 ms e 359 MB do rollup (9,8x mais rápido), saída de 2,39 MB contra 2,65 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Plugins muito específicos do rollup podem não funcionar.
+
+#### 203. pydantic v2 nos scripts Python
+**Categoria:** ferramentas · **Componente:** pydantic v1 · **Esforço:** médio · **Risco:** médio
+
+Subir os scripts e serviços Python que validam dados pro pydantic 2 (núcleo em Rust).
+
+**Ganho:** Criar e validar 200 mil objetos: 895 ms no v2 contra 1.695 ms no v1 (1,9x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A API mudou em pontos; o v2 tem camada de compatibilidade pydantic.v1.
+
+#### 204. orjson no lugar do json nos scripts
+**Categoria:** ferramentas · **Componente:** json da biblioteca padrão · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que leem ou escrevem JSON grande, usar orjson (Rust).
+
+**Ganho:** JSON de 37 MB: escrever em 61 ms contra 405 ms (6,6x); ler em 417 ms contra 612 ms (1,5x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** orjson devolve bytes, não str, ao escrever.
+
+#### 205. ruff format no lugar do black
+**Categoria:** ferramentas · **Componente:** black · **Esforço:** baixo · **Risco:** baixo
+
+Formatar o Python do sistema com ruff format, que segue o estilo do black.
+
+**Ganho:** Checagem de formato na primeira vez: 0,94 s contra 39 s do black (91 MB de RAM no black).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com cache quente o black também fica rápido; o ganho é na primeira vez e no CI.
+
+#### 206. mdBook no lugar do MkDocs
+**Categoria:** ferramentas · **Componente:** MkDocs (Python) · **Esforço:** médio · **Risco:** baixo
+
+Gerar a documentação do Nula com mdBook.
+
+**Ganho:** 300 páginas: 383 ms e 35,6 MB contra 2.067 ms e 50,6 MB do MkDocs (5,4x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os temas e plugins do MkDocs não passam direto.
+
+#### 207. fcp pra copiar pastas com muitos arquivos
+**Categoria:** ferramentas · **Componente:** cp -r · **Esforço:** baixo · **Risco:** baixo
+
+Pra copiar árvores com milhares de arquivos pequenos, usar fcp.
+
+**Ganho:** Pasta de 31 mil arquivos: 362, 451 e 656 ms contra 786, 979 e 1.313 ms do cp -r (cerca de 2x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Num arquivo grande só o fcp foi mais lento (324 contra 234 ms); manter cp pra isso.
+
+#### 208. squashfs da ISO em zstd em vez de xz
+**Categoria:** boot · **Componente:** ISO live (mklive / mksquashfs) · **Esforço:** baixo · **Risco:** baixo
+
+Gerar o squashfs da ISO com -comp zstd -Xcompression-level 19 em vez de xz.
+
+**Ganho:** 903 MB de bibliotecas: zstd 19 deu 276 MB contra 253 MB do xz (9% maior), mas extrair tudo levou 0,91 s contra 6,14 s (6,7x mais rápido). Na ISO live isso é cada programa abrindo mais rápido.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com o arquivo já no cache; num pendrive lento a diferença de tamanho pesa um pouco mais.
+
+#### 209. zram com lz4 e recompressão em zstd das páginas paradas
+**Categoria:** memória · **Componente:** zram (CONFIG_ZRAM_MULTI_COMP) · **Esforço:** médio · **Risco:** médio
+
+Usar lz4 como algoritmo principal do zram e zstd como segundo: echo "algo=zstd priority=1" > /sys/block/zram0/recomp_algorithm, e de tempos em tempos marcar as páginas paradas e rodar echo "type=idle priority=1" > /sys/block/zram0/recompress.
+
+**Ganho:** 600 MB de memória real de processos (pandas e node), página a página: lz4 comprime a 906 MB/s e descomprime a 2.561 MB/s com razão 3,9x; zstd fica em 296 e 744 MB/s com razão 9,1x. O jogo pega a velocidade do lz4 e o que fica parado ganha a razão do zstd.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [Documentação do kernel: zram](https://docs.kernel.org/admin-guide/blockdev/zram.html)
+
+**Nota:** Muda a escolha do nula-tune (zstd direto). Medido em Python, então as velocidades absolutas são menores que no kernel; a proporção é o que conta.
+
+#### 210. locale C nos scripts que ordenam e comparam
+**Categoria:** sistema · **Componente:** sort e afins · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts do sistema que ordenam ou comparam texto que não é pra pessoa ler, rodar com LC_ALL=C.
+
+**Ganho:** sort de 5 milhões de linhas: 1,15 s em C, 1,79 s em C.UTF-8 e 3,35 s em pt_BR.UTF-8 (2,9x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A ordem muda (maiúsculas antes, acentos no fim); não usar onde a pessoa vê o resultado.
+
+#### 211. Backups e tarballs em zstd -T0 em vez de gzip
+**Categoria:** armazenamento · **Componente:** tar + gzip · **Esforço:** baixo · **Risco:** baixo
+
+Nos backups e exportações do sistema, usar tar --zstd (ou zstd -T0 -3).
+
+**Ganho:** /usr/share (313 MB): zstd -T0 -3 em 0,60 s e 101 MB contra gzip em 13,3 s e 110 MB (22x mais rápido e menor). Descompactar: 0,33 s contra 1,90 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Fora do xbps (o zstd no xbps é outro item, de outra tarefa).
+
+#### 212. xz sempre com -T0 quando precisar de xz
+**Categoria:** armazenamento · **Componente:** xz · **Esforço:** baixo · **Risco:** baixo
+
+Onde o formato tem que ser xz (fontes, imagens), chamar xz -T0.
+
+**Ganho:** /usr/share: 33,6 s contra 128,3 s (3,8x), arquivo 1% maior. Descompactar o que foi feito com -T0: 1,45 s contra 4,73 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Descompactar em paralelo usou 238 MB de RAM contra 12 MB.
+
+#### 213. Scripts do sistema em sh (dash), não bash
+**Categoria:** sistema · **Componente:** scripts de serviço e utilitários · **Esforço:** baixo · **Risco:** baixo
+
+Escrever os scripts do Nula em sh puro e rodar com dash; deixar bash só pro terminal.
+
+**Ganho:** Laço de 1 milhão de passos: 1,17 s no dash contra 3,71 s no bash (3,2x). Abrir: 1 ms contra 2 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Coisas do bash ([[ ]], arrays) não funcionam no dash.
+
+#### 214. mawk como awk do sistema
+**Categoria:** sistema · **Componente:** gawk · **Esforço:** baixo · **Risco:** baixo
+
+Se o awk padrão for o gawk, apontar /usr/bin/awk pro mawk nos scripts que processam muita linha.
+
+**Ganho:** Somar coluna e contar grupos em 5 milhões de linhas: 545 ms contra 983 ms (1,8x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Extensões do gawk (gensub, arrays de arrays) não existem no mawk; o frawk é pra awk pesado.
+
+#### 215. git: untrackedCache, manyFiles e índice v4
+**Categoria:** ferramentas · **Componente:** git em repositórios grandes · **Esforço:** baixo · **Risco:** baixo
+
+Nos repositórios grandes (void-packages, fontes do Nula): git config core.untrackedCache true, feature.manyFiles true.
+
+**Ganho:** git status em 31 mil arquivos: 44 ms contra 82 ms (1,9x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+#### 216. SQLite em WAL com synchronous=NORMAL
+**Categoria:** armazenamento · **Componente:** bancos SQLite dos apps do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Nos programas do Nula que usam SQLite, abrir com PRAGMA journal_mode=WAL e synchronous=NORMAL.
+
+**Ganho:** 20 mil gravações, uma por transação: 0,23 s contra 10,99 s no modo padrão (48x). Só WAL já dá 1,29 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com NORMAL, uma queda de energia pode perder as últimas transações, mas não corrompe o banco.
+
+#### 217. ccache no nula-build pra código C
+**Categoria:** ferramentas · **Componente:** compilação de C/C++ · **Esforço:** baixo · **Risco:** baixo
+
+Ligar ccache nas recompilações de pacotes em C do nula-build.
+
+**Ganho:** 300 arquivos C: 0,30 s com cache quente contra 2,03 s sem (6,9x); a primeira vez custa 3,79 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só ganha em recompilação; o sccache cobre o Rust.
+
+#### 218. Ninja (ou samurai) em vez de make nos projetos CMake
+**Categoria:** ferramentas · **Componente:** make · **Esforço:** baixo · **Risco:** baixo
+
+Gerar os builds CMake do Nula com -G Ninja.
+
+**Ganho:** Build sem nada mudado (300 arquivos): 6 ms no ninja contra 96 ms no make (16x); pelo cmake --build, 15 contra 106 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O xbps-src já usa ninja em muitos pacotes; isso é pros projetos próprios.
+
+#### 219. /tmp em tmpfs
+**Categoria:** armazenamento · **Componente:** /tmp no disco · **Esforço:** baixo · **Risco:** baixo
+
+Garantir a linha tmpfs /tmp tmpfs defaults,nosuid,nodev 0 0 no fstab do instalador do Nula.
+
+**Ganho:** Criar e apagar 20 mil arquivos pequenos: 0,25 s em tmpfs contra 0,55 s no disco (2,2x), e sem gasto de escrita no SSD.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Usa RAM; com 16 GB e zram não pesa. Conferir se o fstab do instalador já traz.
+
+#### 220. TypeScript 7 (compilador nativo) no lugar do tsc em JS
+**Categoria:** ferramentas · **Componente:** TypeScript 5 · **Esforço:** baixo · **Risco:** médio
+
+Checar tipos dos projetos TypeScript do Nula com o TypeScript 7, que é o compilador reescrito em código nativo.
+
+**Ganho:** 600 arquivos .ts em modo strict: 412 ms e 158 MB contra 2.558 ms e 294 MB do TypeScript 5.9 (6,2x mais rápido, 46% menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Plugins da API antiga do compilador ainda estão mudando.
+
+#### 221. pnpm no lugar do npm
+**Categoria:** ferramentas · **Componente:** npm · **Esforço:** baixo · **Risco:** baixo
+
+Instalar dependências JS com pnpm, que guarda cada pacote uma vez só no disco e liga nos projetos.
+
+**Ganho:** 3 projetos com as mesmas dependências: 82 MB no disco contra 210 MB (−61%) e 2,7 s contra 10,7 s pra instalar (3,9x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pacotes que dependem de node_modules achatado podem precisar de ajuste.
+
+#### 222. vips no lugar do ImageMagick pra miniaturas
+**Categoria:** desktop · **Componente:** ImageMagick · **Esforço:** baixo · **Risco:** baixo
+
+Gerar miniaturas (gerenciador de arquivos, galeria, papel de parede) com vipsthumbnail ou libvips.
+
+**Ganho:** Foto 4000x3000 pra 256 px: 69 ms e 42,6 MB contra 127 ms e 113 MB do convert. 20 fotos: 1,41 s contra 2,63 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+#### 223. msgspec pra ler e validar JSON nos serviços Python
+**Categoria:** ferramentas · **Componente:** pydantic / json + validação à mão · **Esforço:** médio · **Risco:** baixo
+
+Nos serviços Python do Nula que recebem JSON (APIs locais, configs), decodificar e validar com msgspec.
+
+**Ganho:** 200 mil objetos: 121 ms contra 520 ms do pydantic 2 (4,3x) e mais rápido até que só o json.loads sem validar (173 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os modelos viram msgspec.Struct; não tem todos os validadores do pydantic.
+
+#### 224. DuckDB pra consultar CSV e Parquet direto
+**Categoria:** ferramentas · **Componente:** pandas · **Esforço:** baixo · **Risco:** baixo
+
+Pra perguntas rápidas em arquivos de dados (logs, resultados do nula-bench), rodar SQL direto no arquivo com DuckDB.
+
+**Ganho:** Filtrar e agrupar um CSV de 3 milhões de linhas: 158 ms contra 335 ms do pandas (2,1x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Polars é o outro caminho; o DuckDB serve melhor quem pensa em SQL.
+
+#### 225. commit-graph nos repositórios grandes
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+Rodar git commit-graph write --reachable --changed-paths (ou git maintenance start) no void-packages e no repo do Nula.
+
+**Ganho:** Contar 20 mil commits: 13 ms contra 70 ms sem o commit-graph (5,4x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+#### 226. strip nos programas instalados com cargo install
+**Categoria:** armazenamento · **Componente:** ~/.cargo/bin · **Esforço:** baixo · **Risco:** baixo
+
+Instalar ferramentas Rust com CARGO_PROFILE_RELEASE_STRIP=true (ou passar strip nos binários).
+
+**Ganho:** 28 ferramentas instaladas aqui: 240,6 MB para 167,1 MB (−31%).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde os nomes de função no backtrace; pro sistema o nula-build já cuida disso.
+
+#### 227. svgo nos ícones SVG do tema do Nula
+**Categoria:** desktop · **Componente:** ícones SVG · **Esforço:** baixo · **Risco:** baixo
+
+Passar svgo nos ícones e imagens SVG do tema antes de empacotar.
+
+**Ganho:** ~2 mil ícones: 3,43 MB para 2,01 MB (−41%) em 3,6 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Conferir à vista alguns ícones; o svgo pode mexer em coisa que o tema usa por CSS.
+
+#### 228. uvloop nos serviços Python com asyncio
+**Categoria:** ferramentas · **Componente:** laço padrão do asyncio · **Esforço:** baixo · **Risco:** baixo
+
+Nos serviços Python do Nula que usam asyncio (APIs locais, ponte com o niri), rodar com uvloop.run(main()).
+
+**Ganho:** Eco local com 50 clientes e 200 mil mensagens: 1,80 s contra 6,1 a 6,3 s do asyncio (3,4x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+#### 229. granian no lugar do uvicorn nos serviços web Python
+**Categoria:** rede · **Componente:** uvicorn · **Esforço:** baixo · **Risco:** médio
+
+Servir os apps ASGI do Nula (painéis locais) com granian.
+
+**Ganho:** 20 mil pedidos com 50 conexões: 42.600 pedidos/s contra 7.464 do uvicorn (5,7x); o mais lento levou 25 ms contra 157 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Usou mais RAM: ~72 MB somando o processo filho, contra 30 MB do uvicorn.
+
+#### 230. selectolax no lugar do BeautifulSoup
+**Categoria:** ferramentas · **Componente:** BeautifulSoup + lxml · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que leem HTML (raspar páginas de driver, notícias de pacote), usar selectolax com o motor lexbor.
+
+**Ganho:** 100 páginas com 2 mil links: 223 ms contra 7.989 ms (36x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Usar selectolax.lexbor; o motor antigo (modest) foi abandonado.
+
+#### 231. Parquet com zstd pros dados de medição
+**Categoria:** armazenamento · **Componente:** CSV · **Esforço:** baixo · **Risco:** baixo
+
+Guardar os resultados do nula-bench e outros dados tabulares em Parquet com zstd.
+
+**Ganho:** 3 milhões de linhas: 26 MB contra 71 MB do CSV (−63%), e ler levou 75 ms contra 92 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não abre num editor de texto; exportar CSV só quando alguém pedir.
+
+#### 232. igzip pra descompactar .gz
+**Categoria:** armazenamento · **Componente:** gzip -d · **Esforço:** baixo · **Risco:** baixo
+
+Onde o arquivo já vem em gzip (fontes, imagens de disco, logs antigos), descompactar com igzip (ISA-L).
+
+**Ganho:** 110 MB de .gz: 477 ms contra 1.888 ms do gzip (4x), com 12 MB de RAM; o libdeflate deu 595 ms mas usou 425 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra compactar, o igzip foi 15x mais rápido mas o arquivo saiu 15% maior; ali o crabz e o zstd servem melhor.
+
+#### 233. Arquivos de longo prazo em zstd -19 --long no lugar do xz
+**Categoria:** armazenamento · **Componente:** xz · **Esforço:** baixo · **Risco:** baixo
+
+Pra arquivar (backups antigos, imagens de referência), usar zstd -T0 -19 --long=27.
+
+**Ganho:** /usr/share (313 MB): 76 MB, quase igual aos 74 a 75 MB do xz, e descompacta em 0,50 s contra 4,73 s do xz (9,5x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compactar demora (55 s) e descompactar com --long usa 133 MB de RAM.
+
+#### 234. XBPS_MAKEJOBS com todas as threads no nula-build
+**Categoria:** ferramentas · **Componente:** xbps-src · **Esforço:** baixo · **Risco:** baixo
+
+No etc/conf do xbps-src do Nula, pôr XBPS_MAKEJOBS=12 (as 12 threads do 4600G).
+
+**Ganho:** 300 arquivos C aqui com 4 núcleos: 2,04 s com -j4 contra 8,64 s com -j1 (4,2x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Hoje só o script de teste do perfil usa 4; o padrão do xbps-src é um job só.
+
+### Ganhos pequenos (235 em diante)
+
+#### 235. rtoml pra ler TOML grande
+**Categoria:** ferramentas · **Componente:** tomllib da biblioteca padrão · **Esforço:** baixo · **Risco:** baixo
+
+Onde um script lê muitos arquivos TOML (configs, manifestos de pacote), usar rtoml.
+
+**Ganho:** TOML de 4,3 MB: 237 ms contra 1.469 ms do tomllib (6,2x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra um config pequeno a diferença some.
+
+#### 236. ouch pra compactar e descompactar qualquer formato
+**Categoria:** ferramentas · **Componente:** tar + gzip/xz/zip · **Esforço:** baixo · **Risco:** baixo
+
+Usar ouch com um comando só pra tar.gz, zip, zst e outros.
+
+**Ganho:** tar.gz de 31 mil arquivos: 4,06 s contra 10,7 s do tar czf (2,6x), arquivo 3% maior.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho vem da compressão em paralelo, a mesma ideia do crabz.
+
+#### 237. fastmod pra trocar texto em muitos arquivos
+**Categoria:** ferramentas · **Componente:** find + sed -i · **Esforço:** baixo · **Risco:** baixo
+
+Pra renomear algo no repositório inteiro, usar fastmod.
+
+**Ganho:** 19 ms contra 142 ms do find + sed -i, olhando até mais arquivos que o sed.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+#### 238. hexyl pra ver binário
+**Categoria:** ferramentas · **Componente:** od / hexdump · **Esforço:** baixo · **Risco:** baixo
+
+Usar hexyl pra olhar arquivos binários no terminal.
+
+**Ganho:** 20 MB sem cor: 0,30 s contra 1,90 s do od (6x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só uso interativo.
+
+#### 239. lbzip2 no lugar do bzip2
+**Categoria:** armazenamento · **Componente:** bzip2 · **Esforço:** baixo · **Risco:** baixo
+
+Ligar lbzip2 como bzip2 do sistema (mesmo formato, várias threads).
+
+**Ganho:** /usr/share: 4,5 s com lbzip2 (98 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O bzip2 de uma thread ainda estava rodando no fim do teste; o zstd é melhor pra arquivo novo.
+
+#### 240. exec no fim dos scripts run do runit
+**Categoria:** sistema · **Componente:** serviços runit · **Esforço:** baixo · **Risco:** baixo
+
+Terminar cada script run com exec programa, pra não deixar um shell parado na frente do serviço.
+
+**Ganho:** Cada shell parado custa ~2 MB de RSS (376 KB de PSS no dash) e um processo a mais na árvore.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O runit também só manda sinal certo pro serviço quando há exec.
+
+#### 241. MALLOC_ARENA_MAX=2 nos serviços com muitas threads que ficam ligados
+**Categoria:** memória · **Componente:** glibc malloc · **Esforço:** baixo · **Risco:** médio
+
+Pros daemons em C/C++ com muitas threads e que passam o dia parados, pôr MALLOC_ARENA_MAX=2 no env do runit.
+
+**Ganho:** 16 threads alocando: 208 MB de RSS contra 266 MB (−22%), mas 65% mais lento.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não usar em nada que precise de velocidade; nos programas Rust do Nula o alocador já é outro.
+
+#### 242. plocate pra achar arquivo pelo nome
+**Categoria:** ferramentas · **Componente:** find / e mlocate · **Esforço:** baixo · **Risco:** baixo
+
+Instalar plocate e rodar o updatedb pelo snooze uma vez por dia.
+
+**Ganho:** Achar um nome no sistema todo: 3 ms contra 612 ms do find /.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Comparado com o find; contra o mlocate a diferença é menor e não foi medida aqui.
+
+#### 243. node --run no lugar do npm run
+**Categoria:** ferramentas · **Componente:** npm run · **Esforço:** baixo · **Risco:** baixo
+
+Chamar scripts do package.json com node --run (Node 22 ou mais novo).
+
+**Ganho:** Script vazio: 6 ms e 19,5 MB contra 117 ms e 62,6 MB do npm run (19x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não roda os ganchos pre e post do npm.
+
+#### 244. Bun pra scripts JS curtos
+**Categoria:** ferramentas · **Componente:** node · **Esforço:** baixo · **Risco:** médio
+
+Pra script JS que abre e fecha rápido (atalhos, ganchos do niri), rodar com bun.
+
+**Ganho:** Abrir e imprimir: 5 ms e 19 MB contra 32 ms e 42,5 MB do node (6x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compatibilidade com módulos do node não é total; testar cada script.
+
+#### 245. pngquant nos PNG de interface
+**Categoria:** desktop · **Componente:** PNG da interface e papéis de parede pequenos · **Esforço:** baixo · **Risco:** baixo
+
+Passar pngquant --quality 70-95 nos PNG de interface do Nula.
+
+**Ganho:** 20 PNG: 428 KB para 154 KB (−64%).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Tem perda; não usar em captura de tela nem foto.
+
+#### 246. Capturas de tela em WebP sem perda
+**Categoria:** desktop · **Componente:** PNG · **Esforço:** baixo · **Risco:** baixo
+
+Salvar as capturas do Satty/grim em WebP sem perda (cwebp -lossless).
+
+**Ganho:** Imagem 1920x1080: 122 KB em WebP sem perda contra 232 KB em PNG (−47%) e 188 KB em PNG com oxipng; JPEG XL sem perda deu 129 KB e levou o dobro do tempo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Imagem de teste sintética; em capturas com muito texto a diferença costuma crescer.
+
+#### 247. dav1d como decodificador de AV1
+**Categoria:** gráficos · **Componente:** libaom · **Esforço:** baixo · **Risco:** baixo
+
+Garantir que mpv e ffmpeg usem o dav1d pra AV1 (vídeo da internet), já que a RX 580 não decodifica AV1 no hardware.
+
+**Ganho:** 10 s de 1080p60: 2,2 s e 106 MB contra 6,2 s e 283 MB do libaom (2,8x).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ffmpeg já prefere o dav1d quando está compilado com ele; é pra conferir no pacote.
+
+#### 248. bash-completion só no bash interativo de quem usa
+**Categoria:** sistema · **Componente:** bash · **Esforço:** baixo · **Risco:** baixo
+
+Se alguém usar bash no terminal, carregar o bash-completion sob demanda e não no /etc/bash.bashrc global.
+
+**Ganho:** Abrir um bash interativo: 10 ms com bash-completion contra 2 ms sem.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Nula o shell interativo é o fish; isso vale pra contas que fiquem no bash.
+
+#### 249. rsync pra espelhar pastas
+**Categoria:** armazenamento · **Componente:** cp -a · **Esforço:** baixo · **Risco:** baixo
+
+Pra manter uma cópia de pasta em dia (biblioteca de jogos no segundo disco, projetos), usar rsync -a em vez de copiar tudo de novo.
+
+**Ganho:** 31 mil arquivos sem mudança: 0,35 s contra 1,68 s do cp -a (4,8x), e não regrava nada no SSD.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com --delete apaga o que sumiu da origem; usar com cuidado.
+
+#### 250. Noto só nas línguas usadas
+**Categoria:** desktop · **Componente:** fontes Noto completas · **Esforço:** baixo · **Risco:** baixo
+
+Instalar só as fontes Noto das línguas que a pessoa usa, sem o pacote CJK inteiro.
+
+**Ganho:** As Noto ocupam 143 MB aqui; com elas são 404 fontes no fontconfig contra 8 só com DejaVu, e escolher a fonte padrão levou 7 ms contra 5 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem CJK, texto chinês e japonês aparece como quadradinhos.
+
+#### 251. Scripts Python do sistema com python3 -I -S
+**Categoria:** sistema · **Componente:** python3 · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts do Nula que só usam a biblioteca padrão, usar #!/usr/bin/python3 -I -S.
+
+**Ganho:** Abrir o Python: 9 ms contra 14 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com -S os pacotes instalados à parte não carregam.
+
+#### 252. Helix como editor no terminal
+**Categoria:** desktop · **Componente:** Neovim com muitos plugins · **Esforço:** baixo · **Risco:** baixo
+
+Pra edição rápida, usar o Helix, que já vem com multicursor, tree-sitter e LSP.
+
+**Fonte:** [blog-2kp](https://blog-2kp.pages.dev/blog/helix-vs-neovim)
+
+**Nota:** Ainda sem plugins.
+
+#### 253. Neovide como janela do Neovim
+**Categoria:** desktop · **Componente:** nvim-qt · **Esforço:** baixo · **Risco:** baixo
+
+Usar o Neovide pra rolagem suave sem mudar a config.
+
+**Fonte:** [neovide.dev](https://neovide.dev/features.html)
+
+**Nota:** Gasta mais RAM e GPU que o nvim no terminal.
+
+#### 254. Ringboard como histórico da área de transferência
+**Categoria:** desktop · **Componente:** cliphist · **Esforço:** médio · **Risco:** médio
+
+Usar o Ringboard como histórico de clipboard.
+
+**Ganho:** Até ~1 milhão de entradas com pouca memória ativa (usa mmap).
+
+**Fonte:** [Ringboard](https://github.com/SUPERCILEX/clipboard-history)
+
+**Nota:** Precisa de serviço runit de usuário.
+
+#### 255. broot pra navegar em árvores grandes
+**Categoria:** ferramentas · **Componente:** tree · **Esforço:** baixo · **Risco:** baixo
+
+Usar broot pra explorar pastas grandes.
+
+**Ganho:** 12 MB de RAM com 3,5 mil arquivos, contra 43 MB do ranger.
+
+**Fonte:** [wiki clifm: Performance](https://github.imc.re/leo-arch/clifm/wiki/Performance)
+
+**Nota:** Falhou no teste com 100 mil arquivos.
+
+#### 256. kondo pra limpar pastas de build
+**Categoria:** ferramentas · **Componente:** target/ e node_modules · **Esforço:** baixo · **Risco:** baixo
+
+Rodar kondo pra apagar artefatos de projetos parados.
+
+**Ganho:** Libera vários GB em máquina de programação.
+
+**Fonte:** [README kondo](https://github.com/tbillington/kondo/)
+
+#### 257. Jujutsu (jj) por cima do git
+**Categoria:** ferramentas · **Componente:** fluxo do git · **Esforço:** médio · **Risco:** baixo
+
+Usar jj no mesmo repositório git, com desfazer de qualquer operação.
+
+**Fonte:** [jj: comparação com git](https://github.com/martinvonz/jj/blob/main/docs/git-comparison.md)
+
+#### 258. procs pro uso interativo
+**Categoria:** ferramentas · **Componente:** ps · **Esforço:** baixo · **Risco:** baixo
+
+Usar procs no dia a dia, mantendo o ps nos scripts.
+
+**Ganho:** Mostra portas e árvore de processos.
+
+**Fonte:** [It's FOSS](https://itsfoss.com/procs)
+
+#### 259. espanso como expansor de texto
+**Categoria:** desktop · **Componente:** autokey (Python) · **Esforço:** baixo · **Risco:** baixo
+
+Usar espanso pros atalhos de texto no sistema todo.
+
+**Fonte:** [LinuxLinks](https://www.linuxlinks.com/espanso-smart-efficient-text-expander)
+
+**Nota:** No Wayland precisa de permissões específicas.
+
+#### 260. Arti como cliente Tor
+**Categoria:** segurança · **Componente:** tor (C) · **Esforço:** baixo · **Risco:** médio
+
+Se usar Tor, preferir o Arti (Tor em Rust).
+
+**Fonte:** [Tor Project: Arti](https://tpo.pages.torproject.net/core/arti/)
+
+#### 261. Escala inteira pros jogos pixelados
+**Categoria:** gráficos · **Componente:** Proton · **Esforço:** baixo · **Risco:** baixo
+
+WINE_FULLSCREEN_INTEGER_SCALING=1 %command%.
+
+**Ganho:** Pixels nítidos ao aumentar.
+
+**Fonte:** [README Proton](https://github.com/ValveSoftware/Proton)
+
+#### 262. Cache de shader do Wine fora da pasta do jogo
+**Categoria:** jogo · **Componente:** DXVK/VKD3D fora da Steam · **Esforço:** baixo · **Risco:** baixo
+
+Apontar DXVK_SHADER_CACHE_PATH e VKD3D_SHADER_CACHE_PATH pra ~/.cache.
+
+**Ganho:** Junta os caches num lugar e evita perder ao mover o jogo.
+
+**Fonte:** [README vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton)
+
+**Nota:** O Proton da Steam já faz isso por jogo.
+
+#### 263. Descarregar abas com pouca memória no Firefox
+**Categoria:** desktop · **Componente:** Firefox · **Esforço:** baixo · **Risco:** baixo
+
+browser.tabs.unloadOnLowMemory=true.
+
+**Ganho:** Menos travamentos do navegador na Nightly.
+
+**Fonte:** [Mozilla Hacks](https://hacks.mozilla.org/2021/10/tab-unloading-in-firefox-93/)
+
+**Nota:** Suporte no Linux não confirmado.
+
 ## O que não vale a pena
 
 - **x86-64-v3 sozinho:** medido: 0,94x a 0,99x, sem ganho
@@ -2116,6 +2783,21 @@ Rodar cargo audit em todo PR do repositório, contra a base RustSec.
 - **bcachefs:** último lugar no teste da Phoronix (Linux 6.15)
 - **opt-level z nos binários quentes:** tamanho menor, mas código mais lento que s ou 3
 - **Cranelift nas builds de release:** gera código mais lento que o LLVM; só serve pra desenvolvimento
+- **fselect no lugar do find:** medido aqui: 73 ms contra 59 ms do find pra achar *.py em 31 mil arquivos
+- **ripsecrets no lugar do detect-secrets:** medição não confiável: o detect-secrets pode não ter varrido nada fora de um repositório git
+- **blake3 no Python:** já coberto pelo item do b3sum; medido 94 ms (36 ms com threads) contra 401 ms do sha256 em 427 MB
+- **delta pra ver diff:** sem número de ganho: é só visual; 8 ms num patch de 79 mil linhas
+- **MALLOC_TRIM_THRESHOLD menor:** medido aqui: 266 MB igual ao padrão, sem efeito
+- **grep com LC_ALL=C:** medição saiu errada (2 ms em 5 milhões de linhas); fica pra medir de novo
+- **NODE_COMPILE_CACHE:** medido aqui: eslint e prettier abriram no mesmo tempo com e sem cache (137 contra 143 ms)
+- **AV1 no processador pra gravar jogo:** medido aqui: 10 s de 1080p60 levaram 27 s no SVT-AV1 e 60 s no libaom, contra 5 s do x264; pra gravar, usar a codificação da RX 580 (item do wl-screenrec)
+- **erofs no lugar do squashfs na ISO:** medido aqui: erofs lz4hc deu 442 MB (extrair 0,87 s) e lzma 301 MB (20 s); o squashfs zstd 19 deu 276 MB e 0,91 s, melhor nos dois
+- **rapidfuzz no lugar do thefuzz:** o thefuzz atual já usa rapidfuzz por baixo; medido 12 contra 29 ms
+- **jpegoptim sem perda nas fotos:** medido aqui: 2.058.087 para 2.057.586 bytes, quase nada
+- **bun install no lugar do pnpm:** o pnpm já cobre o disco; bun install deu 3,6 s frio e 0,03 s com cache, sem medir disco
+- **cache de DNS local:** aqui o resolvedor já responde em 1 ms; fica pra medir na rede de casa
+- **xxhsum no lugar do sha256sum:** o b3sum, que já é item, foi mais rápido: 27 ms contra 58 ms do xxh3 em 313 MB
+- **Shell de login enxuto:** os 8 ms contra 2 ms vieram dos scripts do Ubuntu em /etc/profile.d; o Void quase não tem
 
 ## Como medi
 
@@ -2125,4 +2807,5 @@ Rodar cargo audit em todo PR do repositório, contra a base RustSec.
 - zstd: 60 MB (texto + binários), nível 19, crate zstd 0.13 (C) contra ruzstd 0.9.
 - Ferramentas: arquivo de 427 MB (b3sum), texto de 67 MB (sd, crabz), JSON de 37 MB com 400 mil objetos (jaq), 591 arquivos .py (ruff), mediana de 3 a 5.
 - CLI (101 a 200): CSV de 1 milhão de linhas e 30 MB (xsv, csvkit, cut, hck, choose), a coluna dele com 1 milhão de linhas (huniq), 591 .py (typos, tokei), 6 PNG de 800x800 (oxipng, Pillow), arquivo de 6,8 MB com 20 conexões no oha (miniserve), arquivo de 427 MB e árvore de 31 mil arquivos (xcp, cp).
+- 201 em diante: 903 MB de bibliotecas (squashfs, erofs), 600 MB de memória real de processos pandas e node cortada em páginas de 4 KiB (zram), /usr/share de 313 MB (tar, gzip, zstd, xz, bzip2), 5 milhões de linhas (sort, awk), 31 mil arquivos (git, rsync, fcp, ouch), 20 mil commits (commit-graph), 300 arquivos C (ccache, make, ninja), 600 arquivos .ts (TypeScript), 474 arquivos JS (rolldown, swc), CSV de 3 milhões de linhas (DuckDB, Parquet), 20 fotos 4000x3000 (vips), ~2 mil SVG (svgo).
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
