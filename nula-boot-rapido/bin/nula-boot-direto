@@ -1,0 +1,151 @@
+#!/bin/sh
+# nula-boot-direto: a placa-mãe abre o kernel do Nula direto (UKI), sem GRUB e sem menu.
+#
+#   nula-boot-direto gerar [versão]   monta $ESP/EFI/Nula/nula.efi (o anterior vira nula-anterior.efi)
+#   nula-boot-direto cadastrar        cria as entradas "NulaOS" e "NulaOS (anterior)" na placa
+#                                     (efibootmgr) e põe a NulaOS em primeiro; só grava na NVRAM
+#                                     se algo mudou
+#   nula-boot-direto status
+#
+# O GRUB continua instalado: se algo der errado, ele aparece no menu de boot da placa (F11/F12).
+# Config: /etc/default/nula-boot-direto
+set -eu
+
+ESP=/boot/efi
+BOOT=/boot
+LINHA=""            # vazio = a linha do kernel atual (sem BOOT_IMAGE/initrd/nula.kexec)
+STUB=/usr/lib/systemd/boot/efi/linuxx64.efi.stub
+TIMEOUT_PLACA=""    # ex.: 0 grava Timeout=0 na placa (algumas ignoram)
+[ -r /etc/default/nula-boot-direto ] && . /etc/default/nula-boot-direto
+
+DIR="$ESP/EFI/Nula"
+CAM='\EFI\Nula'
+
+msg() { printf 'nula-boot-direto: %s\n' "$*" >&2; }
+morre() { msg "$*"; exit 1; }
+
+linha() {
+	if [ -n "$LINHA" ]; then printf '%s' "$LINHA"; return; fi
+	l=""
+	for p in $(cat /proc/cmdline); do
+		case "$p" in BOOT_IMAGE=*|initrd=*|nula.kexec=*) ;; *) l="$l $p" ;; esac
+	done
+	printf '%s' "${l# }"
+}
+
+mais_novo() {
+	ls "$BOOT" | sed -n 's/^vmlinuz-//p' | grep -v '\.old$' | sort -V | tail -n1
+}
+
+initrd_de() {
+	for n in "initramfs-$1.img" "initrd.img-$1" "initrd-$1"; do
+		[ -f "$BOOT/$n" ] && { printf '%s' "$BOOT/$n"; return; }
+	done
+	return 0
+}
+
+gerar() {
+	ver="${1:-$(mais_novo)}"
+	[ -n "$ver" ] || morre "nenhum $BOOT/vmlinuz-* encontrado"
+	k="$BOOT/vmlinuz-$ver"; [ -f "$k" ] || morre "$k não existe"
+	i="$(initrd_de "$ver")"
+	grep -qs " $ESP " /proc/mounts || morre "$ESP não está montado"
+	mkdir -p "$DIR"
+	l="$(linha)"
+	tmp="$DIR/.nula.efi.novo"
+	if command -v ukify >/dev/null 2>&1; then
+		set -- build --linux "$k" --cmdline "$l" --uname "$ver" --output "$tmp"
+		[ -n "$i" ] && set -- "$@" --initrd "$i"
+		[ -r /etc/os-release ] && set -- "$@" --os-release "@/etc/os-release"
+		[ -f "$STUB" ] && set -- "$@" --stub "$STUB"
+		ukify "$@" >/dev/null
+		modo=uki
+	else
+		# sem ukify: o próprio kernel é um programa EFI (EFISTUB); a linha vai na entrada da placa
+		cp "$k" "$tmp"
+		if [ -n "$i" ]; then cp "$i" "$DIR/.nula-initrd.img.novo"; fi
+		modo=efistub
+	fi
+	antigo="$(cat "$DIR/nula.versao" 2>/dev/null || true)"
+	if [ -f "$DIR/nula.efi" ] && [ "$antigo" != "$ver" ]; then
+		mv -f "$DIR/nula.efi" "$DIR/nula-anterior.efi"
+		[ -f "$DIR/nula-initrd.img" ] && mv -f "$DIR/nula-initrd.img" "$DIR/nula-anterior-initrd.img"
+		printf '%s\n' "$antigo" > "$DIR/nula-anterior.versao"
+	fi
+	mv -f "$tmp" "$DIR/nula.efi"
+	[ -f "$DIR/.nula-initrd.img.novo" ] && mv -f "$DIR/.nula-initrd.img.novo" "$DIR/nula-initrd.img"
+	printf '%s\n' "$ver" > "$DIR/nula.versao"
+	printf '%s\n' "$modo" > "$DIR/nula.modo"
+	sync
+	msg "$modo $ver em $DIR/nula.efi ($l)"
+}
+
+# disco e número da partição do ESP, só com /proc e /sys
+disco_do_esp() {
+	dev="$(awk -v m="$ESP" '$2==m {print $1; exit}' /proc/mounts)"
+	[ -n "$dev" ] || morre "$ESP não está montado"
+	dev="$(readlink -f "$dev")"; nome="${dev##*/}"
+	[ -r "/sys/class/block/$nome/partition" ] || morre "$dev não é uma partição"
+	PART="$(cat "/sys/class/block/$nome/partition")"
+	DISCO="/dev/$(basename "$(readlink -f "/sys/class/block/$nome/..")")"
+}
+
+efivars() {
+	[ -d /sys/firmware/efi ] || morre "a máquina não subiu em UEFI (CSM/legado ligado?): nada a cadastrar"
+	if [ -z "$(ls /sys/firmware/efi/efivars 2>/dev/null)" ]; then
+		mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+	fi
+	command -v efibootmgr >/dev/null || morre "falta o efibootmgr (xbps-install efibootmgr)"
+}
+
+# número (XXXX) da entrada com esse rótulo; o efibootmgr 18 põe o caminho depois de um TAB
+num_da() {
+	efibootmgr | awk -v r="$1" '/^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ {
+		l = substr($0, 11); sub(/\t.*/, "", l); if (l == r) { print substr($0, 5, 4); exit } }'
+}
+
+cadastrar() {
+	efivars; disco_do_esp
+	modo="$(cat "$DIR/nula.modo" 2>/dev/null || echo uki)"
+	extra=""
+	if [ "$modo" = efistub ]; then
+		extra="$(linha)"
+		[ -f "$DIR/nula-initrd.img" ] && extra="$extra initrd=$CAM\\nula-initrd.img"
+	fi
+	mudou=0
+	for e in "NulaOS:nula" "NulaOS (anterior):nula-anterior"; do
+		rot="${e%%:*}"; arq="${e#*:}"
+		[ -f "$DIR/$arq.efi" ] || continue
+		if [ -z "$(num_da "$rot")" ]; then
+			if [ -n "$extra" ]; then
+				x="$extra"; [ "$arq" = nula-anterior ] && x="$(printf '%s' "$extra" | sed 's/nula-initrd/nula-anterior-initrd/')"
+				efibootmgr -q -c -d "$DISCO" -p "$PART" -L "$rot" -l "$CAM\\$arq.efi" -u "$x"
+			else
+				efibootmgr -q -c -d "$DISCO" -p "$PART" -L "$rot" -l "$CAM\\$arq.efi"
+			fi
+			mudou=1
+		fi
+	done
+	n="$(num_da NulaOS)"; a="$(num_da 'NulaOS (anterior)')"
+	ordem="$(efibootmgr | sed -n 's/^BootOrder: //p')"
+	resto="$(printf '%s' "$ordem" | tr ',' '\n' | grep -v -x -e "$n" ${a:+-e "$a"} | paste -sd, -)"
+	nova="$n${a:+,$a}${resto:+,$resto}"
+	if [ "$nova" != "$ordem" ]; then efibootmgr -q -o "$nova"; mudou=1; fi
+	if [ -n "$TIMEOUT_PLACA" ] && ! efibootmgr | grep -qx "Timeout: $TIMEOUT_PLACA seconds"; then
+		efibootmgr -q -t "$TIMEOUT_PLACA"; mudou=1
+	fi
+	[ "$mudou" = 1 ] && msg "placa: NulaOS ($n) em primeiro, ordem $nova" || msg "placa já estava certa (nada gravado)"
+}
+
+status() {
+	printf 'imagem: %s %s\n' "$(cat "$DIR/nula.modo" 2>/dev/null || echo nenhuma)" "$(cat "$DIR/nula.versao" 2>/dev/null)"
+	printf 'anterior: %s\n' "$(cat "$DIR/nula-anterior.versao" 2>/dev/null || echo nenhuma)"
+	if [ -d /sys/firmware/efi ] && command -v efibootmgr >/dev/null; then efibootmgr; fi
+}
+
+case "${1:-status}" in
+	gerar) shift; gerar "$@" ;;
+	cadastrar) cadastrar ;;
+	status) status ;;
+	*) morre "uso: nula-boot-direto gerar [versão] | cadastrar | status" ;;
+esac

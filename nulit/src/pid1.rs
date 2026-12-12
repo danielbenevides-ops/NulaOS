@@ -1,6 +1,7 @@
 // O PID 1: estágio 1 em syscalls, grafo pré-compilado, sobe tudo o que já pode subir de uma vez,
 // supervisiona com epoll + signalfd, ativa serviços sob demanda por socket e desliga limpo.
 
+use crate::kexec;
 use crate::servico::{self, Grafo, Log, Pronto, Tipo};
 use crate::sistema::{self, c, log};
 use std::ffi::CString;
@@ -50,6 +51,7 @@ struct Init {
     desligando: Option<i32>,
     boot_ms: u64,
     anunciado: bool,
+    kexec_prazo: Option<u64>, // depois de um boot por kexec: até quando esperar a GPU
 }
 
 const TAG_SINAL: u64 = u64::MAX;
@@ -95,6 +97,7 @@ pub fn rodar() -> ! {
     };
     sistema::estagio1(&g.config);
     log(&format!("{} serviços ({fonte}), PID 1 entrou em {} ms de boot", g.servicos.len(), boot_ms));
+    let kexec_prazo = kexec::no_boot(sistema::monotonico_ms());
 
     let console = abrir("/dev/console", libc::O_WRONLY | libc::O_NOCTTY);
     let nulo = abrir("/dev/null", libc::O_RDWR);
@@ -124,7 +127,7 @@ pub fn rodar() -> ! {
             satisfeito: false,
         })
         .collect();
-    let mut init = Init { g, v, ep, sfd, ctl, notify, console, nulo, sujo: true, desligando: None, boot_ms, anunciado: false };
+    let mut init = Init { g, v, ep, sfd, ctl, notify, console, nulo, sujo: true, desligando: None, boot_ms, anunciado: false, kexec_prazo };
     init.subir_o_que_der();
     init.laco()
 }
@@ -481,6 +484,10 @@ impl Init {
             fim,
             fim.saturating_sub(self.boot_ms)
         ));
+        kexec::medir_reinicio();
+        if self.kexec_prazo.is_none() {
+            kexec::carregar_cedo_se_pedido();
+        }
     }
 
     fn morreu(&mut self, pid: i32, status: i32) {
@@ -645,6 +652,11 @@ impl Init {
             return;
         }
         self.desligando = Some(como);
+        // carrega o kernel do próximo boot agora, com /boot e /var ainda montados
+        let por_kexec = como == libc::RB_AUTOBOOT && kexec::preparar();
+        if como == libc::RB_AUTOBOOT {
+            kexec::marcar_inicio_reboot(por_kexec);
+        }
         log("desligando: mandando TERM pros serviços");
         for v in &self.v {
             if v.pid > 0 {
@@ -680,10 +692,11 @@ impl Init {
             libc::sync();
         }
         sistema::desmontar_tudo();
-        unsafe {
-            libc::sync();
-            libc::reboot(como);
+        unsafe { libc::sync() };
+        if por_kexec {
+            kexec::pular(); // só volta se falhar
         }
+        unsafe { libc::reboot(como) };
         // reboot só volta se falhar
         log("reboot(2) falhou");
     }
@@ -724,7 +737,25 @@ impl Init {
         let mut buf = [0u8; 512];
         loop {
             self.escrever_estado();
-            let espera = self.reiniciar_vencidos();
+            let mut espera = self.reiniciar_vencidos();
+            if let Some(prazo) = self.kexec_prazo {
+                if self.desligando.is_none() {
+                    match kexec::conferir(sistema::monotonico_ms(), prazo) {
+                        kexec::Conferencia::Ok => {
+                            self.kexec_prazo = None;
+                            kexec::carregar_cedo_se_pedido();
+                        }
+                        kexec::Conferencia::Esperar => espera = if espera < 0 { 500 } else { espera.min(500) },
+                        kexec::Conferencia::Falhou { reiniciar } => {
+                            self.kexec_prazo = None;
+                            if reiniciar {
+                                // tela preta: volta pela placa (o kexec já ficou desligado)
+                                self.desligar(libc::RB_AUTOBOOT);
+                            }
+                        }
+                    }
+                }
+            }
             let n = unsafe { libc::epoll_wait(self.ep, evs.as_mut_ptr(), 32, espera) };
             for k in 0..n.max(0) as usize {
                 let tag = evs[k].u64;

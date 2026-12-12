@@ -1,0 +1,27 @@
+#!/bin/sh
+# nula-reiniciar          reinicia (por kexec se estiver ligado: pula a placa-mãe)
+# nula-reiniciar --placa  reinicia passando pela placa (trocar de sistema, menu de boot)
+# nula-reiniciar --bios   reinicia direto na tela de configuração da placa (funciona mesmo com
+#                         o Fast Boot que não deixa apertar DEL)
+set -e
+pela_placa() { mkdir -p /run/nulit && : > /run/nulit/pela-placa; }
+case "${1:-}" in
+--placa|--firmware) pela_placa ;;
+--bios)
+	V=/sys/firmware/efi/efivars
+	G=8be4df61-93ca-11d2-aa0d-00e098032b8c
+	[ -d /sys/firmware/efi ] || { echo "nula-reiniciar: a máquina não subiu em UEFI" >&2; exit 1; }
+	[ -n "$(ls $V 2>/dev/null)" ] || mount -t efivarfs efivarfs $V
+	# OsIndicationsSupported precisa ter o bit 0 (BOOT_TO_FW_UI)
+	# 4 bytes de atributos e depois o valor; lê tudo (o -j do od não anda no efivarfs)
+	s=$(od -An -t u1 "$V/OsIndicationsSupported-$G" 2>/dev/null | awk 'NR == 1 { print $5 }')
+	[ -n "$s" ] && [ $((s & 1)) = 1 ] || { echo "nula-reiniciar: esta placa não aceita o pedido de abrir a BIOS" >&2; exit 1; }
+	f="$V/OsIndications-$G"
+	[ -e "$f" ] && chattr -i "$f" 2>/dev/null || true
+	# atributos NV+BS+RT (7) e o valor 1 em 64 bits
+	printf '\007\000\000\000\001\000\000\000\000\000\000\000' > "$f"
+	pela_placa ;;
+"") ;;
+*) echo "uso: nula-reiniciar [--placa|--bios]" >&2; exit 2 ;;
+esac
+exec reboot

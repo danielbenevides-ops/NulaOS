@@ -1,0 +1,6 @@
+case "${ACTION}" in
+pre)
+	h=etc/acpi/handler.sh
+	[ -f "$h.nula-orig" ] && mv -f "$h.nula-orig" "$h"
+	;;
+esac

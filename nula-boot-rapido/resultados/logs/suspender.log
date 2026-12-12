@@ -1,0 +1,16 @@
+     6.526 [    3.903643] nulit: 4 serviços (texto), PID 1 entrou em 3751 ms de boot
+     7.549 [    4.923679] TESTE boot 1 veio_de_kexec=0 BootCurrent=
+     7.554 [    4.930993] TESTE pronto pra suspender
+    13.555 HOST botao de ligar
+    13.560 [    4.934144] nulit: tudo pronto: 4893 ms de boot (1142 ms depois do PID 1 entrar)
+    13.606 [   10.983658] TESTE botao button/power PBTN 00000080 00000000
+    13.666 [   11.042140] PM: suspend entry (deep)
+    13.766 HOST suspenso
+    15.766 HOST acordar
+    15.822 [   11.140492] ACPI: PM: Low-level resume complete
+    16.299 [   11.515509] PM: suspend exit
+    16.320 [   11.535957] TESTE acordou
+    22.326 HOST botao de ligar
+    22.327 [   11.557285] TESTE botao button/power LNXPWRBN:00 00000080 00000001
+    22.327 [   11.598980] TESTE ignorado (logo depois de acordar)
+   300.004 HOST saiu fim=False

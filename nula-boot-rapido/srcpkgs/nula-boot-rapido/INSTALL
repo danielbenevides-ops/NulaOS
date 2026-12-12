@@ -1,0 +1,11 @@
+# Com acpid: o handler.sh do Void desliga no botão de ligar. Troca essa linha pelo nula-botao
+# (guarda o original em handler.sh.nula-orig). Com elogind isso nem é usado.
+case "${ACTION}" in
+post)
+	h=etc/acpi/handler.sh
+	if [ -f "$h" ] && [ ! -f "$h.nula-orig" ] && grep -q 'shutdown -P now' "$h"; then
+		cp -p "$h" "$h.nula-orig"
+		sed -i 's|^\([[:space:]]*\)shutdown -P now|\1/usr/libexec/nula-botao|' "$h"
+	fi
+	;;
+esac

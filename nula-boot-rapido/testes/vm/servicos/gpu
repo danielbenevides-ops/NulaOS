@@ -1,0 +1,4 @@
+exec = /bin/sh /teste/gpu.sh
+tipo = unico
+pronto = sai
+depende = montar

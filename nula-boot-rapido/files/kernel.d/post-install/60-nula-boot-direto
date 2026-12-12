@@ -1,0 +1,12 @@
+#!/bin/sh
+# NulaOS: a cada kernel novo, gera o UKI no ESP e mantém a entrada "NulaOS" em primeiro na placa.
+# Nunca faz a instalação do kernel falhar: no pior caso o GRUB continua lá.
+PKGNAME="$1"
+VERSION="$2"
+[ -d /sys/firmware/efi ] || exit 0
+command -v nula-boot-direto >/dev/null || exit 0
+DESLIGADO=nao
+[ -r /etc/default/nula-boot-direto ] && . /etc/default/nula-boot-direto
+[ "$DESLIGADO" = sim ] && exit 0
+nula-boot-direto gerar "$VERSION" && nula-boot-direto cadastrar
+exit 0
