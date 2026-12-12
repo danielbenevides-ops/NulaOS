@@ -54,3 +54,24 @@ por isso o pacote não cria o link pwdx (o código fica no binário, pronto se u
 Compatibilidade: vmstat 3000/3000 iguais (sementes 1–60 × 50 opções, /proc falso com stat, vmstat,
 meminfo, diskstats, uptime e slabinfo, sleep e time() falsos), mais 300/300 em C.UTF-8.
 pwdx 129/129 (43 casos × stdout/stderr separados, juntos e /dev/full).
+
+--- Leva 8 (nula-procps 0.3.0): ps ---
+hyperfine -N -w 20 -r 200, mesma VM, /proc de verdade com 98 processos, saída num pipe.
+| Comando | C (procps-ng 4.0.4) | Rust |
+| ps -e          | 4,96 ms | 2,58 ms |
+| ps aux         | 5,34 ms | 3,10 ms |
+| ps -ef         | 5,30 ms | 3,17 ms |
+| ps -eo pid,comm| 4,89 ms | 2,56 ms |
+| ps -p 1        | 4,88 ms | 2,43 ms |
+| ps -L -p 1 (passa pro C) | 7,1 ms | 8,2 ms |
+Pico de memória (ru_maxrss, menor de 5):
+ps -e     C=4564 KB  Rust=2200 KB
+ps aux    C=4840 KB  Rust=2680 KB
+ps -ef    C=4824 KB  Rust=2792 KB
+ps -p 1   C=4520 KB  Rust=2280 KB
+Motivo: o ps do C carrega a libproc2 e a libsystemd e lê mais arquivos do /proc por processo.
+Binário: nula-procps com ps = 570176 bytes (era 497 KB).
+Compatibilidade: 612/612 (153 conjuntos de opções × C e C.UTF-8 × sem e com terminal de controle,
+num pid namespace com os processos de teste). Na Leva 8 o pgrep (1950/1952), free/uptime
+(4223/4224, só -V), vmstat (500/500, sementes 1–10) e pwdx (129/129) foram rodados de novo por
+causa da troca do início do programa (no_main): nada mudou.

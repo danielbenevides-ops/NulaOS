@@ -5,7 +5,7 @@ use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 
 /// Tamanho do buffer da libproc2 para cmdline (MAX_BUFSZ).
-const MAX_BUFSZ: usize = 128 * 1024;
+pub(crate) const MAX_BUFSZ: usize = 128 * 1024;
 
 static mut UTF_SW: i32 = 0;
 
@@ -98,7 +98,7 @@ pub fn read_file(path: &[u8], max: usize) -> Option<Vec<u8>> {
 }
 
 /// read_unvectored: NUL e '\n' viram espaço (menos os NUL do fim) e um espaço final some.
-fn read_unvectored(path: &[u8]) -> Vec<u8> {
+pub(crate) fn read_unvectored(path: &[u8]) -> Vec<u8> {
     let Some(mut d) = read_file(path, MAX_BUFSZ - 1) else { return Vec::new() };
     let n = d.len();
     if n > 0 {

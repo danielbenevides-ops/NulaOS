@@ -1,8 +1,11 @@
-//! nula-procps: pgrep, free, uptime, vmstat e pwdx num binário só (escolhido pelo nome com que é chamado).
+//! nula-procps: pgrep, free, uptime, vmstat, pwdx e ps num binário só (escolhido pelo nome com que é chamado).
+
+#![no_main]
 
 mod free;
 mod getopt;
 mod pgrep;
+mod ps;
 mod pwdx;
 mod proc;
 mod uptime;
@@ -23,13 +26,25 @@ pub fn close_stdout() {
     }
 }
 
-fn main() {
+/// Entrada sem o início padrão do Rust: o runtime do Rust reabre /dev/null em cima de um stdout
+/// fechado (`ps >&-`), e aí não dá pra avisar "write error" como o C. O SIGPIPE continua ignorado,
+/// como no início padrão do Rust.
+#[no_mangle]
+pub extern "C" fn main(_argc: libc::c_int, _argv: *const *const libc::c_char) -> libc::c_int {
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
+    real_main();
+    0
+}
+
+fn real_main() {
     let args: Vec<Vec<u8>> = std::env::args_os().map(|a| a.into_vec()).collect();
     let a0 = String::from_utf8_lossy(&args[0]).into_owned();
     let base = a0.rsplit('/').next().unwrap_or(&a0).to_string();
     let rc = if base.contains("pkill") || base.contains("pidwait") {
         eprintln!("{}: não incluído no nula-procps (use o do procps-ng)", base);
         1
+    } else if base == "ps" {
+        ps::main(args)
     } else if base.contains("free") {
         free::main(args)
     } else if base.contains("vmstat") {

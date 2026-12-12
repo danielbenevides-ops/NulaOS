@@ -1,7 +1,8 @@
-# /etc/profile.d/nula-procps.sh — NulaOS: pgrep, free, uptime e vmstat em Rust, OPT-IN.
+# /etc/profile.d/nula-procps.sh — NulaOS: pgrep, free, uptime, vmstat e ps em Rust, OPT-IN.
 # Por padrão não faz nada. Pra usar:  export NULA_PROCPS=1  (no ~/.profile, antes do login)
-# Ou chame direto: /usr/lib/nula/procps/bin/pgrep (free, uptime, vmstat)
-# pkill e pidwait continuam sendo os do procps-ng.
+# Ou chame direto: /usr/lib/nula/procps/bin/pgrep (free, uptime, vmstat, ps)
+# pkill e pidwait continuam sendo os do procps-ng. O ps em Rust responde quando a saída não é
+# um terminal (scripts, ps aux | grep); no terminal e nas opções raras ele chama o /usr/bin/ps do C.
 if [ "${NULA_PROCPS:-0}" = 1 ]; then
 	case ":$PATH:" in
 		*:/usr/lib/nula/procps/bin:*) ;;
