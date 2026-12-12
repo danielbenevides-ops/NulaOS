@@ -1,4 +1,4 @@
-# NulaOS: 585 melhorias, do Rust ao kernel
+# NulaOS: 600 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -5340,7 +5340,7 @@ Nos bancos lidos com frequência (catálogo de fotos, cache, índice de arquivos
 
 **Nota:** Um erro de leitura no arquivo mapeado vira SIGBUS em vez de código de erro; não usar em banco que fica em pasta de rede.
 
-## 501 a 585: apps do dia a dia, eletrônica e 3D, kernel e Mesa novos, sistema base
+## 501 a 600: apps do dia a dia, eletrônica e 3D, kernel e Mesa novos, sistema base e escola
 
 #### 501. scrcpy com tamanho máximo de 1024 ou 1600 px
 **Categoria:** desempenho · **Componente:** scrcpy (espelhar o celular) · **Esforço:** baixo · **Risco:** baixo
@@ -5738,9 +5738,141 @@ Ligar overflow-checks = true no perfil release dos crates do Nula que fazem pars
 
 **Nota:** Com panic=abort, um estouro vira aborto em vez de conta errada silenciosa. Onde o estouro é desejado, o código usa wrapping_* de propósito.
 
-### Ganhos pequenos (537 em diante)
+#### 537. SymEngine no lugar do SymPy pra conta simbólica pesada
+**Categoria:** ferramentas · **Componente:** SymPy contra SymEngine (python) · **Esforço:** baixo · **Risco:** baixo
 
-#### 537. journal_size_limit pra o arquivo -wal não ficar enorme
+Usar o symengine (mesma cara do SymPy, núcleo em C++) quando a conta simbólica é grande; o SymPy fica pra solve, simplify e o que o SymEngine não tem.
+
+**Ganho:** Expandir (x+y+z+w+1)^12: 463 ms no SymPy contra 3 ms no SymEngine (150 vezes). Derivar o quadrado disso e expandir: SymPy passou de 120 s e 677 MB sem terminar; SymEngine levou 3,1 s com 70 MB. Importar: 359 contra 105 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SymEngine não tem tudo do SymPy (solve e simplify são fracos); dá pra converter de um pro outro com sympify.
+
+#### 538. OpenBLAS com 1 thread quando rodam vários processos
+**Categoria:** desempenho · **Componente:** numpy, Octave e tudo que usa OpenBLAS · **Esforço:** baixo · **Risco:** baixo
+
+Exportar OPENBLAS_NUM_THREADS=1 (e OMP_NUM_THREADS=1) quando vários scripts de conta rodam ao mesmo tempo, ou em laço paralelo com multiprocessing ou xargs -P.
+
+**Ganho:** Quatro processos ao mesmo tempo fazendo conta de matriz: 21,6 s com 4 threads cada contra 0,6 s com 1 thread (35 vezes). Com um processo só, a matriz de 64x64 em laço também fica 13% mais rápida com 1 thread; só a matriz grande (2000x2000) ganha com 4 (73 contra 267 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O padrão do OpenBLAS é usar todos os núcleos em cada processo, e vários processos brigam pela CPU. Deixar o padrão só pra script único com matriz grande.
+
+#### 539. Espresso (pyeda) pra minimizar lógica booleana
+**Categoria:** ferramentas · **Componente:** SymPy SOPform contra pyeda espresso · **Esforço:** baixo · **Risco:** baixo
+
+Pra simplificar tabela verdade de circuito digital (o que o mapa de Karnaugh faz à mão), usar o espresso do pyeda no lugar do SOPform do SymPy.
+
+**Ganho:** Função de 8 entradas com 110 mintermos e 20 don't care: 110 ms no SymPy contra 2,7 ms no espresso (40 vezes), com 45 contra 43 termos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SymPy acha o mínimo exato e o espresso é heurístico (dois termos a mais aqui). Pra conferir o exercício de Karnaugh, o SymPy ainda serve.
+
+#### 540. Gráfico com muitos pontos em PNG, não SVG nem PDF
+**Categoria:** desktop · **Componente:** matplotlib · **Esforço:** baixo · **Risco:** baixo
+
+Salvar em PNG o gráfico de dispersão ou de sinal com dezenas de milhares de pontos, ou usar rasterized=True só na série grande e manter eixos e texto em vetor.
+
+**Ganho:** 200 mil pontos: SVG em 2.257 ms e 20,8 MB, PDF em 2.052 ms e 3 MB, PNG de 100 dpi em 97 ms e 38 KB (23 vezes mais rápido, 550 vezes menor que o SVG). Com 300 dpi o PNG leva 264 ms e 159 KB. Gráfico de linha simples sai bem em SVG (23 ms, 16 KB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Relatório em PDF com SVG de 20 MB fica pesado de abrir e de mandar; o PNG de 150 dpi já fica nítido no papel.
+
+#### 541. gnuplot pro gráfico rápido de conferir
+**Categoria:** ferramentas · **Componente:** gnuplot contra matplotlib · **Esforço:** baixo · **Risco:** baixo
+
+Pra olhar um dado ou uma função na hora, usar o gnuplot; o matplotlib fica pro gráfico final do relatório.
+
+**Ganho:** Plotar sin(x) em PNG: 30 ms e 19 MB no gnuplot contra 714 ms e 72 MB no matplotlib (24 vezes mais rápido, quase 4 vezes menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quase todo o tempo do matplotlib é importar a biblioteca; num notebook já aberto a diferença some.
+
+#### 542. Verilator pra simulação longa de Verilog
+**Categoria:** ferramentas · **Componente:** Icarus Verilog contra Verilator · **Esforço:** médio · **Risco:** baixo
+
+Usar o Icarus (iverilog) no dia a dia e o Verilator quando a simulação passa de uns 12 milhões de ciclos.
+
+**Ganho:** Contador de 32 bits por 20 milhões de passos: 5.620 ms no iverilog contra 14 ms no Verilator. O Verilator gasta 3,45 s e 258 MB pra compilar (o iverilog, 10 ms), então empata por volta de 12 milhões de passos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Verilator não aceita tudo do Verilog de teste (atrasos #, parte do initial), então o testbench às vezes precisa mudar.
+
+#### 543. Cabeçalho pré-compilado pro bits/stdc++.h
+**Categoria:** compilador · **Componente:** g++ · **Esforço:** baixo · **Risco:** baixo
+
+Pra treino de C++ que usa #include <bits/stdc++.h>, gerar uma vez o .gch do cabeçalho e incluir ele no lugar.
+
+**Ganho:** Compilar um programa pequeno: 1.218 ms sem contra 265 ms com o cabeçalho pré-compilado (4,6 vezes), e 187 contra 133 MB de RAM.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O .gch ocupa 100 MB e precisa das mesmas opções de compilação (-O, -std) pra ser usado. Com -O2 o tempo é quase o mesmo do -O0 (1.157 ms), porque o custo é ler o cabeçalho.
+
+#### 544. pdflatex -draftmode na primeira passada
+**Categoria:** ferramentas · **Componente:** pdfTeX · **Esforço:** baixo · **Risco:** baixo
+
+Quando o LaTeX precisa de duas passadas (sumário, referências), rodar a primeira com -draftmode, que não monta o PDF nem lê as imagens.
+
+**Ganho:** Relatório de 22 páginas com 8 figuras: 1.397 ms com duas passadas normais contra 1.024 ms com a primeira em draftmode (27% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No latexmk dá pra configurar; o resultado final é o mesmo PDF.
+
+#### 545. pdfLaTeX no lugar do LuaLaTeX quando não precisa de fonte do sistema
+**Categoria:** ferramentas · **Componente:** pdfTeX contra LuaTeX · **Esforço:** baixo · **Risco:** baixo
+
+Compilar com pdflatex o relatório que usa as fontes do próprio TeX; deixar o lualatex só pra quando precisa de fonte instalada no sistema ou de Lua.
+
+**Ganho:** Mesmo relatório de 22 páginas, duas passadas: 1.380 ms e 39 MB no pdflatex contra 2.721 ms e 137 MB no lualatex (2 vezes mais rápido, 3,5 vezes menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra português o pdflatex precisa de \usepackage[T1]{fontenc} e babel; o Typst (item 32) é ainda mais rápido quando não precisa ser LaTeX.
+
+#### 546. TeX Live só com as coleções usadas, não o pacote completo
+**Categoria:** armazenamento · **Componente:** TeX Live · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o TeX Live básico mais as coleções que o relatório usa (latex-extra, pictures, português, fontes recomendadas) em vez do texlive-full.
+
+**Ganho:** Aqui, base, latex-recommended, latex-extra, luatex, pictures, fontes e português ocupam 331 MB; o texlive-full do Ubuntu soma 6,5 GB instalado (20 vezes mais).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quando faltar um pacote, o erro diz o .sty, e o tlmgr ou o xbps acha a coleção dele.
+
+#### 547. numpy no lugar do Octave pra conta de matriz
+**Categoria:** desempenho · **Componente:** GNU Octave contra numpy · **Esforço:** médio · **Risco:** baixo
+
+Pra exercício de álgebra linear ou sinais, usar numpy (e scipy) quando não é obrigatório entregar em Octave/MATLAB.
+
+**Ganho:** Inverter matriz aleatória de 1500x1500, contando a partida: 2.084 ms e 93 MB no Octave contra 1.074 ms e 107 MB no numpy (quase 2 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença vem do BLAS que cada um usa; com o mesmo OpenBLAS ligado no Octave ela cai. Se a disciplina pede .m, fica o Octave.
+
+#### 548. Rodar notebook em lote como script, não com nbconvert --execute
+**Categoria:** ferramentas · **Componente:** Jupyter nbconvert · **Esforço:** baixo · **Risco:** baixo
+
+Pra rodar um notebook de ponta a ponta sem abrir (gerar resultados, refazer gráficos), exportar uma vez com nbconvert --to script e rodar o .py.
+
+**Ganho:** Notebook pequeno com numpy: 3.160 ms e 80 MB com nbconvert --execute contra 90 ms e 24 MB rodando o .py (35 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O --execute sobe um kernel inteiro. Quando a saída precisa ficar gravada no notebook, ele ainda é o caminho.
+
+### Ganhos pequenos (549 em diante)
+
+#### 549. journal_size_limit pra o arquivo -wal não ficar enorme
 **Categoria:** armazenamento · **Componente:** SQLite (PRAGMA journal_size_limit) · **Esforço:** baixo · **Risco:** baixo
 
 Junto com o WAL, pôr PRAGMA journal_size_limit=67108864 (64 MB) nos bancos que recebem transações grandes.
@@ -5751,7 +5883,7 @@ Junto com o WAL, pôr PRAGMA journal_size_limit=67108864 (64 MB) nos bancos que 
 
 **Nota:** O tamanho em disco é o mesmo em toda rodada; o ganho é espaço, não velocidade.
 
-#### 538. npm ci sem audit e fund quando tiver que usar npm
+#### 550. npm ci sem audit e fund quando tiver que usar npm
 **Categoria:** ferramentas · **Componente:** npm · **Esforço:** baixo · **Risco:** baixo
 
 Quando um projeto exigir npm, rodar npm ci --no-audit --no-fund --prefer-offline, ou pôr audit=false e fund=false no .npmrc.
@@ -5762,7 +5894,7 @@ Quando um projeto exigir npm, rodar npm ci --no-audit --no-fund --prefer-offline
 
 **Nota:** Rodar npm audit à parte de vez em quando; o pnpm, que está na lista, continua sendo a escolha principal.
 
-#### 539. avifenc com -j all
+#### 551. avifenc com -j all
 **Categoria:** desempenho · **Componente:** libavif (avifenc) · **Esforço:** baixo · **Risco:** baixo
 
 Ao gerar AVIF, passar -j all; nas versões em que o padrão é uma thread, o avifenc usa um núcleo só.
@@ -5773,7 +5905,7 @@ Ao gerar AVIF, passar -j all; nas versões em que o padrão é uma thread, o avi
 
 **Nota:** Versões novas do libavif podem já usar todas as threads; conferir em avifenc --help.
 
-#### 540. ImageMagick com -limit memory quando há jogo aberto
+#### 552. ImageMagick com -limit memory quando há jogo aberto
 **Categoria:** memória · **Componente:** ImageMagick (-limit) · **Esforço:** baixo · **Risco:** baixo
 
 Em lotes que rodam com jogo ou VM aberta, passar -limit memory 64MiB -limit map 128MiB, pra que o ImageMagick use cache em disco em vez de RAM.
@@ -5784,7 +5916,7 @@ Em lotes que rodam com jogo ou VM aberta, passar -limit memory 64MiB -limit map 
 
 **Nota:** Fica uns 30% mais lento. O cache vai pro diretório temporário; com /tmp em tmpfs, apontar MAGICK_TEMPORARY_PATH pra uma pasta no disco.
 
-#### 541. Dicionário do zstd pra guardar muitos registros pequenos
+#### 553. Dicionário do zstd pra guardar muitos registros pequenos
 **Categoria:** armazenamento · **Componente:** zstd (--train e -D) · **Esforço:** médio · **Risco:** médio
 
 Nas ferramentas do Nula que guardam muitos JSON pequenos comprimidos um a um (cache, estado, histórico de partidas), treinar um dicionário com zstd --train e usar -D.
@@ -5795,7 +5927,7 @@ Nas ferramentas do Nula que guardam muitos JSON pequenos comprimidos um a um (ca
 
 **Nota:** Vale pra registros dentro de um banco ou arquivo único; arquivo solto de 300 bytes ocupa um bloco do sistema de arquivos de qualquer jeito. Perder o dicionário é perder os dados.
 
-#### 542. scrcpy sem janela quando só grava ou só controla
+#### 554. scrcpy sem janela quando só grava ou só controla
 **Categoria:** desempenho · **Componente:** scrcpy (espelhar o celular) · **Esforço:** baixo · **Risco:** baixo
 
 Pra gravar a tela do celular, usar scrcpy --no-playback --record arquivo.mkv; pra usar só teclado e mouse do PC no celular, usar --no-video ou o modo --otg.
@@ -5806,7 +5938,7 @@ Pra gravar a tela do celular, usar scrcpy --no-playback --record arquivo.mkv; pr
 
 **Nota:** O ganho vem da medição da decodificação, não de uma rodada do scrcpy com celular ligado.
 
-#### 543. Perímetro clássico em peça sem parede fina
+#### 555. Perímetro clássico em peça sem parede fina
 **Categoria:** desempenho · **Componente:** PrusaSlicer / OrcaSlicer · **Esforço:** baixo · **Risco:** baixo
 
 Usar o gerador de perímetros clássico em peças grossas e simples e deixar o Arachne, que é o padrão, pras peças com paredes finas e texto pequeno.
@@ -5817,7 +5949,7 @@ Usar o gerador de perímetros clássico em peças grossas e simples e deixar o A
 
 **Nota:** Ganho pequeno; o Arachne imprime melhor paredes finas, então não trocar no perfil padrão.
 
-#### 544. Fatiador do pacote nativo, não AppImage
+#### 556. Fatiador do pacote nativo, não AppImage
 **Categoria:** desempenho · **Componente:** PrusaSlicer / OrcaSlicer / Cura · **Esforço:** médio · **Risco:** baixo
 
 Empacotar o fatiador no xbps em vez de rodar o AppImage, que monta um squashfs comprimido por FUSE a cada abertura.
@@ -5828,7 +5960,7 @@ Empacotar o fatiador no xbps em vez de rodar o AppImage, que monta um squashfs c
 
 **Nota:** Medido com --help, que só carrega as bibliotecas; a interface completa lê mais arquivos e a diferença cresce. O AppImage também não divide bibliotecas com os outros apps.
 
-#### 545. PrusaSlicer como fatiador padrão
+#### 557. PrusaSlicer como fatiador padrão
 **Categoria:** desempenho · **Componente:** PrusaSlicer / OrcaSlicer / Cura · **Esforço:** baixo · **Risco:** baixo
 
 Instalar o PrusaSlicer como fatiador padrão do Nula e deixar OrcaSlicer ou Cura pra perfis de impressora que só existem neles.
@@ -5839,7 +5971,7 @@ Instalar o PrusaSlicer como fatiador padrão do Nula e deixar OrcaSlicer ou Cura
 
 **Nota:** Relatos de usuários com máquinas diferentes; outro viu o contrário numa peça (Orca 24 s, PrusaSlicer 88 s). Medir com as próprias peças.
 
-#### 546. OpenSCAD novo com o motor Manifold
+#### 558. OpenSCAD novo com o motor Manifold
 **Categoria:** desempenho · **Componente:** OpenSCAD · **Esforço:** baixo · **Risco:** baixo
 
 Usar uma versão de desenvolvimento do OpenSCAD com o backend Manifold no lugar do CGAL da versão 2021 (opção Manifold nas preferências ou --backend=manifold).
@@ -5850,7 +5982,7 @@ Usar uma versão de desenvolvimento do OpenSCAD com o backend Manifold no lugar 
 
 **Nota:** Relato de um usuário; o CGAL ainda falhou com erro de malha no mesmo modelo.
 
-#### 547. Terminal no lugar do Arduino IDE 2
+#### 559. Terminal no lugar do Arduino IDE 2
 **Categoria:** memória · **Componente:** Arduino IDE 2 / arduino-cli / PlatformIO Core · **Esforço:** médio · **Risco:** baixo
 
 Compilar e gravar com arduino-cli ou PlatformIO Core no terminal, editando no Zed ou no Helix da lista, e deixar o Arduino IDE 2 de fora da instalação padrão.
@@ -5861,7 +5993,7 @@ Compilar e gravar com arduino-cli ou PlatformIO Core no terminal, editando no Ze
 
 **Nota:** O número do IDE é relato de um usuário. A compilação aqui foi pelo avr-gcc com arduino-mk, que é o mesmo compilador que o arduino-cli chama.
 
-#### 548. ccache no ESP-IDF
+#### 560. ccache no ESP-IDF
 **Categoria:** desempenho · **Componente:** ESP-IDF · **Esforço:** baixo · **Risco:** baixo
 
 Instalar o ccache e compilar com idf.py --ccache build (ou IDF_CCACHE_ENABLE=1), pra reaproveitar os objetos depois de fullclean, troca de branch ou de sdkconfig.
@@ -5872,7 +6004,7 @@ Instalar o ccache e compilar com idf.py --ccache build (ou IDF_CCACHE_ENABLE=1),
 
 **Nota:** Diferente do ccache do nula-build da lista: este é pro projeto do usuário. O ganho no ESP-IDF não foi medido aqui.
 
-#### 549. esptool a 921600 baud
+#### 561. esptool a 921600 baud
 **Categoria:** ferramentas · **Componente:** esptool / PlatformIO / ESP-IDF · **Esforço:** baixo · **Risco:** baixo
 
 Gravar o ESP32 a 921600 baud (upload_speed = 921600 no PlatformIO, idf.py -b 921600 flash no ESP-IDF, Upload Speed 921600 no arduino-cli) e cair pra 460800 se a placa der erro.
@@ -5883,7 +6015,7 @@ Gravar o ESP32 a 921600 baud (upload_speed = 921600 no PlatformIO, idf.py -b 921
 
 **Nota:** Logs de placas e máquinas diferentes; o conversor USB da placa (CP2102, CH340) define o teto.
 
-#### 550. Manter o cache de build e gravar sem recompilar
+#### 562. Manter o cache de build e gravar sem recompilar
 **Categoria:** desempenho · **Componente:** Arduino IDE / arduino-cli (ESP32) · **Esforço:** baixo · **Risco:** baixo
 
 Não apagar ~/.cache/arduino e, no terminal, compilar uma vez com arduino-cli compile --build-path build e gravar com arduino-cli upload --input-dir build, porque o IDE recompila o sketch antes de toda gravação.
@@ -5894,7 +6026,7 @@ Não apagar ~/.cache/arduino e, no terminal, compilar uma vez com arduino-cli co
 
 **Nota:** Relato de um usuário em macOS; no Linux o tempo absoluto é menor, mas a proporção do cache se mantém.
 
-#### 551. scrcpy pelo cabo USB, Wi-Fi só quando precisar
+#### 563. scrcpy pelo cabo USB, Wi-Fi só quando precisar
 **Categoria:** desempenho · **Componente:** scrcpy / adb · **Esforço:** baixo · **Risco:** baixo
 
 Espelhar o celular pelo cabo USB e deixar o adb tcpip (sem fio) pra quando o cabo não alcançar.
@@ -5905,7 +6037,7 @@ Espelhar o celular pelo cabo USB e deixar o adb tcpip (sem fio) pra quando o cab
 
 **Nota:** São faixas de engenharia do artigo, não medição do scrcpy; o cabo também carrega o celular.
 
-#### 552. Plugins do Obsidian com carregamento atrasado
+#### 564. Plugins do Obsidian com carregamento atrasado
 **Categoria:** desempenho · **Componente:** Obsidian · **Esforço:** baixo · **Risco:** baixo
 
 Instalar o Lazy Plugin Loader no Obsidian e atrasar os plugins que não precisam estar prontos na abertura.
@@ -5916,7 +6048,7 @@ Instalar o Lazy Plugin Loader no Obsidian e atrasar os plugins que não precisam
 
 **Nota:** A medição de 20 aberturas é do autor do plugin.
 
-#### 553. gerbv pra conferir os Gerbers antes de mandar
+#### 565. gerbv pra conferir os Gerbers antes de mandar
 **Categoria:** memória · **Componente:** gerbv / gerbview do KiCad · **Esforço:** baixo · **Risco:** baixo
 
 Abrir os Gerbers e a furação no gerbv pra conferir o pedido da JLCPCB, sem subir o gerbview do KiCad.
@@ -5927,7 +6059,7 @@ Abrir os Gerbers e a furação no gerbv pra conferir o pedido da JLCPCB, sem sub
 
 **Nota:** Ganho pequeno, só vale se o KiCad não estiver aberto.
 
-#### 554. Dicionários StarDict em .dict.dz
+#### 566. Dicionários StarDict em .dict.dz
 **Categoria:** armazenamento · **Componente:** dicionários offline (sdcv, GoldenDict) · **Esforço:** baixo · **Risco:** baixo
 
 Guardar os dicionários de russo e japonês em formato StarDict com o .dict comprimido pelo dictzip, que sdcv e GoldenDict leem direto.
@@ -5938,7 +6070,7 @@ Guardar os dicionários de russo e japonês em formato StarDict com o .dict comp
 
 **Nota:** Texto de teste repetitivo comprime mais que um dicionário real; espere algo como a metade ou um terço do tamanho.
 
-#### 555. Vesktop ou Legcord no lugar do Discord oficial
+#### 567. Vesktop ou Legcord no lugar do Discord oficial
 **Categoria:** memória · **Componente:** Discord · **Esforço:** baixo · **Risco:** médio
 
 Pra quem deixa o Discord aberto o dia todo, usar o Vesktop ou o Legcord, que carregam a versão web com menos coisa em volta.
@@ -5949,7 +6081,7 @@ Pra quem deixa o Discord aberto o dia todo, usar o Vesktop ou o Legcord, que car
 
 **Nota:** Medição de um só autor. O Vesktop gasta mais que o oficial em chamada e compartilhamento, e cliente não oficial vai contra os termos do Discord.
 
-#### 556. Kernel 7.3 LTS como base, saindo do 6.6 ou 6.12
+#### 568. Kernel 7.3 LTS como base, saindo do 6.6 ou 6.12
 **Categoria:** kernel · **Componente:** kernel do Nula · **Esforço:** baixo · **Risco:** médio
 
 Basear o kernel do Nula na série 7.3, que deve ser a LTS de 2026, em vez de um LTS antigo. Vários itens desta leva só existem a partir do 6.14, do 7.0 ou do 7.3.
@@ -5960,7 +6092,7 @@ Basear o kernel do Nula na série 7.3, que deve ser a LTS de 2026, em vez de um 
 
 **Nota:** Medido numa estação de 64 núcleos, bem diferente do 4600G; no desktop o ganho deve ser menor. Se o Nula já está no 7.x, só conferir que não ficou preso num LTS velho.
 
-#### 557. Tabela de swap (swap table) do 6.18
+#### 569. Tabela de swap (swap table) do 6.18
 **Categoria:** memória · **Componente:** kernel (cache de swap) · **Esforço:** baixo · **Risco:** baixo
 
 Usar kernel 6.18 ou mais novo, onde o cache de swap passou a usar a tabela de swap no lugar das buscas em XArray, com menos disputa de trava.
@@ -5971,7 +6103,7 @@ Usar kernel 6.18 ou mais novo, onde o cache de swap passou a usar a tabela de sw
 
 **Nota:** O artigo não diz o hardware nem se o teste usou zram. A segunda fase estava prevista para o 7.0.
 
-#### 558. Swapin unificado do 7.0
+#### 570. Swapin unificado do 7.0
 **Categoria:** memória · **Componente:** kernel (swap e zram) · **Esforço:** baixo · **Risco:** baixo
 
 Usar kernel 7.0 ou mais novo, que juntou os caminhos de leitura do swap e apagou o código antigo.
@@ -5982,7 +6114,7 @@ Usar kernel 7.0 ou mais novo, que juntou os caminhos de leitura do swap e apagou
 
 **Nota:** Vem de graça; o teste é de servidor de banco em memória, não de jogo, e o artigo não diz o hardware.
 
-#### 559. swap_map estático removido no 7.1
+#### 571. swap_map estático removido no 7.1
 **Categoria:** memória · **Componente:** kernel (metadados de swap) · **Esforço:** baixo · **Risco:** baixo
 
 Usar kernel 7.1 ou mais novo, que guarda as contagens de swap na tabela de swap e tirou o swap_map estático.
@@ -5993,7 +6125,7 @@ Usar kernel 7.1 ou mais novo, que guarda as contagens de swap na tabela de swap 
 
 **Nota:** Num zram de 8 GB isso dá poucos MB; o ganho é pequeno, mas é de graça.
 
-#### 560. mTHP de 64 KB na memória anônima, com zram
+#### 572. mTHP de 64 KB na memória anônima, com zram
 **Categoria:** memória · **Componente:** kernel (THP de vários tamanhos) · **Esforço:** baixo · **Risco:** médio
 
 No kernel 6.18 ou mais novo, testar madvise (ou always) em /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled, já que o 6.18 mudou a varredura de clusters de swap pensando em folios grandes no zram.
@@ -6004,7 +6136,7 @@ No kernel 6.18 ou mais novo, testar madvise (ou always) em /sys/kernel/mm/transp
 
 **Nota:** Números de servidor e de ARM. Folio maior pode gastar mais RAM por fragmentação interna: medir RSS e FPS antes de deixar ligado.
 
-#### 561. zram com leitura e escrita separadas (patches de outubro de 2026)
+#### 573. zram com leitura e escrita separadas (patches de outubro de 2026)
 **Categoria:** memória · **Componente:** kernel (zram, zcomp) · **Esforço:** baixo · **Risco:** médio
 
 Acompanhar o rework do zcomp do Sergey Senozhatsky, que separa os contextos de compressão de leitura e escrita, e pegar quando entrar no kernel oficial.
@@ -6015,7 +6147,7 @@ Acompanhar o rework do zcomp do Sergey Senozhatsky, que separa os contextos de c
 
 **Nota:** Ainda patch em revisão. O número de latência é do zswap, não do zram; resolve inversão de prioridade quando uma leitura fica esperando uma escrita.
 
-#### 562. Kcompressd: compressão do zram fora do kswapd
+#### 574. Kcompressd: compressão do zram fora do kswapd
 **Categoria:** memória · **Componente:** kernel (reclaim) · **Esforço:** médio · **Risco:** alto
 
 Testar a série Kcompressd da MediaTek, que tira do kswapd o trabalho de comprimir páginas pro zram ou zswap durante o reclaim.
@@ -6026,7 +6158,7 @@ Testar a série Kcompressd da MediaTek, que tira do kswapd o trabalho de comprim
 
 **Nota:** Patch de abril de 2025 que não tinha entrado no kernel quando o artigo saiu; medido em ARM portátil.
 
-#### 563. Cópias grandes sem encher o cache de página (RWF_DONTCACHE)
+#### 575. Cópias grandes sem encher o cache de página (RWF_DONTCACHE)
 **Categoria:** desempenho · **Componente:** ferramentas Nula de backup e cópia (kernel 6.14+) · **Esforço:** médio · **Risco:** baixo
 
 Nas ferramentas do Nula que leem ou gravam arquivos grandes uma vez só (backup, gravar ISO, mover pasta de jogo), usar preadv2 e pwritev2 com a flag RWF_DONTCACHE, pra não expulsar do cache o que o jogo e o desktop estão usando.
@@ -6037,7 +6169,7 @@ Nas ferramentas do Nula que leem ou gravam arquivos grandes uma vez só (backup,
 
 **Nota:** Medido numa máquina com cerca de 1 TB de RAM; com 16 GB o ganho principal é não derrubar o cache do jogo durante o backup.
 
-#### 564. Sheaves no alocador de slab (7.4)
+#### 576. Sheaves no alocador de slab (7.4)
 **Categoria:** desempenho · **Componente:** kernel (SLUB) · **Esforço:** baixo · **Risco:** baixo
 
 Usar kernel 7.4, que deixa o barn guardar sheaf parcial e reabastecer sheaves a partir dele.
@@ -6048,7 +6180,7 @@ Usar kernel 7.4, que deixa o barn guardar sheaf parcial e reabastecer sheaves a 
 
 **Nota:** Microbenchmark de mmap; em jogo o efeito deve ser pequeno. Hardware não informado.
 
-#### 565. Hash de futex mais rápido (2026)
+#### 577. Hash de futex mais rápido (2026)
 **Categoria:** desempenho · **Componente:** kernel (futex) · **Esforço:** baixo · **Risco:** baixo
 
 Usar o kernel que trouxer o commit de junho de 2026 que tirou o ponteiro priv do bucket do hash de futex (deve ser o 7.2).
@@ -6059,7 +6191,7 @@ Usar o kernel que trouxer o commit de junho de 2026 que tirou o ponteiro priv do
 
 **Nota:** Medido em servidor com muitas threads. Jogo pelo Wine sem NTSYNC usa muito futex, então pode ajudar um pouco.
 
-#### 566. sched_ext prefere o irmão SMT ocioso (7.1)
+#### 578. sched_ext prefere o irmão SMT ocioso (7.1)
 **Categoria:** kernel · **Componente:** kernel (sched_ext) · **Esforço:** baixo · **Risco:** baixo
 
 Usar kernel 7.1 ou mais novo com os escalonadores scx, que agora tentam o irmão SMT ocioso da CPU anterior antes de outras CPUs do mesmo cache L3.
@@ -6070,7 +6202,7 @@ Usar kernel 7.1 ou mais novo com os escalonadores scx, que agora tentam o irmão
 
 **Nota:** Vale pros scx que usam a seleção de CPU padrão; medido em máquinas grandes. O 4600G tem 6 núcleos com SMT.
 
-#### 567. zstd 1.5.7 no sistema
+#### 579. zstd 1.5.7 no sistema
 **Categoria:** desempenho · **Componente:** libzstd (xbps, backup, logs) · **Esforço:** baixo · **Risco:** baixo
 
 Garantir zstd 1.5.7 ou mais novo no repositório, já que xbps, backup e logs comprimidos usam a libzstd.
@@ -6081,7 +6213,7 @@ Garantir zstd 1.5.7 ou mais novo no repositório, já que xbps, backup e logs co
 
 **Nota:** O kernel também foi pro 1.5.7 no 6.15, mas sem número publicado pro lado do kernel.
 
-#### 568. LZ4 do kernel ressincronizado com o upstream
+#### 580. LZ4 do kernel ressincronizado com o upstream
 **Categoria:** kernel · **Componente:** kernel (lz4) · **Esforço:** médio · **Risco:** baixo
 
 Pegar a ressincronização do LZ4 do kernel quando entrar no oficial, ou aplicar os patches no kernel do Nula.
@@ -6092,7 +6224,7 @@ Pegar a ressincronização do LZ4 do kernel quando entrar no oficial, ou aplicar
 
 **Nota:** O zram do Nula usa lz4 primeiro, mas o artigo não mediu zram. Patches de setembro de 2026.
 
-#### 569. D7VK pros jogos Direct3D 7 e mais antigos
+#### 581. D7VK pros jogos Direct3D 7 e mais antigos
 **Categoria:** jogo · **Componente:** D7VK (Wine e Proton) · **Esforço:** baixo · **Risco:** baixo
 
 Empacotar o D7VK e usar nos jogos de Direct3D 3 a 7 com override de DLL no Wine, no lugar do WineD3D.
@@ -6103,7 +6235,7 @@ Empacotar o D7VK e usar nos jogos de Direct3D 3 a 7 com override de DLL no Wine,
 
 **Nota:** As comparações são entre versões do D7VK, não contra o WineD3D, e o hardware não foi informado.
 
-#### 570. Kernel feito com Clang e kCFI
+#### 582. Kernel feito com Clang e kCFI
 **Categoria:** segurança · **Componente:** kernel (CONFIG_CFI_CLANG) · **Esforço:** médio · **Risco:** médio
 
 Fazer uma variante do kernel do Nula com Clang e CONFIG_CFI_CLANG, que checa o tipo de toda chamada indireta.
@@ -6114,7 +6246,7 @@ Fazer uma variante do kernel do Nula com Clang e CONFIG_CFI_CLANG, que checa o t
 
 **Nota:** Não achei medição pública de custo em tempo de execução no x86. O Zen 2 não tem IBT, então fica sem FineIBT, e módulos fora da árvore precisam do mesmo Clang.
 
-#### 571. uutils nos comandos de texto de uso raro
+#### 583. uutils nos comandos de texto de uso raro
 **Categoria:** ferramentas · **Componente:** uutils contra GNU coreutils · **Esforço:** baixo · **Risco:** baixo
 
 Pegar do uutils também tee, shuf, nl, fold, expand, tr, seq, tac, comm, sum e base32.
@@ -6125,7 +6257,7 @@ Pegar do uutils também tee, shuf, nl, fold, expand, tr, seq, tac, comm, sum e b
 
 **Nota:** Comandos de uso raro: ganho real, pouco sentido no dia a dia. Continuar com o GNU no cp, paste, od, ls e join, que perderam.
 
-#### 572. b2sum do uutils pra BLAKE2
+#### 584. b2sum do uutils pra BLAKE2
 **Categoria:** ferramentas · **Componente:** b2sum (uutils contra GNU coreutils) · **Esforço:** baixo · **Risco:** baixo
 
 Quando precisar de BLAKE2 (formato que alguns projetos publicam), usar o b2sum do uutils.
@@ -6136,7 +6268,7 @@ Quando precisar de BLAKE2 (formato que alguns projetos publicam), usar o b2sum d
 
 **Nota:** Pra checar integridade sem formato imposto, o b3sum da lista continua sendo o mais rápido.
 
-#### 573. uutils em binários separados, não no multicall
+#### 585. uutils em binários separados, não no multicall
 **Categoria:** desempenho · **Componente:** uutils (empacotamento) · **Esforço:** baixo · **Risco:** baixo
 
 Empacotar cada comando do uutils como binário próprio em vez de um coreutils multicall de 12,8 MB com links.
@@ -6147,7 +6279,7 @@ Empacotar cada comando do uutils como binário próprio em vez de um coreutils m
 
 **Nota:** Mesmo separado e com LTO fat o uutils abre 0,4 ms mais devagar que o GNU, então os comandos chamados em laço ficam com o GNU (ver nao_m).
 
-#### 574. Só hash GNU nas bibliotecas (--hash-style=gnu)
+#### 586. Só hash GNU nas bibliotecas (--hash-style=gnu)
 **Categoria:** compilador · **Componente:** ld, lld, mold e wild (--hash-style) · **Esforço:** baixo · **Risco:** baixo
 
 Passar -Wl,--hash-style=gnu em todo link do nula-build (C e Rust) e checar com readelf -S que nenhuma .so sai só com .hash sysv nem com as duas.
@@ -6158,7 +6290,7 @@ Passar -Wl,--hash-style=gnu em todo link do nula-build (C e Rust) e checar com r
 
 **Nota:** No Ubuntu, 18 de 1.843 bibliotecas ainda levam a tabela sysv. O gcc do Void já deve usar gnu; o trabalho é conferir os pacotes com build próprio.
 
-#### 575. --as-needed em todo link, com NEEDED sem uso barrado no build
+#### 587. --as-needed em todo link, com NEEDED sem uso barrado no build
 **Categoria:** compilador · **Componente:** ld (--as-needed) + nula-build · **Esforço:** baixo · **Risco:** baixo
 
 Deixar -Wl,--as-needed no LDFLAGS padrão e fazer o nula-build reprovar pacote com biblioteca no NEEDED que nenhum símbolo usa (ldd -u).
@@ -6169,7 +6301,7 @@ Deixar -Wl,--as-needed no LDFLAGS padrão e fazer o nula-build reprovar pacote c
 
 **Nota:** Pequeno por programa, mas soma em comando chamado em laço e em app com dezenas de dependências.
 
-#### 576. /usr/share/i18n fora depois de gerar os locales
+#### 588. /usr/share/i18n fora depois de gerar os locales
 **Categoria:** armazenamento · **Componente:** glibc-locales (/usr/share/i18n) · **Esforço:** baixo · **Risco:** baixo
 
 Pôr noextract=/usr/share/i18n/* no xbps.d (ou mover pra um subpacote), já que as fontes de locale só servem pro localedef.
@@ -6180,7 +6312,7 @@ Pôr noextract=/usr/share/i18n/* no xbps.d (ou mover pra um subpacote), já que 
 
 **Nota:** Pra gerar outro locale depois, reinstalar o pacote. Conferir se o gancho do glibc-locales do Void não depende dos arquivos.
 
-#### 577. gconv só com as conversões de uso comum
+#### 589. gconv só com as conversões de uso comum
 **Categoria:** armazenamento · **Componente:** glibc (iconv, módulos gconv) · **Esforço:** médio · **Risco:** médio
 
 Manter em /usr/lib/gconv só UTF-16, UTF-32, UTF-7, UNICODE, ISO-8859-2 e 15, CP1252, IBM437, IBM850, LATIN-GREEK e a configuração; o resto vai pra um subpacote glibc-gconv-extra.
@@ -6191,7 +6323,7 @@ Manter em /usr/lib/gconv só UTF-16, UTF-32, UTF-7, UNICODE, ISO-8859-2 e 15, CP
 
 **Nota:** Conversão de codificações asiáticas (Shift-JIS, GB18030, Big5) para de funcionar sem o subpacote; emuladores e legendas antigas podem precisar.
 
-#### 578. Pacotes -devel do Nula sem .a, salvo os que o crt-static usa
+#### 590. Pacotes -devel do Nula sem .a, salvo os que o crt-static usa
 **Categoria:** armazenamento · **Componente:** nula-build (empacotamento) · **Esforço:** baixo · **Risco:** baixo
 
 Na regra de empacotamento, tirar as bibliotecas estáticas .a dos -devel, deixando só glibc, libgcc, libstdc++ e as que algum binário estático do Nula linka.
@@ -6202,7 +6334,7 @@ Na regra de empacotamento, tirar as bibliotecas estáticas .a dos -devel, deixan
 
 **Nota:** Diminui o repositório, a ISO de desenvolvimento e o contêiner do nula-build.
 
-#### 579. Só os terminfo dos terminais que o Nula usa
+#### 591. Só os terminfo dos terminais que o Nula usa
 **Categoria:** armazenamento · **Componente:** ncurses (terminfo) · **Esforço:** baixo · **Risco:** baixo
 
 Instalar por padrão só as entradas comuns (xterm, linux, vt100 e vt220, screen, tmux, foot, alacritty, kitty, st, rxvt, dumb, ansi) e deixar o resto num pacote ncurses-term opcional.
@@ -6213,7 +6345,7 @@ Instalar por padrão só as entradas comuns (xterm, linux, vt100 e vt220, screen
 
 **Nota:** SSH a partir de terminal exótico mostra aviso de TERM desconhecido; instalar o ncurses-term resolve.
 
-#### 580. zoneinfo sem a pasta right/
+#### 592. zoneinfo sem a pasta right/
 **Categoria:** armazenamento · **Componente:** tzdata (/usr/share/zoneinfo/right) · **Esforço:** baixo · **Risco:** baixo
 
 Pôr noextract=/usr/share/zoneinfo/right/* no xbps.d.
@@ -6224,7 +6356,7 @@ Pôr noextract=/usr/share/zoneinfo/right/* no xbps.d.
 
 **Nota:** Só quem configura TZ=right/... sente falta.
 
-#### 581. Manuais info fora do sistema instalado
+#### 593. Manuais info fora do sistema instalado
 **Categoria:** armazenamento · **Componente:** texinfo (/usr/share/info) · **Esforço:** baixo · **Risco:** baixo
 
 Pôr noextract=/usr/share/info/* no xbps.d e manter as man pages.
@@ -6235,7 +6367,7 @@ Pôr noextract=/usr/share/info/* no xbps.d e manter as man pages.
 
 **Nota:** O conteúdo do coreutils e do findutils também está nas man pages.
 
-#### 582. -ftrivial-auto-var-init=zero no C e C++
+#### 594. -ftrivial-auto-var-init=zero no C e C++
 **Categoria:** compilador · **Componente:** gcc e clang (CFLAGS do nula-build) · **Esforço:** baixo · **Risco:** baixo
 
 Pôr -ftrivial-auto-var-init=zero no CFLAGS e CXXFLAGS padrão do nula-build, pra toda variável local sem valor inicial começar zerada.
@@ -6246,7 +6378,7 @@ Pôr -ftrivial-auto-var-init=zero no CFLAGS e CXXFLAGS padrão do nula-build, pr
 
 **Nota:** Fecha a classe de bug de variável local lida sem inicializar (vazamento de dado da pilha) quase de graça; gcc 12 ou mais novo e clang 16 aceitam. Noutra medição pública, em arm64, o custo chegou a 70% no sjeng e de 0 a 20% no PostgreSQL; medir no 4600G antes de ligar no sistema todo.
 
-#### 583. pidof no lugar de pgrep nos scripts
+#### 595. pidof no lugar de pgrep nos scripts
 **Categoria:** desempenho · **Componente:** procps (pidof e pgrep) · **Esforço:** baixo · **Risco:** baixo
 
 Nos scripts run e check do runit e nos ganchos do nula-gamer, usar pidof nome quando a busca é pelo nome exato do programa.
@@ -6257,7 +6389,7 @@ Nos scripts run e check do runit e nos ganchos do nula-gamer, usar pidof nome qu
 
 **Nota:** pidof não aceita regex nem filtro por usuário; pra isso continua o pgrep. Num desktop com 300 a 400 processos a diferença cresce.
 
-#### 584. LS_COLORS e LESSOPEN prontos no perfil, sem subprocesso
+#### 596. LS_COLORS e LESSOPEN prontos no perfil, sem subprocesso
 **Categoria:** desempenho · **Componente:** bash (bashrc padrão) · **Esforço:** baixo · **Risco:** baixo
 
 No bashrc padrão do Nula, ler LS_COLORS e LESSOPEN de um arquivo gerado na instalação em vez de rodar eval $(dircolors -b) e eval $(lesspipe) a cada shell.
@@ -6268,7 +6400,7 @@ No bashrc padrão do Nula, ler LS_COLORS e LESSOPEN de um arquivo gerado na inst
 
 **Nota:** Cada aba de terminal e cada bash -i paga isso. Regerar o arquivo num gancho do xbps quando dircolors ou lesspipe mudarem.
 
-#### 585. less com -n no ambiente padrão
+#### 597. less com -n no ambiente padrão
 **Categoria:** desempenho · **Componente:** less (variável LESS) · **Esforço:** baixo · **Risco:** baixo
 
 Pôr -n na variável LESS do perfil padrão do Nula (junto do -R), pra o less não contar linhas ao pular pro fim de arquivo grande.
@@ -6278,6 +6410,39 @@ Pôr -n na variável LESS do perfil padrão do Nula (junto do -R), pra o less n�
 **Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
 
 **Nota:** Perde o número de linha no prompt e no comando =; a porcentagem continua, calculada por bytes.
+
+#### 598. bc pra conta rápida no terminal
+**Categoria:** ferramentas · **Componente:** bc contra qalc · **Esforço:** baixo · **Risco:** baixo
+
+Pra conta de uma linha, usar bc (ou python -c); o qalc fica pra conversão de unidade e conta com unidade.
+
+**Ganho:** 2^100: 3,1 ms no bc, 14 ms no python -c e 88 ms no qalc.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Diferença que só aparece em script que chama a conta em laço.
+
+#### 599. Octave com -W e --norc em script
+**Categoria:** ferramentas · **Componente:** GNU Octave · **Esforço:** baixo · **Risco:** baixo
+
+Chamar octave -W --no-gui --norc em script e no Makefile.
+
+**Ganho:** Partida de 70,5 contra 62,1 ms (12% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale quando o Octave é chamado muitas vezes; o --norc ignora o ~/.octaverc.
+
+#### 600. PNG de 150 dpi como padrão do matplotlib pra relatório
+**Categoria:** desktop · **Componente:** matplotlib · **Esforço:** baixo · **Risco:** baixo
+
+Pôr savefig.dpi: 150 no matplotlibrc em vez de salvar a 300 dpi.
+
+**Ganho:** Gráfico de 200 mil pontos: 135 ms e 62 KB a 150 dpi contra 264 ms e 159 KB a 300 dpi.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra pôster ou impressão grande, 300 dpi ainda vale.
 
 ## O que não vale a pena
 
@@ -6459,6 +6624,9 @@ Pôr -n na variável LESS do perfil padrão do Nula (junto do -R), pra o less n�
 - **file sem sandbox (-S) pra ser mais rápido:** Medido aqui: file em 6.123 arquivos 3,88 contra 3,88 s, e um arquivo por chamada 1,35 contra 1,36 ms (mediana de 7 e de 100); o seccomp do file não custa nada, então fica ligado.
 - **LANG=C.UTF-8 nos serviços pra abrir mais rápido:** Medido aqui: ls abrindo com pt_BR.UTF-8 1,75 ms, com C.UTF-8 1,80 ms e com C 1,71 ms (mediana de 500); carregar o locale não pesa. O item do locale C pra ordenar continua valendo.
 - **LS_COLORS sem a cor de capability (ca=00):** Medido aqui: o dircolors do coreutils 9.4 já vem com ca=00; ls -l com cor em 1.843 arquivos levou 8,6 ms com e sem a mudança (mediana de 50).
+- **clang++ no lugar do g++ pra compilar treino de C++:** Medido aqui: o mesmo programa com bits/stdc++.h levou 1.193 ms no clang++ contra 1.218 ms no g++ (-O0), dentro do ruído. O que ganha é o cabeçalho pré-compilado.
+- **-O0 pra compilar mais rápido o treino de C++:** Medido aqui: 1.218 ms com -O0 contra 1.157 ms com -O2 no mesmo programa; quase todo o tempo é ler o cabeçalho, então otimizar não custa nada.
+- **pandoc pra gerar o relatório em DOCX:** Medido aqui: Markdown de 22 páginas pra DOCX em 2.383 ms e 198 MB, contra 485 ms do Typst pro PDF; só vale quando o professor pede DOCX.
 
 ## Como medi
 
@@ -6473,4 +6641,5 @@ Pôr -n na variável LESS do perfil padrão do Nula (junto do -R), pra o less n�
 - 334 em diante: fontes medidas com ftbench, apps Wayland num sway sem tela, openssl com AVX-512 e VAES desligados pra ficar perto do Zen 2, crates reais (ripgrep, libgit2, Lua) pros perfis de build; mediana de 3 a 10 rodadas.
 - 404 em diante: VMs com qemu-img e fio em imagens qcow2, ffmpeg com x264, VP8 e VP9, kopia, restic, borg e rustic em 906 MB de /usr, Btrfs e dd em loop sobre a RAM (mostra custo de CPU, não o limite do NVMe), SQLite com 2 a 5 milhões de linhas; mediana de 3 a 30 rodadas.
 - 506 em diante: scrcpy decodificando H.264, H.265 e AV1 em software, PrusaSlicer e Cura fatiando peças reais, kicad-cli, uutils contra GNU num CSV de 127 MB com a saída num pipe (o GNU e o uutils pulam trabalho quando a saída é /dev/null); itens de kernel e Mesa vêm das fontes, medidos em outro hardware.
+- 586 em diante (escola): relatório de 22 páginas compilado em Typst, pdflatex e lualatex, Verilog no Icarus e no Verilator, SymPy contra SymEngine, OpenBLAS com 1 e 4 threads, matplotlib, gnuplot, Octave e Jupyter, todos com mediana de 3 a 5 e a RAM de pico.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
