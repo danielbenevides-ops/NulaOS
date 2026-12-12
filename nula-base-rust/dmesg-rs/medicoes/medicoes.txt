@@ -25,3 +25,12 @@ e a busca do fim de cada registro pula direto pro próximo '\n'.
 Testes (testes/compara.sh): 854 casos iguais ao C, entre /dev/kmsg, -S, arquivos em C e C.UTF-8,
 datas, erros e mensagens de uso. testes/fuzz.sh: 4.800 comparações com 300 arquivos aleatórios,
 todas iguais.
+
+--- mountpoint (nula-mountpoint 0.1.0) x util-linux 2.39.3 (Ubuntu), 2026-12-12 ---
+hyperfine -N -w 30 -r 500
+| mountpoint -q /proc | C 1,5 ms | Rust 1,5 ms |
+| mountpoint /home    | C 1,5 ms | Rust 1,4 ms |
+| mountpoint -d /     | C 1,5 ms | Rust 1,4 ms |
+Pico de memória (ru_maxrss, menor de 5): C=2500 KB  Rust=2136 KB
+Binário: C 18 KB (+ libmount/libblkid/libselinux já instaladas), Rust 331 KB.
+Compatibilidade: 759/759 com /proc, 759/759 sem /proc, 759/759 em C.UTF-8.

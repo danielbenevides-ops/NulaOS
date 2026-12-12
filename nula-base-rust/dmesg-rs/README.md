@@ -1,4 +1,4 @@
-# dmesg-rs: dmesg em Rust
+# dmesg-rs: dmesg e mountpoint em Rust
 
 O `dmesg` do util-linux reescrito em Rust (crate `nula-dmesg`), com a mesma saída byte a byte:
 todos os formatos de hora, cores, `-x`, filtros de nível e facility, `--since/--until`, JSON,
@@ -10,6 +10,7 @@ aqui foi o 2.39.3 do Ubuntu).
 | pacote | substitui | como ligar | igual ao C? |
 |---|---|---|---|
 | nula-dmesg | dmesg (util-linux) | `NULA_DMESG=1` (põe /usr/lib/nula/util-linux/bin no PATH) | sim em 854 casos e em 4.800 comparações com arquivos aleatórios |
+| nula-mountpoint | mountpoint (util-linux) | `NULA_MOUNTPOINT=1` (mesma pasta) | sim em 2277 casos (com e sem /proc, locale C e UTF-8); só o `-V` difere |
 
 Ganhos (medicoes/medicoes.txt): 3 a 5x mais rápido lendo um log grande, cerca de 1,2x no log
 normal, mesmo pico de memória. Custa 437 KB de binário (o do C tem 69 KB, mas usa bibliotecas que
@@ -35,3 +36,19 @@ Pastas:
 - `medicoes/`, `pacote/` (template e fazer_xbps.sh), `pacotes/` (.xbps x86_64 e SHA256SUMS).
 
 Compilar com o perfil Nula: `source ../perfil/nula-env.sh && cargo build --release`.
+
+## mountpoint
+
+`nula-mountpoint/` é o `mountpoint` do util-linux em Rust. Faz a mesma busca do libmount: compara
+o caminho com os pontos de montagem do /proc/self/mountinfo de trás pra frente, primeiro como
+veio, depois absoluto e depois canônico; sem mountinfo legível, compara o dispositivo com o do
+"..". Não carrega libmount, libblkid nem libselinux.
+
+Ganho pequeno (medicoes/medicoes.txt): mesmo tempo (1,4 contra 1,5 ms) e uns 0,37 MB a menos de
+pico de memória. Custa 331 KB de binário contra 18 KB do C. Os scripts de boot do runit chamam o
+mountpoint do sistema pelo PATH deles, então o opt-in pelo profile não muda o boot.
+
+Teste: `bash testes/mountpoint/compara-mountpoint.sh /usr/bin/mountpoint CAMINHO_DO_RUST` monta,
+dentro de um `unshare -m`, um cenário com tmpfs, bind de pasta e de arquivo, nomes com espaço,
+tab, quebra de linha, barra invertida e acento, montagem escondida por outra, links simbólicos,
+caminho longo e dispositivos, e roda tudo de novo com um tmpfs por cima do /proc.

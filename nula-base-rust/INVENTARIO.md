@@ -22,7 +22,7 @@ que preste; **dados** = não é código.
 | sed | 4.10 | 340 | imaturo | uutils sed 0.3 | não | `{s/a/b/}` sem `;`, `\b`, backref no locale C |
 | diffutils | 3.12 | 452 | imaturo | uutils diffutils 0.6 | não | sem -r/-w/-b/-i/-B; 170x mais lento |
 | procps-ng | 4.0.6 | 1800 | opt-in (pgrep, free, uptime, vmstat) | **nula-procps** (nosso, `procps-rs/`); resto: uutils procps 0.0.1, imaturo | pgrep/free/uptime/vmstat: sim | iguais ao C 4.0.4 nos testes; pgrep 1,5 a 1,9x mais rápido, vmstat 15–30% e −0,7 MB; pwdx feito mas sem ganho (sem link); pkill/pidwait/ps/top/kill etc. ficam em C |
-| util-linux | 2.41.4 | 3439 | opt-in (só dmesg) | **nula-dmesg** (nosso, `dmesg-rs/`); resto: uutils util-linux 0.0.1, imaturo | dmesg: sim, só leitura | dmesg igual ao C 2.39 nos testes, 3 a 5x mais rápido em log grande; mount/agetty/fdisk etc. ficam em C |
+| util-linux | 2.41.4 | 3439 | opt-in (dmesg, mountpoint) | **nula-dmesg** e **nula-mountpoint** (nossos, `dmesg-rs/`); resto: uutils util-linux 0.0.1, imaturo | dmesg e mountpoint: sim, só leitura | dmesg igual ao C 2.39 nos testes, 3 a 5x mais rápido em log grande; mountpoint igual, mesmo tempo e −0,37 MB; mount/agetty/fdisk etc. ficam em C |
 | bash | 5.3 | 1900 | imaturo | brush 0.5 | não | 2698/3583 testes, 2,8x mais lento |
 | dash (/bin/sh) | 0.5.12 | 187 | C | nenhum | — | brush 8x mais lento que dash em laço |
 | gawk | 5.4.2 | 1736 | C | nenhum (frawk não é compatível) | — | |

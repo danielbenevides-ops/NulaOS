@@ -1,0 +1,13 @@
+[package]
+name = "nula-mountpoint"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "NulaOS: mountpoint (compatível com util-linux) em Rust"
+
+[[bin]]
+name = "mountpoint"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"

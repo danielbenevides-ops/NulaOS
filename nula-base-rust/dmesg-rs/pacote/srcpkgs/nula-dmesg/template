@@ -17,7 +17,7 @@ do_fetch() {
 	local r=${FILESDIR}/dmesg-rs
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
-	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-dmesg ${wrksrc}/
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-dmesg $r/nula-mountpoint ${wrksrc}/
 }
 
 do_install() {

@@ -1,0 +1,27 @@
+# Template file for 'nula-mountpoint'
+#
+# OPT-IN: não troca o mountpoint do sistema. Ative com NULA_MOUNTPOINT=1 (files/nula-mountpoint.sh).
+# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+pkgname=nula-mountpoint
+version=0.1.0
+revision=1
+build_style=cargo
+make_build_args="-p nula-mountpoint"
+short_desc="NulaOS: mountpoint (compatível com util-linux) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later"
+homepage="https://localhost/nulaos"
+
+# O código fica em dmesg-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma cópia
+# de dmesg-rs/ em srcpkgs/nula-mountpoint/files/dmesg-rs. Única dependência: a crate libc.
+do_fetch() {
+	local r=${FILESDIR}/dmesg-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-dmesg $r/nula-mountpoint ${wrksrc}/
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/mountpoint 755 usr/lib/nula/util-linux/bin
+	vinstall ${FILESDIR}/nula-mountpoint.sh 644 etc/profile.d
+}
