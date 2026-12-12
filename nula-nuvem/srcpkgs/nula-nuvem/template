@@ -1,0 +1,19 @@
+# Template file for 'nula-nuvem'
+pkgname=nula-nuvem
+version=0.1.0
+revision=1
+short_desc="NulaOS: teu PC vira cloud gaming particular (Sunshine + Tailscale)"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/nulaos"
+depends="sunshine tailscale curl iproute2 libva-utils"
+# Ainda não testado num xbps-src de verdade (mirror do Void bloqueado na nuvem).
+distfiles=""
+
+do_install() {
+	_f=${FILESDIR}/../../../files
+	vbin ${_f}/nula-nuvem
+	vinstall ${_f}/sunshine.conf 644 usr/share/nula-nuvem
+	vinstall ${_f}/apps.json 644 usr/share/nula-nuvem
+	vinstall ${_f}/niri-nula-nuvem.kdl 644 usr/share/nula-nuvem
+}

@@ -1,0 +1,3 @@
+// Liga o servidor de stream junto com a sessão do niri.
+// Copie esta linha pro teu ~/.config/niri/config.kdl se quiser que fique sempre ligado.
+spawn-at-startup "nula-nuvem" "ligar"

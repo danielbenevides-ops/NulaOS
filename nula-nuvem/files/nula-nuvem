@@ -1,0 +1,190 @@
+#!/bin/sh
+# nula-nuvem: transforma o PC com NulaOS num "cloud gaming" particular e grátis.
+# Servidor: Sunshine (captura KMS + VA-API na GPU AMD). Cliente: Moonlight.
+# Fora de casa: Tailscale (WireGuard), com IPv6 direto quando a operadora tem.
+#
+# uso: nula-nuvem ligar | tunel | cgnat | teste <aparelho> [n] | estado | ajuda
+
+set -u
+
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/sunshine"
+CONF_PADRAO="${NULA_NUVEM_SHARE:-/usr/share/nula-nuvem}"
+PORTAS_TCP="47984 47989 47990 48010"
+PORTAS_UDP="47998 47999 48000 48002 48010"
+
+diga() { printf '%s\n' "$*"; }
+erro() { printf 'nula-nuvem: %s\n' "$*" >&2; }
+tem() { command -v "$1" >/dev/null 2>&1; }
+
+ajuda() {
+	cat <<'EOF'
+nula-nuvem — teu PC vira a nuvem
+
+  ligar             prepara a config e liga o Sunshine (servidor de stream)
+  tunel             liga o Tailscale pra jogar fora de casa
+  cgnat             diz se tua internet está atrás de CGNAT e se tem IPv6
+  teste <aparelho>  mede a latência até o celular/PC pelo túnel (20 pings)
+  estado            mostra o que está ligado e as portas
+
+Primeira vez: nula-nuvem ligar, abre https://localhost:47990 e cria a senha,
+depois pareia o Moonlight com o PIN.
+EOF
+}
+
+# --- ligar ---------------------------------------------------------------
+preparar_config() {
+	mkdir -p "$CONF_DIR" || return 1
+	for f in sunshine.conf apps.json; do
+		if [ ! -e "$CONF_DIR/$f" ] && [ -e "$CONF_PADRAO/$f" ]; then
+			cp "$CONF_PADRAO/$f" "$CONF_DIR/$f" && diga "copiei $f padrão do Nula pra $CONF_DIR"
+		fi
+	done
+}
+
+checar_gpu() {
+	if [ ! -e /dev/dri/renderD128 ]; then
+		erro "não achei /dev/dri/renderD128 (driver da GPU carregado?)"
+		return 1
+	fi
+	if tem vainfo; then
+		enc=$(vainfo --display drm --device /dev/dri/renderD128 2>/dev/null | grep -c 'VAEntrypointEncSlice')
+		if [ "${enc:-0}" -eq 0 ]; then
+			erro "a GPU não mostrou codificador VA-API (instala mesa-vaapi)"
+			return 1
+		fi
+		diga "GPU ok: $enc perfis de codificação VA-API"
+	fi
+	return 0
+}
+
+ligar() {
+	tem sunshine || { erro "sunshine não instalado (xbps-install sunshine)"; return 1; }
+	preparar_config || return 1
+	if ! id -nG 2>/dev/null | tr ' ' '\n' | grep -qx input; then
+		diga "aviso: teu usuário não está no grupo input; controle e teclado remotos"
+		diga "  podem não funcionar. Corrija com: sudo usermod -aG input \"\$USER\" (e saia da sessão)"
+	fi
+	checar_gpu || diga "seguindo mesmo assim; o Sunshine cai pro codificador por software"
+	if pgrep -x sunshine >/dev/null 2>&1; then
+		diga "o Sunshine já está ligado"
+		return 0
+	fi
+	diga "ligando o Sunshine (painel em https://localhost:47990)"
+	exec sunshine "$CONF_DIR/sunshine.conf"
+}
+
+# --- tunel ---------------------------------------------------------------
+tunel() {
+	tem tailscale || { erro "tailscale não instalado (xbps-install tailscale)"; return 1; }
+	if ! tailscale status >/dev/null 2>&1; then
+		if [ -d /etc/sv/tailscaled ] && [ ! -e /var/service/tailscaled ]; then
+			diga "o serviço tailscaled está desligado; ligue com:"
+			diga "  sudo ln -s /etc/sv/tailscaled /var/service/"
+			return 1
+		fi
+		diga "entrando no Tailscale (abre o link que aparecer e faz login)"
+		tailscale up || return 1
+	fi
+	ip4=$(tailscale ip -4 2>/dev/null | head -n1)
+	diga "túnel ligado. No Moonlight fora de casa, adiciona o PC pelo IP: ${ip4:-?}"
+}
+
+# --- cgnat ---------------------------------------------------------------
+cgnat() {
+	lan=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+	pub=""
+	if tem curl; then
+		pub=$(curl -4 -s -m 5 https://icanhazip.com 2>/dev/null | tr -d '[:space:]')
+	fi
+	v6=$(ip -6 addr show scope global 2>/dev/null | sed -n 's/.*inet6 \([23][0-9a-f:]*\)\/.*/\1/p' | head -n1)
+	diga "IP na rede de casa: ${lan:-?}"
+	diga "IPv4 que a internet vê: ${pub:-não consegui ver}"
+	case "$pub" in
+	100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
+		diga "→ o IP público está em 100.64.0.0/10: CGNAT confirmado" ;;
+	esac
+	diga "Abrir porta no roteador só funciona sem CGNAT, e o painel do roteador"
+	diga "mostra o IP da WAN: se começar com 100.64 a 100.127, é CGNAT."
+	if [ -n "$v6" ]; then
+		diga "IPv6 global: sim ($v6) → o Tailscale consegue ligar direto por IPv6,"
+		diga "  sem passar pelo CGNAT, se o celular também tiver IPv6."
+	else
+		diga "IPv6 global: não → peça IPv6 pra operadora (costuma ser grátis)."
+	fi
+}
+
+# --- teste ---------------------------------------------------------------
+# lê a saída do "tailscale ping" e resume: caminho (direto ou relay) e tempos
+resumir_ping() {
+	awk '
+	/pong from/ {
+		n++
+		# o tailscale arredonda pra ms: "12ms", "0s" (menos de 0,5 ms), "1.2s"
+		t = 0
+		for (i = 1; i <= NF; i++) {
+			if ($i ~ /^[0-9.]+ms$/) { t = $i; sub(/ms$/, "", t); t += 0 }
+			else if ($i ~ /^[0-9.]+s$/) { t = $i; sub(/s$/, "", t); t = t * 1000 }
+		}
+		if (n == 1 || t < min) min = t
+		if (n == 1 || t > max) max = t
+		soma += t; v[n] = t
+		if ($0 ~ /via DERP\(/) relay++
+		else if ($0 ~ /via peer-relay\(/) prelay++
+		else direto++
+		via = $0; sub(/.* via /, "", via); sub(/ in .*/, "", via)
+	}
+	END {
+		if (n == 0) { print "sem resposta"; exit 1 }
+		med = soma / n
+		for (i = 2; i <= n; i++) { d = v[i] - v[i-1]; if (d < 0) d = -d; jit += d }
+		if (n > 1) jit = jit / (n - 1)
+		printf "respostas: %d  mín %.1f  média %.1f  máx %.1f  jitter %.1f ms\n", n, min, med, max, jit
+		if (direto > 0) printf "caminho: direto (%s)\n", via
+		else if (prelay > 0) printf "caminho: %s (relay por UDP num aparelho teu; aceitável)\n", via
+		else printf "caminho: relay %s (ruim pra jogo: vai por TCP e passa pelo servidor do Tailscale)\n", via
+		if (direto == 0 && prelay == 0) nota = "ruim"
+		else if (med < 20) nota = "ótimo (dá pra jogo rápido)"
+		else if (med < 40) nota = "bom (a maioria dos jogos)"
+		else if (med < 70) nota = "jogável em jogo calmo"
+		else nota = "ruim"
+		printf "veredito: %s\n", nota
+	}'
+}
+
+teste() {
+	alvo="${1:-}"
+	n="${2:-20}"
+	[ -n "$alvo" ] || { erro "uso: nula-nuvem teste <aparelho-no-tailscale> [pings]"; return 1; }
+	tem tailscale || { erro "tailscale não instalado"; return 1; }
+	diga "medindo $n pings até $alvo pelo túnel..."
+	# --until-direct=false: mede também se ficar no relay, em vez de parar
+	tailscale ping --until-direct=false -c "$n" "$alvo" 2>&1 | resumir_ping
+}
+
+# --- estado --------------------------------------------------------------
+estado() {
+	if pgrep -x sunshine >/dev/null 2>&1; then diga "Sunshine: ligado"; else diga "Sunshine: desligado"; fi
+	if tem tailscale && tailscale status >/dev/null 2>&1; then
+		diga "Tailscale: ligado ($(tailscale ip -4 2>/dev/null | head -n1))"
+	else
+		diga "Tailscale: desligado"
+	fi
+	if tem ss; then
+		ouvindo=""
+		for p in $PORTAS_TCP; do ss -lnt "sport = :$p" 2>/dev/null | grep -q LISTEN && ouvindo="$ouvindo $p/tcp"; done
+		for p in $PORTAS_UDP; do ss -lnu "sport = :$p" 2>/dev/null | grep -q UNCONN && ouvindo="$ouvindo $p/udp"; done
+		diga "portas abertas:${ouvindo:- nenhuma}"
+	fi
+}
+
+cmd="${1:-ajuda}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+ligar) ligar ;;
+tunel | túnel) tunel ;;
+cgnat) cgnat ;;
+teste) teste "$@" ;;
+estado) estado ;;
+ajuda | -h | --help) ajuda ;;
+*) erro "comando desconhecido: $cmd"; ajuda; exit 2 ;;
+esac
