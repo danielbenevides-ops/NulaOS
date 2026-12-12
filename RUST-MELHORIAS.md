@@ -1,4 +1,4 @@
-# NulaOS: 333 melhorias, do Rust ao kernel
+# NulaOS: 403 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -3132,7 +3132,7 @@ Na instalação, ver nvme id-ns -H; se o SSD tiver formato 4096 como Best, usar 
 
 **Nota:** Formatar apaga tudo. Só na instalação.
 
-## 301 a 333: jogos, áudio, gráficos, desktop e energia
+## 301 a 400: jogos, áudio, desktop, energia, rede de casa e dev
 
 #### 301. RetroArch: run-ahead do tamanho do atraso do jogo
 **Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
@@ -3354,9 +3354,416 @@ No guia do Nula, mandar ligar o modo de economia ou desligamento automático no 
 
 **Nota:** Depende do modelo; nada muda no sistema, é instrução no guia.
 
-### Ganhos pequenos (321 em diante)
+#### 321. Controle Xbox no cabo ou no dongle, não no Bluetooth
+**Categoria:** jogo · **Componente:** controle Xbox Series + xpad/xone · **Esforço:** baixo · **Risco:** baixo
 
-#### 321. RetroArch: Preemptive Frames nos núcleos pesados
+Jogar com o controle Xbox Series ligado por USB (driver xpad do kernel) ou pelo adaptador sem fio da Microsoft (driver xone), e deixar o Bluetooth só pra uso casual.
+
+**Ganho:** Medição do Gamepadla no Xbox Series: nota de latência 10,4 ms no cabo e 11,1 ms no dongle contra 16,7 ms no Bluetooth; só o botão vai de 6,5 ms no cabo pra 12,2 ms no Bluetooth.
+
+**Fonte:** [Gamepadla: DualSense contra Xbox](https://gamepadla.com/versus/sony-dualsense_vs_xbox-core-controller.html)
+
+**Nota:** Medido pelo site, provavelmente no Windows; no Linux o caminho do driver muda. O xone fica fora do kernel e precisa ser empacotado.
+
+#### 322. DualSense pelo Bluetooth, que é mais rápido que o cabo
+**Categoria:** jogo · **Componente:** DualSense + hid-playstation · **Esforço:** baixo · **Risco:** baixo
+
+No controle do PS5, preferir o Bluetooth (driver hid-playstation do kernel) ao cabo USB nos jogos rápidos; conferir com evhz ou com o teste do próprio jogo.
+
+**Ganho:** Gamepadla no DualSense: nota de latência 8,1 ms no Bluetooth contra 12,1 ms no cabo; o botão sai de 11,3 ms no cabo pra 6 ms sem fio, com leitura a 980 Hz.
+
+**Fonte:** [Gamepadla: DualSense contra Xbox](https://gamepadla.com/versus/sony-dualsense_vs_xbox-core-controller.html)
+
+**Nota:** É o contrário do controle Xbox, então a regra é por modelo, não geral. Gasta bateria do controle; medição feita pelo site, não no Linux.
+
+#### 323. ImmediatelyFast no Minecraft Java
+**Categoria:** jogo · **Componente:** Minecraft Java (Fabric) · **Esforço:** baixo · **Risco:** baixo
+
+Somar o mod ImmediatelyFast ao Sodium, que junta em lote o desenho de entidades, HUD, texto, mapas e baús.
+
+**Ganho:** Na página do mod (Ryzen 5 1600 e GTX 1060): 1.000 vacas de 21 pra 82 fps com Sodium; 200 placas de 110 pra 300 fps; HUD de 335 pra 630 fps; 400 baús de 315 pra 410 fps.
+
+**Fonte:** [Modrinth: ImmediatelyFast](https://modrinth.com/mod/immediatelyfast)
+
+**Nota:** Só ajuda quando o gargalo é a CPU; com Iris ligado o ganho cai (de 60 pra 76 fps nas vacas).
+
+#### 324. FerriteCore pra gastar menos RAM no Minecraft
+**Categoria:** memória · **Componente:** Minecraft Java (Fabric/NeoForge) · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o FerriteCore em qualquer instância com mods; ele compacta estados de blocos e modelos na memória sem mudar o jogo.
+
+**Ganho:** Na página do mod, o pacote All Of Fabric 3 foi de 1.792 MB pra 984 MB de heap usado depois de gerar o mesmo mundo e esperar 2 minutos (cerca de 45% a menos).
+
+**Fonte:** [CurseForge: FerriteCore](https://www.curseforge.com/minecraft/mc-mods/ferritecore-fabric)
+
+**Nota:** O ganho é maior em pacotes grandes; em Minecraft puro com poucos mods a diferença é pequena.
+
+#### 325. C2ME pra gerar mundo novo no Minecraft
+**Categoria:** jogo · **Componente:** Minecraft Java (Fabric) · **Esforço:** baixo · **Risco:** médio
+
+Usar o C2ME no mundo novo ou ao pré-gerar o mapa com o Chunky, pra espalhar a geração de chunks pelas 12 threads do 4600G.
+
+**Ganho:** Benchmark da página (Xeon a 3,2 GHz): 55 chunks por segundo com 2 threads contra 20 no vanilla; com 16 threads, 459 contra 42; numa thread só, 29 contra 13.
+
+**Fonte:** [Modrinth: C2ME](https://modrinth.com/mod/c2me-fabric)
+
+**Nota:** Fazer backup do mundo; só a versão mais nova do jogo tem suporte completo e geradores de outros mods podem quebrar.
+
+#### 326. hintslight como padrão, nunca hintfull
+**Categoria:** desktop · **Componente:** fontconfig + FreeType · **Esforço:** baixo · **Risco:** baixo
+
+Manter hintstyle em hintslight no fonts.conf do sistema e no gsettings, e não deixar tema ou app trocar pra hintfull. Em tela de alta densidade (escala 2), dá pra ir de hintnone.
+
+**Ganho:** Medido aqui com ftbench na Noto Sans em 13 px: carregar um glifo leva 20,9 µs com hintfull (bytecode TrueType), 3,6 µs com hintslight e 0,57 µs sem hinting, ou seja, 83% a menos no slight.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo pesa na primeira vez que cada glifo aparece (abrir app, trocar tamanho), porque depois o cairo e o Pango guardam em cache. Na DejaVu o hintfull é barato (1,1 µs); quem paga é a Noto.
+
+#### 327. Antisserrilhado em tons de cinza, sem subpixel
+**Categoria:** desktop · **Componente:** fontconfig + FreeType · **Esforço:** baixo · **Risco:** baixo
+
+Deixar rgba=none e lcdfilter=lcdnone no fontconfig e no Firefox/Qt, em vez de forçar subpixel RGB.
+
+**Ganho:** Medido aqui com ftbench na Noto Sans em 13 px: renderizar um glifo leva 2,02 µs em cinza contra 3,36 µs em LCD (40% a menos), e o bitmap em cinza tem um terço do tamanho do bitmap RGB no cache de glifos.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O GTK4 já ignora subpixel; o ganho fica nos apps GTK3, Qt e no Firefox. Em monitor de baixa densidade, há quem prefira o subpixel pela nitidez.
+
+#### 328. Cache do fontconfig sempre pronto, inclusive na ISO
+**Categoria:** desktop · **Componente:** fontconfig · **Esforço:** baixo · **Risco:** baixo
+
+Rodar fc-cache -s na geração da ISO e depois de instalar fonte à mão em ~/.local/share/fonts; o nula pode avisar quando fc-cache -v mostrar pasta sem cache válido.
+
+**Ganho:** Medido aqui com 510 fontes: fc-match levou 7 ms com cache válido contra 233 ms sem cache, e isso se repete em cada app que abre enquanto o cache não existe.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os pacotes de fonte do Void já rodam o fc-cache; o risco é fonte copiada à mão ou cache invalidado por data de arquivo na ISO.
+
+#### 329. Tema de ícones enxuto
+**Categoria:** armazenamento · **Componente:** tema de ícones · **Esforço:** baixo · **Risco:** baixo
+
+Usar Adwaita, ou só a variante do Papirus que você usa, e rodar gtk-update-icon-cache depois de instalar.
+
+**Ganho:** Medido aqui: o Papirus ocupa 210 MB em 82 mil arquivos e tem um icon-theme.cache de 2,9 MB, que todo app GTK mapeia; o Adwaita ocupa 14 MB em 859 arquivos com cache de 39 KB.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache mapeado é compartilhado entre os apps, então a RAM real é menor que 2,9 MB por app. O ganho grande é disco e tempo de atualização.
+
+#### 330. Uma só instância do terminal pra todas as janelas
+**Categoria:** memória · **Componente:** terminal · **Esforço:** baixo · **Risco:** médio
+
+Abrir o terminal em modo servidor no início da sessão (foot --server com footclient, ou alacritty --daemon com alacritty msg create-window) e ligar o atalho ao cliente.
+
+**Ganho:** Medido aqui com o foot no sway sem tela: 5 janelas separadas somaram 66 MB de RSS (29 MB de PSS); 5 janelas no servidor ficaram em 20 MB de RSS (12 MB de PSS), e cada cliente gasta menos de 1 MB.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se o servidor cair, todas as janelas fecham junto. A janela nova também abre mais rápido porque as fontes já estão carregadas.
+
+#### 331. Histórico de rolagem do terminal no tamanho certo
+**Categoria:** memória · **Componente:** terminal · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o scrollback em 1000 a 3000 linhas (scrollback.lines no foot, scrolling.history no Alacritty, que vem com 10 mil) e usar less ou arquivo pra saída longa.
+
+**Ganho:** Medido aqui com o foot em tela cheia depois de imprimir 150 mil linhas: 35 MB de RSS com 1000 linhas, 91 MB com 10 mil e 524 MB com 100 mil.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo cresce com a largura da janela, porque cada linha guarda todas as colunas.
+
+#### 332. mako ou fnott no lugar do swaync
+**Categoria:** memória · **Componente:** notificações · **Esforço:** baixo · **Risco:** baixo
+
+Usar um daemon de notificação simples (mako ou fnott) e só usar o swaync se precisar da central de notificações com painel.
+
+**Ganho:** Medido aqui no sway sem tela, depois de uma notificação: mako com 15 MB de RSS (8 MB de PSS) contra 33 MB de RSS (26 MB de PSS) do swaync em GTK; dunst e fnott ficaram perto do mako.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem o painel do swaync, o histórico fica no makoctl history.
+
+#### 333. Sem barramento de acessibilidade quando ninguém usa leitor de tela
+**Categoria:** memória · **Componente:** at-spi2 · **Esforço:** baixo · **Risco:** médio
+
+Pôr GTK_A11Y=none (GTK4) e NO_AT_BRIDGE=1 (GTK3) no ambiente da sessão, com um botão no nula pra religar.
+
+**Ganho:** Medido aqui: abrir um app GTK subiu o at-spi-bus-launcher, um dbus-daemon próprio e o at-spi2-registryd, somando 20 MB de RSS (4,7 MB de PSS).
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quem usa Orca ou outra tecnologia assistiva precisa disso ligado.
+
+#### 334. gvfs só se precisar de lixeira ou rede no gerenciador gráfico
+**Categoria:** memória · **Componente:** gvfs · **Esforço:** baixo · **Risco:** baixo
+
+Não instalar gvfs por padrão quando o gerenciador é o Yazi; instalar só junto com Thunar ou PCManFM, se a pessoa quiser lixeira e smb:// na janela.
+
+**Ganho:** Medido aqui: abrir o PCManFM subiu gvfsd, gvfsd-metadata, gvfsd-trash e o monitor de volumes do udisks2, somando 32 MB de RSS (8,2 MB de PSS).
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem gvfs, apagar no gerenciador gráfico apaga de vez, e o seletor de arquivos do GTK não mostra compartilhamentos de rede.
+
+#### 335. SSH com AES-GCM antes do ChaCha20
+**Categoria:** rede · **Componente:** OpenSSH · **Esforço:** baixo · **Risco:** baixo
+
+No ssh_config, pôr Ciphers aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com, porque o Zen 2 tem AES-NI.
+
+**Ganho:** Medido aqui com OpenSSL sem AVX-512 e sem VAES (perto do Zen 2): AES-128-GCM a 6,4 GB/s contra 1,9 GB/s do ChaCha20-Poly1305 num núcleo. No gigabit, isso é cerca de 1,8% de um núcleo contra 6,2%.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O OpenSSH usa um Poly1305 próprio, então o ChaCha20 real fica ainda mais lento. O ganho aparece em sshfs e rsync por SSH, não no terminal.
+
+#### 336. SSH sem compressão na rede local
+**Categoria:** rede · **Componente:** OpenSSH + sshfs · **Esforço:** baixo · **Risco:** baixo
+
+Deixar Compression no nos hosts da rede de casa e não usar sshfs -C nem ssh -C ali; ligar só em link lento de fora.
+
+**Ganho:** Medido aqui: o zlib nível 6, que o SSH usa, comprimiu a 24 MB/s num núcleo, bem abaixo dos cerca de 117 MB/s do gigabit, então a compressão vira o gargalo.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Muitos guias de sshfs mandam usar -C; na rede local isso atrasa.
+
+#### 337. Samba sem assinatura obrigatória na rede de casa
+**Categoria:** rede · **Componente:** Samba · **Esforço:** baixo · **Risco:** médio
+
+Deixar server signing = default no smb.conf da rede de casa e não pôr mandatory sem motivo.
+
+**Ganho:** Na lista do Samba, um servidor com 10 Gbit caiu de cerca de 800 MB/s pra cerca de 20 MB/s com server signing = mandatory, e o problema seguiu no Samba 4.17.
+
+**Fonte:** [Lista do Samba: assinatura obrigatória](https://lists.samba.org/archive/samba/2023-October/246857.html)
+
+**Nota:** A assinatura protege contra ataque de retransmissão; em rede com gente de fora, deixe ligada.
+
+#### 338. SMB cifrado com AES-128-GCM, não CCM
+**Categoria:** rede · **Componente:** Samba · **Esforço:** baixo · **Risco:** baixo
+
+Quando precisar de smb encrypt, conferir em smbstatus que a sessão usa AES-128-GCM e manter GCM primeiro em server smb3 encryption algorithms.
+
+**Ganho:** Medido aqui com OpenSSL sem AVX-512 e sem VAES: AES-128-GCM a 6,1 GB/s contra 1,6 GB/s do AES-128-CCM num núcleo, quase 4 vezes. Num teste de 2019 o SMB cifrado com CCM ficou atrás por usar um núcleo só.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon); [Teste NFS, SMB e SSHFS](https://blog.jklr.org/2019/08/27/nas-performance-sshfs-nfs-smb.html)
+
+**Nota:** O Samba usa o GnuTLS, não o OpenSSL; a proporção deve ser parecida, mas o número exato muda.
+
+#### 339. Samba desligado até ter o que compartilhar, e sem nmbd
+**Categoria:** memória · **Componente:** Samba · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o serviço smbd com arquivo down no runit, ligar com sv up só quando compartilhar algo, e pôr disable netbios = yes pra não precisar do nmbd.
+
+**Ganho:** Medido aqui: o smbd parado, ouvindo só no 127.0.0.1, ocupou 38 MB de RSS (20 MB de PSS) em três processos, e cada cliente abre mais um.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem NetBIOS, o Windows antigo não acha o PC pelo nome na rede; acessar pelo IP resolve.
+
+#### 340. Impressão sem driver (IPP Everywhere)
+**Categoria:** armazenamento · **Componente:** CUPS · **Esforço:** baixo · **Risco:** baixo
+
+Adicionar impressoras de rede com lpadmin -m everywhere e as USB com ipp-usb, sem instalar gutenprint, foomatic e hplip por padrão.
+
+**Ganho:** Medido aqui no apt: printer-driver-all, foomatic-db, openprinting-ppds e hplip puxam 32 pacotes e 86,7 MB; o ipp-usb sozinho ocupa 6,2 MB.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Impressora velha sem IPP Everywhere ou AirPrint ainda precisa do driver; instalar só o da marca.
+
+#### 341. cups-browsed fora do sistema
+**Categoria:** segurança · **Componente:** CUPS · **Esforço:** baixo · **Risco:** baixo
+
+Não instalar nem ligar o cups-browsed; adicionar a impressora uma vez pelo endereço dela.
+
+**Ganho:** A falha CVE-2024-47176 no cups-browsed, que ouve a porta UDP 631 de qualquer origem, levou nota 9,9 de 10, e a Qualys achou mais de 75 mil máquinas com CUPS exposto na internet.
+
+**Fonte:** [Qualys: falhas no CUPS](https://blog.qualys.com/vulnerabilities-threat-research/2024/09/26/critical-unauthenticated-rce-flaws-in-cups-printing-systems)
+
+**Nota:** Sem ele, impressora nova na rede não aparece sozinha; o lpadmin -m everywhere resolve.
+
+#### 342. SANE só com o backend do seu scanner
+**Categoria:** desempenho · **Componente:** SANE · **Esforço:** baixo · **Risco:** baixo
+
+Deixar no /etc/sane.d/dll.conf só o backend usado (airscan pra scanner de rede ou multifuncional moderno) e comentar os outros.
+
+**Ganho:** Medido aqui: scanimage -L levou 3,4 s e 32 MB de pico carregando 76 backends, contra menos de 0,01 s e 9 MB só com o airscan.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Scanner USB antigo precisa do backend da marca; descobrir qual com sane-find-scanner.
+
+#### 343. Logs rotacionados do svlogd comprimidos
+**Categoria:** armazenamento · **Componente:** socklog + svlogd · **Esforço:** baixo · **Risco:** baixo
+
+Pôr a linha !zstd no config de cada pasta do socklog, pra o svlogd comprimir cada arquivo ao rotacionar.
+
+**Ganho:** Medido aqui em logs reais de pacote: o zstd -3 deixou o texto 9,8 vezes menor (305 KB pra 31 KB), então o mesmo limite de disco guarda quase 10 vezes mais histórico.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os arquivos antigos passam a ser lidos com zstdcat. Combina com o item de rotação por tamanho.
+
+#### 344. Dependências otimizadas no perfil dev do Rust
+**Categoria:** compilador · **Componente:** Cargo.toml dos crates do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Pôr [profile.dev.package."*"] opt-level = 2: as dependências saem otimizadas uma vez e ficam no cache, e o seu código continua em debug rápido de recompilar.
+
+**Ganho:** ripgrep de debug buscando em 51 MB: 0,335 s contra 0,041 s (8 vezes mais rápido). A primeira build limpa sobe de 10,1 s para 28,3 s, e o rebuild incremental não muda.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale mais em ferramenta que roda pesado nos testes; a build limpa fica mais cara só na primeira vez.
+
+#### 345. Debug só com tabela de linhas no perfil dev
+**Categoria:** compilador · **Componente:** Cargo.toml dos crates do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Pôr [profile.dev] debug = "line-tables-only" (backtrace com arquivo e linha continua); quem precisar do gdb completo liga debug = 2 no próprio crate.
+
+**Ganho:** Build de dev limpa do ripgrep: 10,1 s contra 8,4 s (17% menos) e target de 311 MB contra 231 MB (26% menos). Com debug = 0 foi 7,7 s e 148 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde as variáveis locais no depurador; dá pra ligar debug cheio só num crate.
+
+#### 346. Um target-dir só pros crates do Nula
+**Categoria:** compilador · **Componente:** Cargo (CARGO_TARGET_DIR) · **Esforço:** baixo · **Risco:** baixo
+
+Apontar CARGO_TARGET_DIR (ou build.target-dir no config.toml) dos vários crates do Nula pra uma pasta só, pra reaproveitar as dependências iguais.
+
+**Ganho:** Segundo workspace com as mesmas dependências: 2,73 s contra 10,1 s do zero (73% menos), e 366 MB de disco contra 622 MB em dois targets separados.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Duas builds ao mesmo tempo esperam o lock uma da outra; dependência com features diferentes compila de novo.
+
+#### 347. DT_RELR: relocações compactas no link
+**Categoria:** compilador · **Componente:** perfil Nula (LDFLAGS e RUSTFLAGS) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr -Wl,-z,pack-relative-relocs no LDFLAGS e -C link-arg=-Wl,-z,pack-relative-relocs no Rust; precisa de glibc 2.36 ou mais nova, que o Void já tem.
+
+**Ganho:** ripgrep de release sem símbolos: 5,40 MB contra 4,79 MB (11% menor), relocações de 25.595 para 133, e rg --version de 2,00 ms para 1,88 ms (6% mais rápido pra abrir). Na libgit2 em C caiu só 0,7%.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganha mais em Rust e C++ com muito ponteiro em tabela; binário não roda em glibc antiga.
+
+#### 348. gc-sections nos programas em C
+**Categoria:** compilador · **Componente:** perfil Nula (CFLAGS e LDFLAGS) · **Esforço:** baixo · **Risco:** baixo
+
+Compilar com -ffunction-sections -fdata-sections e linkar com -Wl,--gc-sections, pra jogar fora funções que ninguém chama.
+
+**Ganho:** CLI estático da libgit2: 1,77 MB contra 1,27 MB sem símbolos (28% menor), build no mesmo tempo (11,5 contra 11,9 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em .so quase não muda, porque tudo que é exportado fica. O Rust já faz isso sozinho.
+
+#### 349. Debug dos pacotes -dbg comprimido com zstd
+**Categoria:** armazenamento · **Componente:** xbps-src (pacotes -dbg) · **Esforço:** baixo · **Risco:** baixo
+
+Ao separar o debug, rodar objcopy --compress-debug-sections=zstd no arquivo .debug; gdb e perf leem direto.
+
+**Ganho:** Debug do ripgrep: 25,0 MB cru, 7,3 MB em zlib e 6,5 MB em zstd (74% menor). Na libgit2: 5,98 MB para 2,84 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de binutils, gdb e elfutils novos o bastante pra zstd; o Void já tem.
+
+#### 350. PyPy pros scripts Python longos de laço puro
+**Categoria:** desempenho · **Componente:** PyPy · **Esforço:** baixo · **Risco:** médio
+
+Rodar com pypy3 os scripts que passam segundos em laço de Python puro (conversão, análise de log); os curtos continuam no python3.
+
+**Ganho:** Teste com laços, objetos e dicionários: 1,09 s no CPython 3.12 contra 0,28 s no PyPy (3,9 vezes mais rápido).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Gasta 189 MB contra 10 MB e demora 26 ms contra 13 ms pra abrir; biblioteca em C pode não funcionar.
+
+#### 351. TypeScript rodando direto no node, sem tsx nem ts-node
+**Categoria:** ferramentas · **Componente:** Node.js 22.18 ou mais novo · **Esforço:** baixo · **Risco:** baixo
+
+Rodar scripts .ts com node arquivo.ts, que já tira os tipos sozinho; checagem de tipo fica com o compilador, fora do caminho do script.
+
+**Ganho:** Script TS curto: 0,128 s no node direto contra 0,250 s no tsx (2 vezes mais rápido), mesma RAM (100 MB). O ts-node nem rodou com o TypeScript atual.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [Node.js 22.18.0 (LTS)](https://nodejs.org/en/blog/release/v22.18.0)
+
+**Nota:** Não aceita enum nem namespace; código assim continua precisando de transpilação.
+
+#### 352. Fotos JPEG guardadas em JPEG XL sem perda
+**Categoria:** armazenamento · **Componente:** libjxl (cjxl e djxl) · **Esforço:** baixo · **Risco:** baixo
+
+Converter o acervo de fotos com cjxl foto.jpg foto.jxl; o djxl devolve o JPEG original idêntico quando precisar mandar pra alguém.
+
+**Ganho:** 11 fotos JPEG: 1,69 MB contra 1,42 MB (16% menor), e as 11 voltaram idênticas bit a bit; 0,42 s pra converter tudo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Nem todo programa abre .jxl; o glycin e o Firefox recente abrem.
+
+#### 353. noextract no xbps pras traduções que você não lê
+**Categoria:** armazenamento · **Componente:** xbps.d (noextract) · **Esforço:** baixo · **Risco:** baixo
+
+Em /etc/xbps.d, pôr noextract=/usr/share/locale/* e depois noextract=!/usr/share/locale/pt_BR/* (e en se quiser); /usr/share/doc pode ir junto.
+
+**Ganho:** 16 pacotes de desktop (238 MB instalados): 102 MB eram traduções (43%), e só o pt_BR dava 1,8 MB. Em 33 pacotes de base, doc era 4,4%.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [xbps.d(5)](https://man.voidlinux.org/xbps.d.5)
+
+**Nota:** Manter as man pages; o xbps-pkgdb pode reclamar de arquivo faltando.
+
+#### 354. Clone sem blobs (blob:none) pras fontes grandes
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** médio
+
+Clonar repositórios grandes que você só compila com git clone --filter=blob:none; o histórico de commits vem todo e os arquivos antigos só quando pedir.
+
+**Ganho:** eigen no gitlab.com: 8,96 s e 126 MB de .git no clone completo contra 2,80 s e 20 MB sem blobs (69% menos tempo, 84% menos disco).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** git blame virou 231 s contra 0,44 s, porque busca cada versão pela rede: não usar onde você cava histórico.
+
+#### 355. rumdl no lugar do markdownlint
+**Categoria:** ferramentas · **Componente:** documentação do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Checar os .md do mdBook e dos READMEs com rumdl, que usa as mesmas regras MD0xx.
+
+**Ganho:** 190 arquivos .md (2,1 MB): 0,086 s e 49 MB no rumdl contra 3,07 s e 221 MB no markdownlint-cli2 (35 vezes mais rápido).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Algumas regras dão contagem diferente (6311 contra 8484 avisos); revisar a config uma vez.
+
+#### 356. prek no lugar do pre-commit
+**Categoria:** ferramentas · **Componente:** hooks do git · **Esforço:** baixo · **Risco:** baixo
+
+Trocar pre-commit por prek, que lê o mesmo .pre-commit-config.yaml e é um binário em Rust.
+
+**Ganho:** 5 hooks locais em 430 arquivos: 0,216 s e 29 MB no pre-commit contra 0,060 s e 11 MB no prek (3,6 vezes mais rápido).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Projeto novo; testar hooks com ambiente próprio antes de trocar em tudo.
+
+#### 357. Dica de tamanho do JPEG ao reduzir foto no ImageMagick
+**Categoria:** desempenho · **Componente:** ImageMagick · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que reduzem JPEG grande, pôr -define jpeg:size=LxA com o dobro do tamanho final, pra o decodificador já ler a foto em escala menor.
+
+**Ganho:** Foto de 6000x4000 para 1600 de largura: 0,388 s contra 0,177 s (2,2 vezes mais rápido), com diferença de 49 dB de PSNR (invisível).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra JPEG; com o tamanho final exato fica 0,149 s mas perde um pouco de nitidez.
+
+### Ganhos pequenos (358 em diante)
+
+#### 358. RetroArch: Preemptive Frames nos núcleos pesados
 **Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
 
 Nos núcleos de arcade e 32 bits onde o run-ahead pesa, testar Preemptive Frames com o mesmo número de quadros.
@@ -3367,7 +3774,7 @@ Nos núcleos de arcade e 32 bits onde o run-ahead pesa, testar Preemptive Frames
 
 **Nota:** Relatos de usuários, sem medição de latência; depende do núcleo.
 
-#### 322. RetroArch: Frame Delay automático
+#### 359. RetroArch: Frame Delay automático
 **Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
 
 Ligar o Frame Delay automático com Frame Delay em 0, pra ele ler o controle o mais tarde possível e baixar sozinho se o FPS cair.
@@ -3378,7 +3785,7 @@ Ligar o Frame Delay automático com Frame Delay em 0, pra ele ler o controle o m
 
 **Nota:** O próprio libretro chama o ganho de pequeno mas mensurável.
 
-#### 323. DXVK com o modo de baixa latência
+#### 360. DXVK com o modo de baixa latência
 **Categoria:** jogo · **Componente:** DXVK (fork low-latency) · **Esforço:** médio · **Risco:** médio
 
 Nos jogos competitivos sem limite de FPS, testar a versão do DXVK com o modo de baixa latência.
@@ -3389,7 +3796,7 @@ Nos jogos competitivos sem limite de FPS, testar a versão do DXVK com o modo de
 
 **Nota:** Ganho pequeno e fork fora do DXVK oficial. Teste feito numa NVIDIA.
 
-#### 324. Jogo com DX11 e DX12: começar pelo DX11
+#### 361. Jogo com DX11 e DX12: começar pelo DX11
 **Categoria:** jogo · **Componente:** DXVK x VKD3D-Proton · **Esforço:** baixo · **Risco:** baixo
 
 Quando o jogo oferece os dois, testar primeiro o modo DX11 (DXVK) e só usar DX12 (VKD3D-Proton) se for mais rápido.
@@ -3400,7 +3807,7 @@ Quando o jogo oferece os dois, testar primeiro o modo DX11 (DXVK) e só usar DX1
 
 **Nota:** Medido numa RTX 3080; na Polaris o DX12 costuma ser mais fraco, mas medir.
 
-#### 325. Overlay da Steam desligado no jogo que perde FPS
+#### 362. Overlay da Steam desligado no jogo que perde FPS
 **Categoria:** jogo · **Componente:** Steam · **Esforço:** baixo · **Risco:** baixo
 
 Nas propriedades do jogo que cai de FPS, desligar o overlay da Steam só pra ele.
@@ -3411,7 +3818,7 @@ Nas propriedades do jogo que cai de FPS, desligar o overlay da Steam só pra ele
 
 **Nota:** Caso de um jogo só. Em 2025, desligar o overlay no Linux dava picos de lag (a Valve corrigiu); se voltar, LD_PRELOAD="" %command%.
 
-#### 326. Não subir a qualidade do reamostrador nem a taxa do PipeWire
+#### 363. Não subir a qualidade do reamostrador nem a taxa do PipeWire
 **Categoria:** áudio · **Componente:** PipeWire · **Esforço:** baixo · **Risco:** baixo
 
 Manter resample.quality no padrão e default.clock.rate em 48000; pra música em 44,1 kHz, usar default.clock.allowed-rates = [ 44100 48000 ] e evitar a reamostragem.
@@ -3422,7 +3829,7 @@ Manter resample.quality no padrão e default.clock.rate em 48000; pra música em
 
 **Nota:** O primeiro número é do reamostrador do PulseAudio, não do PipeWire. Serve pra barrar guias 'audiófilos'.
 
-#### 327. Tirar o áudio HDMI da RX 580 se ninguém usa
+#### 364. Tirar o áudio HDMI da RX 580 se ninguém usa
 **Categoria:** energia · **Componente:** snd_hda_intel + amdgpu · **Esforço:** médio · **Risco:** médio
 
 Se o som sai pela placa-mãe, remover a função de áudio da RX 580 do barramento PCI (echo 1 no remove do dispositivo .1) num serviço de boot, pra ela não segurar a placa acordada.
@@ -3433,7 +3840,7 @@ Se o som sai pela placa-mãe, remover a função de áudio da RX 580 do barramen
 
 **Nota:** Suspeita, não diagnóstico. Só faz sentido junto do item de deixar a RX 580 dormir sozinha.
 
-#### 328. Cliente de e-mail no terminal (aerc ou neomutt)
+#### 365. Cliente de e-mail no terminal (aerc ou neomutt)
 **Categoria:** desktop · **Componente:** cliente de e-mail · **Esforço:** baixo · **Risco:** baixo
 
 Sugerir aerc ou neomutt (ou Claws Mail se quiser janela) no lugar do Thunderbird ou Evolution.
@@ -3444,7 +3851,7 @@ Sugerir aerc ou neomutt (ou Claws Mail se quiser janela) no lugar do Thunderbird
 
 **Nota:** Número do autor, de 2021, sem método detalhado.
 
-#### 329. Visualizador de imagem leve (imv ou swayimg)
+#### 366. Visualizador de imagem leve (imv ou swayimg)
 **Categoria:** desktop · **Componente:** visualizador de imagens · **Esforço:** baixo · **Risco:** baixo
 
 Associar imagens a um visualizador leve como imv ou swayimg, e deixar organizadores de foto pesados como opcionais.
@@ -3455,7 +3862,7 @@ Associar imagens a um visualizador leve como imv ou swayimg, e deixar organizado
 
 **Nota:** A comparação é com um organizador de fotos, não com o Loupe.
 
-#### 330. Planilha e texto leves como opção (Gnumeric, AbiWord)
+#### 367. Planilha e texto leves como opção (Gnumeric, AbiWord)
 **Categoria:** desktop · **Componente:** suíte de escritório · **Esforço:** baixo · **Risco:** baixo
 
 Oferecer Gnumeric e AbiWord pra tarefa rápida e deixar o LibreOffice pra arquivo .docx/.pptx complexo.
@@ -3466,7 +3873,7 @@ Oferecer Gnumeric e AbiWord pra tarefa rápida e deixar o LibreOffice pra arquiv
 
 **Nota:** Compatibilidade com arquivos do Office é pior.
 
-#### 331. Vídeo local no mpv, não numa aba do navegador
+#### 368. Vídeo local no mpv, não numa aba do navegador
 **Categoria:** desktop · **Componente:** player de vídeo · **Esforço:** baixo · **Risco:** baixo
 
 Associar arquivos de vídeo ao mpv e, pra vídeo da web, abrir com mpv + yt-dlp em vez da aba.
@@ -3477,7 +3884,7 @@ Associar arquivos de vídeo ao mpv e, pra vídeo da web, abrir com mpv + yt-dlp 
 
 **Nota:** Complementa o item de decodificação no hardware do mpv.
 
-#### 332. Desligar o Bluetooth quando não usa
+#### 369. Desligar o Bluetooth quando não usa
 **Categoria:** energia · **Componente:** bluez + rfkill · **Esforço:** baixo · **Risco:** baixo
 
 Deixar o adaptador em rfkill block por padrão e ligar só quando o usuário parear algo.
@@ -3488,7 +3895,7 @@ Deixar o adaptador em rfkill block por padrão e ligar só quando o usuário par
 
 **Nota:** Estimativa, não medição.
 
-#### 333. Fonte do tamanho certo e eficiente em carga baixa
+#### 370. Fonte do tamanho certo e eficiente em carga baixa
 **Categoria:** energia · **Componente:** fonte de alimentação · **Esforço:** alto · **Risco:** baixo
 
 No guia de hardware, dizer que fonte grande demais perde eficiência com o PC parado e sugerir 80 Plus Gold ou melhor do tamanho certo.
@@ -3498,6 +3905,371 @@ No guia de hardware, dizer que fonte grande demais perde eficiência com o PC pa
 **Fonte:** [HomeTechOps: consumo parado](https://hometechops.com/guides/home-server-power-budget-idle-watts); [Matt Gadient: 7 W parado](https://mattgadient.com/7-watts-idle-on-intel-12th-13th-gen-the-foundation-for-building-a-low-power-server-nas)
 
 **Nota:** É troca de peça; só quando a fonte atual morrer.
+
+#### 371. ModernFix nos pacotes grandes de mods
+**Categoria:** memória · **Componente:** Minecraft Java (Forge/NeoForge/Fabric) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr o ModernFix nas instâncias com muitos mods, pra abrir mais rápido e caber em menos heap.
+
+**Ganho:** O autor diz que pacotes Forge de 1.16 a 1.19.2 abrem cerca de 2 vezes mais rápido e que o All The Mods 8 roda com 3 GB ou menos de memória alocada.
+
+**Fonte:** [Modrinth: ModernFix](https://modrinth.com/mod/ModernFix)
+
+**Nota:** Números do próprio autor, sem medição publicada; algumas opções que economizam mais vêm desligadas.
+
+#### 372. Minecraft com heap de 4 a 6 GB, não metade da RAM
+**Categoria:** memória · **Componente:** Minecraft Java (JVM G1) · **Esforço:** baixo · **Risco:** baixo
+
+No Prism ou no launcher, fixar -Xms e -Xmx iguais entre 4 e 6 GB (até 8 GB só com Distant Horizons) em vez de dar 8 a 12 GB por costume.
+
+**Ganho:** Teste do MineGuard com G1: pausa média de 28 ms com 8 GB e 35 ms com 16 GB; p99 de 145 contra 180 ms e pior pausa de 312 contra 410 ms. Heap maior deixa a coleta mais lenta.
+
+**Fonte:** [MineGuard: ZGC contra G1](https://mineguard.pro/en/blog/zgc-vs-g1gc-minecraft-java-21-benchmark); [Modrinth: Distant Horizons](https://modrinth.com/mod/distanthorizons)
+
+**Nota:** O teste foi num servidor Paper com 200 jogadores; no cliente o efeito é menor, mas o espaço sobra pra RAM do sistema com 16 GB.
+
+#### 373. Servidor de Minecraft em casa com ZGC geracional
+**Categoria:** jogo · **Componente:** servidor Minecraft (Java 21+) · **Esforço:** baixo · **Risco:** baixo
+
+No servidor local ou de amigos, usar -XX:+UseZGC (no Java 21, somar -XX:+ZGenerational) no lugar das flags do Aikar.
+
+**Ganho:** Teste do MineGuard com 16 GB de heap: pausa média de 35 ms no G1 contra 0,18 ms no ZGC; p99 de 180 contra 0,9 ms; TPS nunca abaixo de 19,6 contra queda a 18,4 no G1.
+
+**Fonte:** [MineGuard: ZGC contra G1](https://mineguard.pro/en/blog/zgc-vs-g1gc-minecraft-java-21-benchmark)
+
+**Nota:** Custa mais CPU (5,8% contra 3,2% na coleta) e uns 10 a 20% a mais de memória; com heap de 4 GB a vantagem é pequena. Não usar no cliente.
+
+#### 374. Factorio com mimalloc e páginas grandes de 1 GB
+**Categoria:** jogo · **Componente:** Factorio (nativo) + glibc/kernel · **Esforço:** médio · **Risco:** médio
+
+Reservar algumas páginas de 1 GB no boot (hugepagesz=1G hugepages=4 num PC de 16 GB) e abrir o Factorio com LD_PRELOAD da libmimalloc de 64 bits e MIMALLOC_RESERVE_HUGE_OS_PAGES=3.
+
+**Ganho:** Relato no fórum oficial: num mapa pesado de Space Age, de 27 pra 37 a 42 UPS (7950X); outro jogador viu cerca de 2,8% a mais com páginas de 1 GB contra 2 MB.
+
+**Fonte:** [Fórum Factorio: otimização](https://forums.factorio.com/viewtopic.php?p=677847); [Fórum Factorio: páginas grandes](https://forums.factorio.com/viewtopic.php?p=585715)
+
+**Nota:** A memória reservada some do resto do sistema; com 16 GB, não passar de 4 GB. Só vale em fábrica grande, e outro relato não viu ganho só com o mimalloc.
+
+#### 375. Factorio: salvar sem travar (non-blocking-saving)
+**Categoria:** jogo · **Componente:** Factorio (nativo Linux) · **Esforço:** baixo · **Risco:** médio
+
+No config.ini do Factorio, pôr non-blocking-saving=true; no Linux o jogo faz fork e salva na cópia enquanto continua rodando.
+
+**Ganho:** No fórum, o autosave normal trava o jogo de 1 a 2 segundos e um mapa de 130 MB salvou sem pausa perceptível com a opção ligada.
+
+**Fonte:** [Fórum Factorio: autosave concorrente](https://forums.factorio.com/viewtopic.php?p=329991)
+
+**Nota:** Experimental; houve relato de 4 a 5 s de engasgo num servidor e de travamento salvando à mão durante o autosave. O fork pode dobrar o uso de RAM por um instante.
+
+#### 376. Steam baixando sem HTTP/2
+**Categoria:** rede · **Componente:** Steam (steam_dev.cfg) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr a linha @nClientDownloadEnableHTTP2PlatformLinux 0 em ~/.steam/steam/steam_dev.cfg e reiniciar a Steam.
+
+**Ganho:** No fórum do CachyOS, um usuário foi de cerca de 500 Mbit/s com HTTP/2 pra cerca de 1,5 Gbit/s sem ele; no do Manjaro, quem tinha 21 Mbit/s numa linha de 800 Mbit/s disse que melhorou na hora.
+
+**Fonte:** [Fórum CachyOS: download da Steam](https://discuss.cachyos.org/t/steam-download-speed-capped-in-cachyos/27205); [Fórum Manjaro: download lento](https://forum.manjaro.org/t/unexpectedly-slow-download-speed-on-steam-on-manjaro/153129/8)
+
+**Nota:** Relatos isolados; só muda algo em quem tem link rápido. Não somar as linhas que aumentam conexões, que pioraram pra alguns.
+
+#### 377. Limpar prefixos e cache de shader de jogos desinstalados
+**Categoria:** armazenamento · **Componente:** Steam compatdata e shadercache · **Esforço:** baixo · **Risco:** médio
+
+Um script do Nula que lista as pastas de steamapps/compatdata e steamapps/shadercache cujo número não tem mais jogo instalado; apagar o shadercache direto e o compatdata só depois de conferir os saves.
+
+**Ganho:** Num guia do Junk Store, limpar prefixos mortos, cache órfão e instaladores velhos liberou cerca de 150 GB (de 52,4 pra 202,1 GB livres).
+
+**Fonte:** [Junk Store: arquivos órfãos](https://www.junkstore.xyz/tutorials/clear-orphaned-game-files/)
+
+**Nota:** O número inclui instaladores e vem de uma máquina com muitos jogos. O compatdata pode guardar saves fora da Steam Cloud: fazer backup com o Ludusavi antes.
+
+#### 378. Cache de shader do Mesa em arquivo único (Mesa-DB)
+**Categoria:** armazenamento · **Componente:** Mesa disk cache · **Esforço:** baixo · **Risco:** baixo
+
+Pôr MESA_DISK_CACHE_DATABASE=1 no ambiente da sessão, trocando milhares de arquivos pequenos em ~/.cache/mesa_shader_cache por um banco em partes com limite de tamanho e despejo por uso.
+
+**Ganho:** Segundo o autor do cache de arquivo único no Mesa, o modelo de um arquivo por shader pode inflar o cache no disco a mais de 3 vezes o tamanho real por causa do bloco mínimo; o tempo de carga ficou igual.
+
+**Fonte:** [Mesa MR 7725](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/7725); [Mesa: variáveis de ambiente](https://docs.mesa3d.org/envvars)
+
+**Nota:** Diferente de MESA_DISK_CACHE_SINGLE_FILE, que não respeita limite de tamanho. O cache antigo não migra: o primeiro jogo depois da troca recompila.
+
+#### 379. Jogos nativos fora de partição NTFS
+**Categoria:** armazenamento · **Componente:** biblioteca Steam + ntfs-3g · **Esforço:** baixo · **Risco:** baixo
+
+Se a máquina tem Windows junto, não pôr a biblioteca de jogos do Linux na partição NTFS; usar uma pasta em ext4, XFS ou Btrfs e baixar o jogo de novo.
+
+**Ganho:** No fórum do Manjaro, o Antichamber nativo carregava em cerca de 15 s num HD com ext4 contra cerca de 1 minuto no NTFS por ntfs-3g.
+
+**Fonte:** [Fórum Manjaro: jogos em NTFS](https://forum.manjaro.org/t/slow-loading-times-on-native-games-running-from-a-ntfs-partition/55354)
+
+**Nota:** Relato único e em HD; outros jogos carregaram normal. O Proton também não funciona em exFAT.
+
+#### 380. Heroic no lugar do Epic Games Launcher no Wine
+**Categoria:** jogo · **Componente:** Heroic (legendary) + Epic · **Esforço:** baixo · **Risco:** baixo
+
+Instalar e abrir os jogos da Epic pelo Heroic, sem deixar o Epic Games Launcher rodando dentro de um prefixo do Wine.
+
+**Ganho:** No Windows, o Epic Launcher parado manteve núcleos acordados: um Ryzen 7 5800X caiu de 50 para 37 °C ao fechar o launcher; ele roda 5 processos e falou com mais de 22 servidores em uma hora.
+
+**Fonte:** [HotHardware: Epic Launcher ocioso](https://hothardware.com/news/epic-games-shenanigans-with-cpus)
+
+**Nota:** Medição de 2020 no Windows; no Wine o custo não foi medido. Alguns jogos com anticheat ou DRM da Epic ainda pedem o launcher.
+
+#### 381. RPCS3 na build mais nova, não a parada do repositório
+**Categoria:** jogo · **Componente:** RPCS3 · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar o RPCS3 a partir das builds frequentes (AppImage) e atualizar com o próprio atualizador, em vez de congelar uma versão no xbps.
+
+**Ganho:** Entre as builds 0.0.40-19096 e 19151 (abril de 2026), uma otimização do recompilador de SPU deu de 5 a 7% a mais de FPS no Twisted Metal, e ajudou até um Athlon 3000G no Gran Turismo 5.
+
+**Fonte:** [Tom's Hardware: RPCS3](https://www.tomshardware.com/video-games/playstation/rpcs3-ps3-emulator-gets-cell-cpu-breakthrough-that-improves-performance-in-all-games)
+
+**Nota:** Ganho de um jogo só, medido pelos desenvolvedores; builds novas às vezes regridem jogos específicos.
+
+#### 382. Cache de tradução persistente (PPTC) no emulador de Switch
+**Categoria:** jogo · **Componente:** Ryujinx e forks (Ryubing) · **Esforço:** baixo · **Risco:** baixo
+
+Conferir que Enable Profiled Persistent Translation Cache está ligado em Settings > System e deixar o cache na mesma pasta entre versões.
+
+**Ganho:** Quando o PPTC chegou, a equipe do Ryujinx mediu até 70% menos tempo de carregamento em quase todo jogo a partir da segunda abertura.
+
+**Fonte:** [Wccftech: Ryujinx PPTC](https://wccftech.com/ryujinx-nintendo-switch-emulator-version-1-0-4709-loading-times-70/)
+
+**Nota:** A primeira abertura continua lenta enquanto o cache é montado; atualizar o emulador pode invalidar o cache.
+
+#### 383. Abrir o jogo sem gamescope quando não precisa de escala
+**Categoria:** jogo · **Componente:** gamescope + niri · **Esforço:** baixo · **Risco:** baixo
+
+No nula-gamer, chamar o gamescope só nos jogos que precisam de FSR, escala inteira ou resolução forçada; os outros abrem direto no niri.
+
+**Ganho:** No fórum da Framework (Cyberpunk 2077, Ryzen AI 7 350), a média foi de 68 a 70 fps no KDE e 69 no COSMIC contra 57 fps na sessão do gamescope.
+
+**Fonte:** [Fórum Framework: KDE, COSMIC e gamescope](https://community.frame.work/t/benchmarking-cyberpunk-2077-on-ryzen-ai-7-350-in-kde-cosmic-and-gamescope/77470)
+
+**Nota:** Relato único, com o jogo preso no XWayland dentro do gamescope; medir na RX 580 com o MangoHud antes de virar regra.
+
+#### 384. Jogo de poucas threads preso num CCX só
+**Categoria:** desempenho · **Componente:** taskset + Zen 2 (4600G) · **Esforço:** médio · **Risco:** médio
+
+Pros jogos antigos que usam até 4 threads, abrir com taskset -c 0-2,6-8 %command% (conferir em lscpu -e quais threads ficam no mesmo CCX), evitando a troca de dados entre os dois CCX de 3 núcleos.
+
+**Ganho:** No Shadow of Mordor nativo num Ryzen 1700, prender o jogo no primeiro CCX deu cerca de 30% a mais nas partes limitadas pela CPU.
+
+**Fonte:** [GamingOnLinux: Shadow of Mordor no Ryzen](https://www.gamingonlinux.com/2017/05/shadow-of-mordor-on-amd-ryzen-cpu-suffers-from-a-performance-hit-due-to-non-optimal-thread-scheduling); [CapFrameX: latência entre núcleos](https://capframex.com/blog/post/The%20impact%20of%20intercore%20latencies%20on%20the%20gaming%20performance)
+
+**Nota:** Teste antigo em Zen 1; no Zen 3 a CapFrameX viu diferença marginal. Jogo moderno com muitas threads perde com só 6. Pode brigar com o scx_lavd.
+
+#### 385. conf.d do fontconfig enxuto
+**Categoria:** desktop · **Componente:** fontconfig · **Esforço:** baixo · **Risco:** médio
+
+Tirar de /etc/fonts/conf.d os arquivos de famílias e línguas que não estão instaladas, deixando os de hinting, antisserrilhado e fontes padrão.
+
+**Ganho:** Medido aqui: fc-match levou 9,7 ms com os 55 arquivos padrão contra 5,8 ms com uma configuração mínima, uns 4 ms a menos por app que abre.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho pequeno; tirar o arquivo errado muda a fonte escolhida. Testar com fc-match antes e depois.
+
+#### 386. Emoji em COLRv1 no lugar do bitmap CBDT
+**Categoria:** armazenamento · **Componente:** fonte de emoji · **Esforço:** baixo · **Risco:** médio
+
+Trocar o Noto Color Emoji em bitmap (CBDT) pela versão vetorial COLRv1, que o FreeType 2.13 e o cairo 1.18 já desenham.
+
+**Ganho:** O Google diz que o Noto Emoji cai de 9 MB em bitmap pra 1,85 MB em COLRv1 com WOFF2, e o vetor escala sem ficar borrado.
+
+**Fonte:** [Chrome: fontes COLRv1](https://developer.chrome.com/blog/colrv1-fonts?hl=en)
+
+**Nota:** O número é com compressão WOFF2; o arquivo TTF instalado fica maior que isso. App com cairo ou FreeType antigos pode não mostrar o emoji.
+
+#### 387. Apps direto no Wayland pra o XWayland nem subir
+**Categoria:** memória · **Componente:** XWayland · **Esforço:** baixo · **Risco:** baixo
+
+Pôr ELECTRON_OZONE_PLATFORM_HINT=auto e QT_QPA_PLATFORM="wayland;xcb" no ambiente da sessão, pra que só jogos e apps antigos acordem o xwayland-satellite.
+
+**Ganho:** Medido aqui: um Xwayland parado, sem nenhuma janela, ocupou de 56 a 61 MB de RSS.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com renderização por software (llvmpipe), que infla a memória; na RX 580 o número muda. Steam e muitos jogos ainda precisam do X11.
+
+#### 388. GTK4 com renderizador cairo nos apps pequenos que ficam abertos
+**Categoria:** memória · **Componente:** GTK4 · **Esforço:** baixo · **Risco:** médio
+
+Pôr GSK_RENDERER=cairo só nos apps GTK4 que ficam abertos e quase não animam, como a barra (ironbar) e applets, e deixar o padrão nos outros.
+
+**Ganho:** Relatos no fórum do EndeavourOS: um app caiu de mais de 100 MB pra 33 MB e outro de 250 MB pra 140 MB com o cairo.
+
+**Fonte:** [EndeavourOS: memória no GTK4](https://forum.endeavouros.com/t/how-to-significantly-reduce-memory-usage-memory-usage-in-gtk4-and-libadwaita-apps/79360)
+
+**Nota:** O cairo desenha na CPU; em janela grande ou com animação gasta mais processador. Medir no ironbar antes de fixar.
+
+#### 389. ControlMaster no SSH pros hosts de uso frequente
+**Categoria:** rede · **Componente:** OpenSSH · **Esforço:** baixo · **Risco:** baixo
+
+No ssh_config, pôr ControlMaster auto, ControlPath ~/.ssh/cm-%C e ControlPersist 10m pros hosts que você acessa várias vezes seguidas.
+
+**Ganho:** Num exemplo do DEV Community, a primeira conexão levou 312 ms e a segunda, pelo canal reaproveitado, 8 ms.
+
+**Fonte:** [DEV: multiplexação SSH](https://dev.to/mahafuz/multiplexing-ssh-connections-with-control-master-speed-up-deployments-and-automation-26mh)
+
+**Nota:** Se a rede cair, todas as sessões do canal caem junto. Não ligar encaminhamento de agente nos hosts em que você não confia.
+
+#### 390. Chaves ed25519 no lugar de RSA
+**Categoria:** segurança · **Componente:** OpenSSH · **Esforço:** baixo · **Risco:** baixo
+
+Gerar chaves de usuário e de host em ed25519 e tirar RSA das chaves aceitas onde der.
+
+**Ganho:** Medido aqui com OpenSSL: assinar com RSA 3072 leva 1,83 ms contra cerca de 0,04 ms com ed25519, umas 47 vezes mais rápido.
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho de cerca de 2 ms por conexão; o motivo principal é a chave curta e mais segura.
+
+#### 391. NFS entre os PCs Linux de casa, sshfs quando precisar de cifra
+**Categoria:** rede · **Componente:** NFS + sshfs · **Esforço:** médio · **Risco:** médio
+
+Entre máquinas Linux confiáveis, compartilhar por NFSv4 sem Kerberos; se precisar de cifra, usar sshfs com cifra AES e sem compressão no lugar do NFS com krb5p.
+
+**Ganho:** Jeff Geerling mediu no gigabit cerca de 82 MB/s em NFS contra 70 MB/s de média no Samba, que oscilou muito. Noutro teste, o NFS com krb5p gastou quase 200% de CPU pra escrever, contra até 75% do ssh no sshfs.
+
+**Fonte:** [Jeff Geerling: NFS e SMB](https://jeffgeerling.com/node/3364); [Teste NFS, SMB e SSHFS](https://blog.jklr.org/2019/08/27/nas-performance-sshfs-nfs-smb.html)
+
+**Nota:** O cliente do Geerling era um Mac. NFS sem Kerberos confia no endereço IP: só em rede de casa.
+
+#### 392. NFS com async só nas pastas que dá pra refazer
+**Categoria:** desempenho · **Componente:** NFS · **Esforço:** baixo · **Risco:** médio
+
+Exportar com async só pastas de cache, downloads ou build, e manter sync nas pastas de documentos.
+
+**Ganho:** Num relato na lista do kernel, descompactar muitos arquivos pequenos por NFS com sync ficou abaixo de 1 MB/s em disco comum, contra cerca de 30 MB/s com async.
+
+**Fonte:** [LKML: NFS lento com sync](https://lore.kernel.org/all/4FA90C63.7000505@pocock.com.au/T/)
+
+**Nota:** Relato antigo com HD; no NVMe a diferença é menor. Com async, um travamento do servidor pode perder o que o cliente achava que estava salvo.
+
+#### 393. CUPS só quando for imprimir
+**Categoria:** memória · **Componente:** CUPS · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o cupsd com arquivo down no runit e ligar com sv up pelo diálogo de impressão do nula ou por um atalho.
+
+**Ganho:** Medido aqui: o cupsd parado ocupou 10,7 MB de RSS (6,5 MB de PSS).
+
+**Fonte:** Medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Void não há ativação por socket; quem imprime todo dia pode deixar ligado.
+
+#### 394. split-debuginfo unpacked nas builds de dev
+**Categoria:** compilador · **Componente:** Cargo.toml / config.toml do Cargo · **Esforço:** baixo · **Risco:** baixo
+
+Pôr [profile.dev] split-debuginfo = "unpacked": o debug fica nos .dwo e o linker não copia tudo a cada rebuild.
+
+**Ganho:** Rebuild incremental do ripgrep depois de mexer no main.rs: 0,664 s contra 0,571 s (14% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho cresce com binário grande; ferramentas antigas de debug podem não achar os .dwo.
+
+#### 395. CARGO_INCREMENTAL=0 em build que roda uma vez só
+**Categoria:** compilador · **Componente:** nula-build e CI · **Esforço:** baixo · **Risco:** baixo
+
+Em build de dev que não vai ser repetida no mesmo target (CI, teste do pacote), exportar CARGO_INCREMENTAL=0.
+
+**Ganho:** Build de dev limpa do ripgrep: 10,1 s contra 9,1 s (10% menos) e target de 311 MB contra 252 MB (19% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na máquina de quem programa, deixar ligado: o incremental é o que deixa o rebuild em 0,6 s.
+
+#### 396. -gsplit-dwarf nas builds de desenvolvimento em C
+**Categoria:** compilador · **Componente:** nula-build (C e C++) · **Esforço:** baixo · **Risco:** baixo
+
+Nas builds de dev com -g, somar -gsplit-dwarf pra o debug ir para .dwo e não passar pelo linker.
+
+**Ganho:** libgit2 com -O2 -g: só o link do .so caiu de 102,7 ms para 75,3 ms (27% menos), o .so de 7,8 MB para 4,7 MB e a build inteira de 14,0 s para 13,4 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não usar em pacote final; o -dbg do xbps espera o debug dentro do binário.
+
+#### 397. dwz nos pacotes -dbg de C e C++
+**Categoria:** armazenamento · **Componente:** xbps-src (pacotes -dbg) · **Esforço:** baixo · **Risco:** baixo
+
+Passar dwz no .debug antes de comprimir, pra juntar tipos DWARF repetidos.
+
+**Ganho:** Debug da libgit2: 5,98 MB para 5,05 MB só com dwz (16% menor); com dwz e zstd 2,53 MB contra 2,84 MB só com zstd (11% a mais de economia).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ajuda pouco em Rust; roda uma vez por pacote.
+
+#### 398. clang nas builds de desenvolvimento em C
+**Categoria:** compilador · **Componente:** nula-build (C) · **Esforço:** baixo · **Risco:** médio
+
+Usar CC=clang nas builds de teste de C; manter o gcc onde o pacote já foi medido com PGO.
+
+**Ganho:** libgit2 com -O2: 14,6 s no gcc contra 13,6 s no clang (7% menos) e .so 5% menor; o Lua do clang rodou 3% mais rápido (2,14 contra 2,20 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Alguns pacotes só compilam ou só passam nos testes com gcc.
+
+#### 399. checkout.workers no git
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+git config --global checkout.workers 0 pra trocar de branch ou tag escrevendo arquivos em paralelo no NVMe.
+
+**Ganho:** eigen, troca entre 3.3-alpha1 e master (2977 arquivos) ida e volta: 0,574 s com 1 worker contra 0,414 s com 4 (28% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só aparece em troca grande; em disco lento pode piorar.
+
+#### 400. rust-analyzer checando com cargo check, clippy no commit
+**Categoria:** ferramentas · **Componente:** rust-analyzer · **Esforço:** baixo · **Risco:** baixo
+
+Deixar rust-analyzer.check.command em check e rodar clippy no hook de commit e no CI.
+
+**Ganho:** ripgrep, depois de mexer num arquivo: cargo check 0,243 s contra cargo clippy 0,560 s (2,3 vezes mais rápido a cada salvar).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde o aviso do clippy na hora; ele aparece no commit.
+
+## 401 a 403: rumo às 500
+
+#### 401. GraphicsMagick nos scripts que usam sintaxe do ImageMagick
+**Categoria:** ferramentas · **Componente:** GraphicsMagick · **Esforço:** baixo · **Risco:** baixo
+
+Onde o script não pode ir pro vips, trocar convert por gm convert, que aceita quase as mesmas opções.
+
+**Ganho:** Foto de 6000x4000: reduzir pra 1600 de largura 0,398 s contra 0,324 s (19% menos); girar 90 graus 0,670 s contra 0,531 s; RAM igual (262 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Algumas opções do ImageMagick 7 não existem no gm.
+
+#### 402. Chamar node_modules/.bin direto, sem npx
+**Categoria:** ferramentas · **Componente:** npm · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e atalhos, chamar ./node_modules/.bin/ferramenta (ou pôr essa pasta no PATH do projeto) em vez de npx.
+
+**Ganho:** tsc --version: 0,324 s com npx contra 0,079 s direto, 245 ms a menos por chamada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só importa em script que chama muitas vezes.
+
+#### 403. Editor leve pro root, visudo e commit rápido
+**Categoria:** desktop · **Componente:** mg ou nano · **Esforço:** baixo · **Risco:** baixo
+
+Pôr EDITOR=mg (ou nano) pro root e pros comandos que abrem editor por um instante; o editor de trabalho continua o de sempre.
+
+**Ganho:** Abrir um arquivo de 4022 linhas: mg 4,2 ms e 3,1 MB, nano 4,0 ms e 3,7 MB, contra vim 21 ms e 13 MB e nvim 21,5 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Conforto; o tempo do nvim no teste ficou inflado porque ele espera o terminal responder.
 
 ## O que não vale a pena
 
@@ -3574,6 +4346,35 @@ No guia de hardware, dizer que fonte grande demais perde eficiência com o PC pa
 - **powertop --auto-tune no boot:** mexe em tudo de uma vez e costuma derrubar teclado e mouse USB; o que presta dele já está no item de suspensão USB e no de ASPM
 - **Forçar ASPM na placa Realtek:** o driver desliga o L1 porque algumas placas travam ou perdem pacotes com ele; o item de PCIe ASPM já cobre o resto
 - **Fixar a RX 580 como GPU Vulkan padrão:** repete o item do DRI_PRIME com o niri na iGPU, que já manda os jogos pra RX 580
+- **AMDVLK no lugar do RADV na RX 580:** O AMDVLK tirou Polaris e Vega na versão 2023.Q4.1 e a AMD encerrou o projeto em setembro de 2025; na RX 580 só sobra o RADV.
+- **Nvidium no Minecraft:** Exige placa NVIDIA com mesh shaders (série 16xx ou mais nova); na RX 580 não carrega.
+- **Cache de estado do DXVK (DXVK_STATE_CACHE, pacotes dxvk-caches):** O cache de estado foi removido no DXVK 2.7; a GPL do Mesa já cobre o que ele fazia, então baixar ou guardar esses arquivos não muda nada.
+- **Gallium Nine nos jogos DX9:** O próprio autor propôs aposentar em 2024 por falta de manutenção e disse que ganharia, talvez, alguns fps contra o DXVK, sem medição.
+- **Lazy texture caching e qualidade de spline no PPSSPP:** Ganho pequeno segundo a documentação e as duas opções foram removidas no PPSSPP 2.0.
+- **Modo de baixo desempenho e de banda baixa da Steam:** A Engadget diz que não faz diferença grande na maioria das máquinas e não traz nenhum número de RAM ou fps.
+- **Mais conexões de download na Steam (cMaxInitialDownloadSources 15):** No fórum do Manjaro, um usuário do Arch ficou mais lento com essa linha; só desligar o HTTP/2 já bastou.
+- **Camada Anti-Lag do Mesa nos jogos:** O autor do low_latency_layer diz que a camada do Mesa não mostrou ganho de latência e pode até piorar um pouco; para jogos com Reflex já existe o LatencyFleX.
+- **Só mimalloc no Factorio, sem páginas grandes:** Dois relatos no fórum oficial: com mimalloc sozinho quase nada muda e um não viu aumento de UPS; o ganho vem das páginas grandes.
+- **ZGC no cliente do Minecraft:** Testes da comunidade citados pela Switchblade viram perda de FPS perceptível no cliente (sem número publicado); ZGC só compensa no servidor com heap grande.
+- **rsyslog no lugar do socklog:** medido aqui com 5 mil mensagens: rsyslogd com 5,0 MB de RSS (2,6 MB de PSS) contra 2,8 MB de RSS (0,3 MB de PSS) do socklog com svlogd; o socklog já faz o que o desktop precisa
+- **openntpd no lugar do chrony pra poupar RAM:** medido aqui: chronyd com 2,4 MB de PSS e openntpd com 1,2 MB em três processos; cerca de 1 MB de diferença, pouco pra justificar trocar de daemon
+- **dbus-broker no lugar do dbus-daemon:** o dbus-broker-launch depende do systemd pra ativar serviços, e o dbus-daemon de sessão medido aqui ocupa só 2,6 MB de RSS (1,3 MB de PSS)
+- **ksmbd no lugar do Samba:** a SerNet diz que o Samba com io_uring dá cerca de 10 vezes a vazão do ksmbd; o próprio ksmbd diz ganhar em outros testes, então não há ganho claro, e ele roda dentro do kernel
+- **rsync -W (arquivo inteiro) na rede de casa:** medido aqui num arquivo de 1 GB com trechos mudados: o delta levou 1,13 s e o -W 0,78 s no disco local, mas no gigabit mandar 1 GB inteiro leva cerca de 9 s; o -W só vale quando a rede é mais rápida que o disco
+- **Portais sob demanda pra poupar RAM:** medido aqui: os quatro processos do portal somam 52 MB de RSS, mas Firefox e apps GTK leem o portal de configurações ao abrir, então eles sobem de qualquer jeito
+- **Trocar Thunar por PCManFM por memória:** medido aqui: 44 MB contra 41 MB de RSS, empate; o peso está no gvfs e no at-spi, que os dois puxam
+- **Trocar mako por dunst ou fnott por memória:** medido aqui depois de uma notificação: 15,0, 15,4 e 14,7 MB de RSS, empate; só o swaync pesa mais
+- **man-db no lugar do mandoc:** O Void já vem com mandoc, e ele formatou o bash.1 em 26 ms contra 108,5 ms do caminho do man-db (preconv, tbl e nroff): 4 vezes mais lento.
+- **bat como PAGER ou no lugar do cat:** bat com cor levou 154 ms e 16,6 MB pra mostrar um arquivo C de 4022 linhas, contra 2,0 ms e 2,6 MB do less.
+- **gold como linker:** Linkou o .so da libgit2 em 73 ms contra 71 ms do lld, e foi declarado obsoleto no binutils 2.44, que nem traz mais o código dele no tarball principal.
+- **-O3 como padrão do C:** Lua 3 a 5% mais rápido (2,18 contra 2,24 s), mas binário 20% maior no Lua e 10% maior na libgit2, e build 9% mais lenta; o PGO já dá esse ganho onde importa.
+- **CMAKE_UNITY_BUILD nos projetos CMake:** A libgit2 não compilou em modo unity (3 de 3 falhas); exige mexer no código de cada projeto.
+- **-fno-semantic-interposition sozinho:** Na liblua.so ficou 2,59 s contra 2,53 s, sem ganho; só junto com -fno-plt ajudou (item dos interpretadores).
+- **upx nos binários:** rg caiu de 5,4 MB para 1,76 MB, mas abrir passou de 1,8 ms para 35 ms, e a memória deixa de ser compartilhada entre processos.
+- **brotli nos pacotes:** 9,63 MB contra 11,25 MB do zstd -19, mas descompactar levou 166 ms contra 91 ms e compactar 112 s contra 14,7 s; zstd -22 --long chega a 10,05 MB.
+- **lz4 nos pacotes:** Descompacta em 49 ms contra 91 ms do zstd, mas o pacote fica 66% maior (18,7 contra 11,2 MB); no NVMe o download e o disco pesam mais.
+- **Deno pros scripts JS:** Abriu em 17 ms contra 31 ms do node, mas o binário tem 99 MB e o nicho de script curto já é do Bun na lista.
+- **Python 3.13 por velocidade nos scripts:** Aqui o 3.13 fez 1,24 s contra 1,09 s do 3.12 no mesmo teste; trocar versão não é ganho de desempenho garantido.
 
 ## Como medi
 
@@ -3584,5 +4385,6 @@ No guia de hardware, dizer que fonte grande demais perde eficiência com o PC pa
 - Ferramentas: arquivo de 427 MB (b3sum), texto de 67 MB (sd, crabz), JSON de 37 MB com 400 mil objetos (jaq), 591 arquivos .py (ruff), mediana de 3 a 5.
 - CLI (101 a 200): CSV de 1 milhão de linhas e 30 MB (xsv, csvkit, cut, hck, choose), a coluna dele com 1 milhão de linhas (huniq), 591 .py (typos, tokei), 6 PNG de 800x800 (oxipng, Pillow), arquivo de 6,8 MB com 20 conexões no oha (miniserve), arquivo de 427 MB e árvore de 31 mil arquivos (xcp, cp).
 - 201 em diante: 903 MB de bibliotecas (squashfs, erofs), 600 MB de memória real de processos pandas e node cortada em páginas de 4 KiB (zram), /usr/share de 313 MB (tar, gzip, zstd, xz, bzip2), 5 milhões de linhas (sort, awk), 31 mil arquivos (git, rsync, fcp, ouch), 20 mil commits (commit-graph), 300 arquivos C (ccache, make, ninja), 600 arquivos .ts (TypeScript), 474 arquivos JS (rolldown, swc), CSV de 3 milhões de linhas (DuckDB, Parquet), 20 fotos 4000x3000 (vips), ~2 mil SVG (svgo).
-- Itens vindos da pesquisa (boa parte da 264 em diante): o número é o da fonte citada no item, lida na página original; não foi medido aqui.
+- Itens vindos da pesquisa (boa parte da 264 à 333 e parte das seguintes): o número é o da fonte citada no item, lida na página original; não foi medido aqui.
+- 334 em diante: fontes medidas com ftbench, apps Wayland num sway sem tela, openssl com AVX-512 e VAES desligados pra ficar perto do Zen 2, crates reais (ripgrep, libgit2, Lua) pros perfis de build; mediana de 3 a 10 rodadas.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
