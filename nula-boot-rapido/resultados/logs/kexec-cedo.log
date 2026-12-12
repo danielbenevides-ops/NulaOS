@@ -1,0 +1,75 @@
+     4.278 [    0.000000] secureboot: Secure boot disabled
+     4.278 [    0.066140] secureboot: Secure boot disabled
+     7.032 [    3.264588] nulit: 4 serviços (texto), PID 1 entrou em 3137 ms de boot
+     7.895 [    4.126642] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+     7.905 [    4.138107] nulit: tudo pronto: 4095 ms de boot (958 ms depois do PID 1 entrar)
+     9.689 [    5.922075] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    15.912 [   12.147140] TESTE reiniciando
+    15.964 [   12.197282] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    15.964 [   12.199974] nulit: desligando: mandando TERM pros serviços
+    16.072 [   12.307494] kexec_core: Starting new kernel
+    18.359 [    0.000000] secureboot: Secure boot disabled
+    18.359 [    0.067635] secureboot: Secure boot disabled
+    21.125 [    3.081530] nulit: 4 serviços (texto), PID 1 entrou em 2942 ms de boot
+    21.509 [    3.463917] nulit: kexec confirmado: placa de vídeo de pé
+    21.796 [    3.750504] TESTE boot 2 veio_de_kexec=1 BootCurrent=0001
+    21.817 [    3.768955] nulit: tudo pronto: 3713 ms de boot (771 ms depois do PID 1 entrar)
+    21.823 [    3.776009] nulit: último reinício: 5.7 s (kexec), do reboot até tudo pronto, ±1 s
+    21.833 [    3.785343] nulit: carregar cedo: kexec_file_load falhou: errno 16
+    23.292 [    5.243729] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    29.817 [   11.768979] TESTE reiniciando
+    29.864 [   11.816301] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    29.864 [   11.817552] nulit: desligando: mandando TERM pros serviços
+    29.967 [   11.919793] kexec_core: Starting new kernel
+    33.089 [    0.000000] secureboot: Secure boot disabled
+    33.089 [    0.062055] secureboot: Secure boot disabled
+    35.463 [    2.612463] nulit: 4 serviços (texto), PID 1 entrou em 2471 ms de boot
+    35.861 [    3.007698] nulit: kexec confirmado: placa de vídeo de pé
+    36.109 [    3.258749] TESTE boot 3 veio_de_kexec=1 BootCurrent=0001
+    36.135 [    3.284629] nulit: tudo pronto: 3238 ms de boot (767 ms depois do PID 1 entrar)
+    36.140 [    3.289891] nulit: último reinício: 5.8 s (kexec), do reboot até tudo pronto, ±1 s
+    36.150 [    3.297367] nulit: carregar cedo: kexec_file_load falhou: errno 16
+    37.522 [    4.667367] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    44.142 [   11.287570] TESTE reiniciando
+    44.188 [   11.337971] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    44.194 [   11.339632] nulit: desligando: mandando TERM pros serviços
+    44.286 [   11.435474] kexec_core: Starting new kernel
+    47.461 [    0.000000] secureboot: Secure boot disabled
+    47.461 [    0.061634] secureboot: Secure boot disabled
+    50.112 [    2.878841] nulit: 4 serviços (texto), PID 1 entrou em 2716 ms de boot
+    50.506 [    3.272639] nulit: kexec confirmado: placa de vídeo de pé
+    50.775 [    3.539204] TESTE boot 4 veio_de_kexec=1 BootCurrent=0001
+    50.785 [    3.551761] nulit: tudo pronto: 3504 ms de boot (788 ms depois do PID 1 entrar)
+    50.790 [    3.555730] nulit: último reinício: 7.2 s (kexec), do reboot até tudo pronto, ±1 s
+    50.796 [    3.560839] nulit: carregar cedo: kexec_file_load falhou: errno 16
+    52.850 [    5.615014] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    58.788 [   11.554095] TESTE reiniciando
+    58.839 [   11.606829] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    58.839 [   11.608785] nulit: desligando: mandando TERM pros serviços
+    58.948 [   11.712474] kexec_core: Starting new kernel
+    62.008 [    0.000000] secureboot: Secure boot disabled
+    62.008 [    0.055629] secureboot: Secure boot disabled
+    64.674 [    2.917346] nulit: 4 serviços (texto), PID 1 entrou em 2762 ms de boot
+    65.032 [    3.275233] nulit: kexec confirmado: placa de vídeo de pé
+    65.263 [    3.505642] TESTE boot 5 veio_de_kexec=1 BootCurrent=0001
+    65.280 [    3.519498] nulit: tudo pronto: 3473 ms de boot (711 ms depois do PID 1 entrar)
+    65.280 [    3.524201] nulit: último reinício: 5.7 s (kexec), do reboot até tudo pronto, ±1 s
+    65.285 [    3.528768] nulit: carregar cedo: kexec_file_load falhou: errno 16
+    66.763 [    5.009369] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    73.275 [   11.520638] TESTE reiniciando
+    73.321 [   11.565471] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    73.321 [   11.567253] nulit: desligando: mandando TERM pros serviços
+    73.425 [   11.666088] kexec_core: Starting new kernel
+    76.804 [    0.000000] secureboot: Secure boot disabled
+    76.804 [    0.070136] secureboot: Secure boot disabled
+    79.394 [    2.854915] nulit: 4 serviços (texto), PID 1 entrou em 2705 ms de boot
+    79.779 [    3.236611] nulit: kexec confirmado: placa de vídeo de pé
+    80.026 [    3.486647] TESTE boot 6 veio_de_kexec=1 BootCurrent=0001
+    80.037 [    3.497491] TESTE FIM
+    80.042 [    3.504588] nulit: tudo pronto: 3460 ms de boot (755 ms depois do PID 1 entrar)
+    80.053 [    3.510368] nulit: último reinício: 7.0 s (kexec), do reboot até tudo pronto, ±1 s
+    80.058 [    3.517781] nulit: carregar cedo: kexec_file_load falhou: errno 16
+    81.084 [    4.545737] nulit: desligando: mandando TERM pros serviços
+    81.555 [    5.016761] nulit: kernel do próximo reinício já carregado: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    81.607 [    5.068883] reboot: Power down
+    81.622 HOST saiu fim=True

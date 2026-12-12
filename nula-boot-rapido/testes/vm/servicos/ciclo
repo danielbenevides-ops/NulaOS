@@ -1,0 +1,5 @@
+exec = /bin/sh /teste/ciclo.sh
+tipo = unico
+pronto = sai
+depende = montar gpu acpid
+log = console

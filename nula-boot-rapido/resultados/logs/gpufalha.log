@@ -1,0 +1,35 @@
+     4.267 [    0.000000] secureboot: Secure boot disabled
+     4.267 [    0.049681] secureboot: Secure boot disabled
+     7.273 [    3.438925] nulit: 4 serviços (texto), PID 1 entrou em 3288 ms de boot
+     8.148 [    4.310896] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+    10.156 [    6.321549] TESTE reiniciando
+    12.512 [    8.675479] nulit: reinício por kexec: /boot/vmlinuz-6.8.0-155-generic [console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1]
+    12.512 [    8.678084] nulit: desligando: mandando TERM pros serviços
+    12.621 [    8.784696] kexec_core: Starting new kernel
+    14.888 [    0.000000] secureboot: Secure boot disabled
+    14.888 [    0.058002] secureboot: Secure boot disabled
+    17.286 [    2.695058] nulit: 4 serviços (texto), PID 1 entrou em 2559 ms de boot
+    17.755 [    3.164125] TESTE boot 2 veio_de_kexec=1 BootCurrent=0001
+    17.765 [    3.172015] TESTE esperando a conferencia da GPU
+    17.765 [    3.174468] nulit: tudo pronto: 3134 ms de boot (575 ms depois do PID 1 entrar)
+    17.775 [    3.183231] nulit: último reinício: 5.0 s (kexec), do reboot até tudo pronto, ±1 s
+    37.526 [   22.933526] nulit: kexec desligado: a placa de vídeo não voltou depois do kexec (religar: nulit kexec ligar)
+    37.526 [   22.934676] nulit: kexec desligado: a placa de vídeo não voltou depois do kexec (religar: nulit kexec ligar)
+    37.526 [   22.935836] nulit: desligando: mandando TERM pros serviços
+    37.624 [   23.030290] reboot: Restarting system
+    37.624 [   23.030473] reboot: machine restart
+    41.697 [    0.000000] secureboot: Secure boot disabled
+    41.697 [    0.057064] secureboot: Secure boot disabled
+    44.496 [    3.219278] nulit: 4 serviços (texto), PID 1 entrou em 3075 ms de boot
+    45.234 [    3.957067] TESTE boot 3 veio_de_kexec=0 BootCurrent=0001
+    45.260 [    3.984889] TESTE status: modo: kexec (pula a placa)
+    45.260 [    3.986322] TESTE status: desligado sozinho: a placa de vídeo não voltou depois do kexec (religar: nulit kexec ligar)
+    45.265 [    3.990382] TESTE status: próximo: /boot/vmlinuz-6.8.0-155-generic
+    45.265 [    3.991613] TESTE status: linha: console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7 nula.kexec=1
+    45.265 [    3.992123] TESTE status: carregado agora: não
+    45.271 [    3.992937] TESTE status: este boot veio de kexec: não
+    45.276 [    3.999084] TESTE status: placa de vídeo de pé: não
+    45.276 [    4.002508] TESTE FIM
+    46.335 [    5.061217] nulit: desligando: mandando TERM pros serviços
+    46.428 [    5.154763] reboot: Power down
+    46.443 HOST saiu fim=True

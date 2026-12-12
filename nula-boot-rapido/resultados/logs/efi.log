@@ -1,0 +1,33 @@
+     4.697 [    0.000000] secureboot: Secure boot disabled
+     4.697 [    0.062034] secureboot: Secure boot disabled
+     7.607 [    3.382755] nulit: 4 serviços (texto), PID 1 entrou em 3240 ms de boot
+     8.557 [    4.333177] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+     9.373 [    5.145761] TESTE nula-boot-direto: efistub 6.8.0-155-generic em /boot/efi/EFI/Nula/nula.efi (console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7)
+    10.399 [    6.170747] TESTE nula-boot-direto: placa: NulaOS (0003) em primeiro, ordem 0003,0000,0001,0002
+    10.848 [    6.621110] TESTE de novo: nula-boot-direto: placa já estava certa (nada gravado)
+    10.917 [    6.692842] TESTE efi: BootCurrent: 0001
+    10.917 [    6.693430] TESTE efi: Timeout: 0 seconds
+    10.917 [    6.693810] TESTE efi: BootOrder: 0003,0000,0001,0002
+    10.922 [    6.695264] TESTE efi: Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+    10.922 [    6.696510] TESTE efi: Boot0001* UEFI Misc Device	PciRoot(0x0)/Pci(0x2,0x0){auto_created_boot_option}
+    10.922 [    6.697809] TESTE efi: Boot0002* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+    10.927 [    6.701578] TESTE efi: Boot0003* NulaOS	HD(1,GPT,2138a78c-cad2-4e86-a6c2-ae6fdc060e8a,0x800,0x20000)/File(\EFI\Nula\nula.efi)63006f006e0073006f006c0065003d0074007400790053003000200072006f006f0074003d002f006400650076002f007600640061003200200072007700200072006f006f0074006600730074007900700065003d006500780074003400200069006e00690074003d002f007500730072002f00620069006e002f006e0075006c006900740020006c006f0067006c006500760065006c003d003700
+    11.988 [    7.763790] nulit: reinício pela placa (pedido)
+    11.993 [    7.768204] nulit: desligando: mandando TERM pros serviços
+    12.117 [    7.891368] reboot: Restarting system
+    12.117 [    7.891644] reboot: machine restart
+    15.898 [    0.000000] secureboot: Secure boot disabled
+    15.903 [    0.048082] secureboot: Secure boot disabled
+    18.629 [    3.189999] nulit: 4 serviços (texto), PID 1 entrou em 3048 ms de boot
+    19.532 [    4.092779] TESTE boot 2 veio_de_kexec=0 BootCurrent=0003
+    19.620 [    4.182609] TESTE efi: BootCurrent: 0003
+    19.620 [    4.183424] TESTE efi: Timeout: 0 seconds
+    19.620 [    4.183991] TESTE efi: BootOrder: 0003,0000,0001,0002
+    19.620 [    4.184866] TESTE efi: Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+    19.625 [    4.185528] TESTE efi: Boot0001* UEFI Misc Device	PciRoot(0x0)/Pci(0x2,0x0){auto_created_boot_option}
+    19.625 [    4.186461] TESTE efi: Boot0002* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+    19.625 [    4.189757] TESTE efi: Boot0003* NulaOS	HD(1,GPT,2138a78c-cad2-4e86-a6c2-ae6fdc060e8a,0x800,0x20000)/File(\EFI\Nula\nula.efi)63006f006e0073006f006c0065003d0074007400790053003000200072006f006f0074003d002f006400650076002f007600640061003200200072007700200072006f006f0074006600730074007900700065003d006500780074003400200069006e00690074003d002f007500730072002f00620069006e002f006e0075006c006900740020006c006f0067006c006500760065006c003d003700
+    19.630 [    4.193217] TESTE FIM
+    20.679 [    5.239363] nulit: desligando: mandando TERM pros serviços
+    20.766 [    5.329805] reboot: Power down
+    20.777 HOST saiu fim=True

@@ -1,0 +1,10 @@
+     5.912 [    0.000000] Command line: console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7
+     5.924 [    0.149730] Kernel command line: console=ttyS0 root=/dev/vda2 rw rootfstype=ext4 init=/usr/bin/nulit loglevel=7
+     9.028 [    3.790084] Run /usr/bin/nulit as init process
+     9.224 [    3.983577] nulit: 4 serviços (texto), PID 1 entrou em 3838 ms de boot
+    10.264 [    5.026340] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+    10.280 [    5.041101] nulit: tudo pronto: 4996 ms de boot (1158 ms depois do PID 1 entrar)
+    12.280 [    7.041262] TESTE pedindo a BIOS
+    12.420 [    7.178331] nulit: reinício pela placa (pedido)
+    12.420 [    7.182507] nulit: desligando: mandando TERM pros serviços
+    60.005 HOST saiu fim=False

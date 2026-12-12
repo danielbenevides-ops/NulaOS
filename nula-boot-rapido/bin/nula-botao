@@ -1,0 +1,20 @@
+#!/bin/sh
+# Chamado pelo acpid (handler.sh) quando o botão de ligar é apertado: suspende em vez de desligar.
+# Com elogind o botão já é tratado pelo 10-nula-botao.conf e este script não roda.
+# O mesmo aperto chega duas vezes (PBTN e LNXPWRBN) e o aperto que acorda a máquina também
+# vira evento: tudo que chegar até 3 s depois de acordar é ignorado (sai com 3).
+M=/run/nula-botao.acordou
+agora=$(cut -d' ' -f1 /proc/uptime)   # conta o tempo suspenso também
+if [ -r $M ] && awk -v a="$agora" -v u="$(cat $M)" 'BEGIN { exit !(a - u < 3) }'; then
+	exit 3
+fi
+: > $M.indo; echo "$agora" > $M  # um segundo evento durante a ida também é ignorado
+logger -t nula-botao "botão de ligar: suspendendo" 2>/dev/null
+if command -v zzz >/dev/null 2>&1; then
+	zzz
+else
+	if grep -q deep /sys/power/mem_sleep 2>/dev/null; then echo deep > /sys/power/mem_sleep; fi
+	echo mem > /sys/power/state
+fi
+cut -d' ' -f1 /proc/uptime > $M
+rm -f $M.indo

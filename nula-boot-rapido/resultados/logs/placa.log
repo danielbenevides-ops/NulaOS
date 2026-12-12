@@ -1,0 +1,59 @@
+     4.380 [    0.000000] secureboot: Secure boot disabled
+     4.380 [    0.066977] secureboot: Secure boot disabled
+     7.245 [    3.353419] nulit: 4 serviços (texto), PID 1 entrou em 3197 ms de boot
+     8.098 [    4.204811] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+     8.108 [    4.217906] nulit: tudo pronto: 4162 ms de boot (965 ms depois do PID 1 entrar)
+    11.113 [    7.223766] TESTE reiniciando
+    11.171 [    7.279990] nulit: desligando: mandando TERM pros serviços
+    11.289 [    7.399904] reboot: Restarting system
+    11.289 [    7.400088] reboot: machine restart
+    16.483 [    0.000000] secureboot: Secure boot disabled
+    16.484 [    0.059690] secureboot: Secure boot disabled
+    19.943 [    3.966824] nulit: 4 serviços (texto), PID 1 entrou em 3807 ms de boot
+    20.998 [    5.022642] TESTE boot 2 veio_de_kexec=0 BootCurrent=0001
+    21.029 [    5.054086] nulit: tudo pronto: 4994 ms de boot (1187 ms depois do PID 1 entrar)
+    21.039 [    5.065566] nulit: último reinício: 9.2 s (placa), do reboot até tudo pronto, ±1 s
+    24.031 [    8.054113] TESTE reiniciando
+    24.077 [    8.101283] nulit: desligando: mandando TERM pros serviços
+    24.180 [    8.203983] reboot: Restarting system
+    24.181 [    8.204155] reboot: machine restart
+    29.389 [    0.000000] secureboot: Secure boot disabled
+    29.389 [    0.051214] secureboot: Secure boot disabled
+    32.528 [    3.594557] nulit: 4 serviços (texto), PID 1 entrou em 3433 ms de boot
+    33.345 [    4.410092] TESTE boot 3 veio_de_kexec=0 BootCurrent=0001
+    33.355 [    4.420302] nulit: tudo pronto: 4345 ms de boot (912 ms depois do PID 1 entrar)
+    33.360 [    4.429182] nulit: último reinício: 8.6 s (placa), do reboot até tudo pronto, ±1 s
+    36.356 [    7.421996] TESTE reiniciando
+    36.429 [    7.495209] nulit: desligando: mandando TERM pros serviços
+    36.548 [    7.615275] reboot: Restarting system
+    36.548 [    7.615638] reboot: machine restart
+    40.899 [    0.000000] secureboot: Secure boot disabled
+    40.899 [    0.051134] secureboot: Secure boot disabled
+    43.576 [    3.130001] nulit: 4 serviços (texto), PID 1 entrou em 3009 ms de boot
+    44.468 [    4.018098] TESTE boot 4 veio_de_kexec=0 BootCurrent=0001
+    44.479 [    4.029847] nulit: tudo pronto: 3992 ms de boot (983 ms depois do PID 1 entrar)
+    44.484 [    4.037092] nulit: último reinício: 8.0 s (placa), do reboot até tudo pronto, ±1 s
+    47.479 [    7.032105] TESTE reiniciando
+    47.546 [    7.096661] nulit: desligando: mandando TERM pros serviços
+    47.654 [    7.205050] reboot: Restarting system
+    47.654 [    7.205495] reboot: machine restart
+    52.035 [    0.000000] secureboot: Secure boot disabled
+    52.035 [    0.000000] secureboot: Secure boot disabled
+    55.068 [    2.862940] nulit: 4 serviços (texto), PID 1 entrou em 2787 ms de boot
+    55.868 [    3.665397] TESTE boot 5 veio_de_kexec=0 BootCurrent=0001
+    55.894 [    3.691953] nulit: tudo pronto: 3708 ms de boot (921 ms depois do PID 1 entrar)
+    55.904 [    3.701171] nulit: último reinício: 8.1 s (placa), do reboot até tudo pronto, ±1 s
+    58.896 [    6.692398] TESTE reiniciando
+    58.958 [    6.752259] nulit: desligando: mandando TERM pros serviços
+    59.062 [    6.859750] reboot: Restarting system
+    59.062 [    6.859946] reboot: machine restart
+    67.039 [    0.000000] secureboot: Secure boot disabled
+    67.039 [    0.062487] secureboot: Secure boot disabled
+    69.752 [    3.214424] nulit: 4 serviços (texto), PID 1 entrou em 3073 ms de boot
+    70.536 [    4.000231] TESTE boot 6 veio_de_kexec=0 BootCurrent=0001
+    70.546 [    4.010670] TESTE FIM
+    70.546 [    4.011961] nulit: tudo pronto: 3959 ms de boot (886 ms depois do PID 1 entrar)
+    70.557 [    4.020590] nulit: último reinício: 11.6 s (placa), do reboot até tudo pronto, ±1 s
+    71.599 [    5.062586] nulit: desligando: mandando TERM pros serviços
+    71.703 [    5.167601] reboot: Power down
+    71.723 HOST saiu fim=True

@@ -1,0 +1,2 @@
+event=button/power.*
+action=/bin/sh /teste/botao.sh %e

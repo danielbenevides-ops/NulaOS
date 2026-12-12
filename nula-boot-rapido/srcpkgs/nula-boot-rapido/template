@@ -1,0 +1,28 @@
+# Template file for 'nula-boot-rapido'
+pkgname=nula-boot-rapido
+version=0.1.0
+revision=1
+build_style=meta
+depends="nulit kexec-tools efibootmgr ukify systemd-boot-efistub"
+conf_files="/etc/nulit/reinicio.conf /etc/default/nula-boot-direto
+ /etc/elogind/logind.conf.d/10-nula-botao.conf"
+short_desc="NulaOS: reinício por kexec, boot direto pelo kernel (UKI) e botão de ligar que suspende"
+maintainer="@PREENCHER@"
+license="@DEFINIR@"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+distfiles="https://github.com/danielbenevides-ops/NulaOS/archive/nula-boot-rapido.tar.gz"
+checksum=@PREENCHER@
+
+do_install() {
+	local d=nula-boot-rapido
+	vbin $d/bin/nula-boot-direto
+	vbin $d/bin/nula-reiniciar
+	vinstall $d/bin/nula-botao 755 usr/libexec
+	vinstall $d/files/reinicio.conf 644 etc/nulit
+	vinstall $d/files/nula-boot-direto.conf 644 etc/default nula-boot-direto
+	vinstall $d/files/elogind/10-nula-botao.conf 644 etc/elogind/logind.conf.d
+	vinstall $d/files/kernel.d/post-install/60-nula-boot-direto 755 etc/kernel.d/post-install
+	vinstall $d/files/runit/shutdown.d/05-nula-kexec.sh 644 etc/runit/shutdown.d
+	vinstall $d/files/runit/core-services/99-nula-kexec.sh 644 etc/runit/core-services
+	vdoc $d/README.md
+}

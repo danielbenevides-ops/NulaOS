@@ -6,17 +6,29 @@
 //   nulit status                          estado de cada serviço
 //   nulit tempos                          quanto cada serviço levou no boot
 //   nulit parar|iniciar|reiniciar <serviço>
-//   nulit desligar | reiniciar            desliga / reinicia a máquina
+//   nulit desligar | reiniciar            desliga / reinicia a máquina (reiniciar usa kexec: pula a placa)
+//   nulit reiniciar --placa               reinicia passando pela placa (sem kexec)
+//   nulit kexec [status|ligar|desligar|carregar]
 //   nulit importar-runit [dir do runsvdir] [dir de saída]
 //                                         cria serviços do Nulit que rodam os scripts run do runit
 //   poweroff, reboot, halt (links pro nulit) fazem o mesmo
 
+mod kexec;
 mod pid1;
 mod servico;
 mod sistema;
 
 use std::os::unix::fs::MetadataExt;
 use std::process::exit;
+
+/// Este reinício passa pela placa (sem kexec), mesmo com o kexec ligado.
+fn pela_placa() {
+    let _ = std::fs::create_dir_all("/run/nulit");
+    if let Err(e) = std::fs::write(kexec::PELA_PLACA, "") {
+        eprintln!("nulit: {}: {e}", kexec::PELA_PLACA);
+        exit(1);
+    }
+}
 
 fn sinal_pid1(sig: i32) -> ! {
     if unsafe { libc::kill(1, sig) } != 0 {
@@ -113,7 +125,12 @@ fn main() {
     let nome = args.first().map(|a| a.rsplit('/').next().unwrap_or(a).to_string()).unwrap_or_default();
     match nome.as_str() {
         "poweroff" => sinal_pid1(libc::SIGUSR2),
-        "reboot" => sinal_pid1(libc::SIGTERM),
+        "reboot" => {
+            if args.iter().skip(1).any(|a| a == "--placa" || a == "--firmware") {
+                pela_placa();
+            }
+            sinal_pid1(libc::SIGTERM)
+        }
         "halt" => sinal_pid1(libc::SIGUSR1),
         _ => {}
     }
@@ -200,6 +217,11 @@ fn main() {
         }
         ["desligar"] => sinal_pid1(libc::SIGUSR2),
         ["reiniciar"] => sinal_pid1(libc::SIGTERM),
+        ["reiniciar", "--placa"] => {
+            pela_placa();
+            sinal_pid1(libc::SIGTERM)
+        }
+        ["kexec", resto @ ..] => exit(kexec::comando(resto)),
         [cmd @ ("parar" | "iniciar" | "reiniciar"), serv] => ctl(&format!("{cmd} {serv}")),
         _ => {
             eprintln!(

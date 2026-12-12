@@ -1,0 +1,9 @@
+     5.403 [    0.000000] secureboot: Secure boot disabled
+     5.403 [    0.062509] secureboot: Secure boot disabled
+     8.824 [    3.845073] nulit: 4 serviços (texto), PID 1 entrou em 3698 ms de boot
+     9.814 [    4.836178] TESTE boot 1 veio_de_kexec=0 BootCurrent=0001
+     9.824 [    4.847794] TESTE FIM
+     9.830 [    4.851149] nulit: tudo pronto: 4803 ms de boot (1105 ms depois do PID 1 entrar)
+    10.895 [    5.919011] nulit: desligando: mandando TERM pros serviços
+    10.998 [    6.023515] reboot: Power down
+    11.014 HOST saiu fim=True
