@@ -45,7 +45,12 @@ nula-turbo --fsr 900 --gq 2 --radv %command%
 ```
 Também: `--ccx 0|1` (prende o jogo num grupo de núcleos) e `--ntsync` (NTSYNC no Proton, precisa de kernel 6.14+ com `/dev/ntsync`; no Void, `modprobe ntsync` e o nome `ntsync` em `/etc/modules-load.d/ntsync.conf` pra ficar no boot). O Proton 11 da Valve (jul 2026) já traz NTSYNC; no GE-Proton ele liga com `PROTON_USE_NTSYNC=1`, que é o que o `--ntsync` faz. Pra instalar o GE-Proton, o ProtonUp-Qt resolve.
 
-Quanto cada um vale e o que custa em latência: `META-50.md`. Perfis por jogo: `PERFIS.md`. Pra voltar, é só tirar das opções do jogo.
+`--auto` (tem que ser a primeira opção) escolhe as camadas sozinho pelo jogo da Steam, pela variável `SteamAppId` que a Steam passa: `nula-turbo --auto %command%`. A lista está no `PERFIS.md`. Opção escrita depois do `--auto` manda (ex.: `--auto --fsr 720`). `--gamemode` roda pelo `gamemoderun`, se o GameMode estiver instalado.
+
+Quanto cada um vale e o que custa em latência: `META-50.md`. Perfis por jogo: `PERFIS.md`.
+
+### Agendador scx_lavd (opcional, pra testar)
+O kernel 6.12+ aceita trocar o agendador de CPU sem reiniciar (sched_ext). O `scx_lavd` foi feito pela Igalia pensando em jogo no SteamOS. Rodar `sudo scx_lavd --performance` num terminal liga; Ctrl+C volta pro agendador normal na hora. A Igalia mostrou em 2024 FPS médio e 1% low iguais ou melhores que o agendador padrão, sem números em texto que eu consiga citar. Vale mais quando tem coisa rodando no fundo. Se o Void não tiver pacote, compila do repositório sched-ext/scx. Pra voltar, é só tirar das opções do jogo.
 
 ## 2. Cache de shader
 

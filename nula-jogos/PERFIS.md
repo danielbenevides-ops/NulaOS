@@ -20,7 +20,20 @@ Regras que valem pra todos:
 | Cyberpunk 2077 | DX12 | nenhum | 1, 2, 3, FSR do jogo, 7 | — |
 | GTA IV e outros DX9 antigos | DX9 | nenhum na versão da Steam | 1, 12 (`nula-win dxvk por`) | — |
 
-No NulaOS, exemplos de opções na Steam:
+No NulaOS, o jeito mais fácil é `nula-turbo --auto %command%` em todos os jogos: ele reconhece estes pelo número da Steam e escolhe as camadas.
+
+| Jogo | Número na Steam | O que o `--auto` liga |
+|---|---|---|
+| CS2 | 730 | nula-radv |
+| Dota 2 | 570 | nula-radv |
+| Elden Ring | 1245620 | geração de quadros x2, NTSYNC, nula-radv |
+| Cyberpunk 2077 | 1091500 | FSR 900p, geração de quadros x2, NTSYNC, nula-radv |
+| Red Dead Redemption 2 | 1174180 | FSR 900p, geração de quadros x2, NTSYNC, nula-radv |
+| GTA V (Legacy e Enhanced) | 271590, 3240220 | geração de quadros x2, NTSYNC, nula-radv (só história) |
+| GTA IV | 12210 | NTSYNC, nula-radv (o Proton já usa DXVK) |
+| Baldur's Gate 3 | 1086940 | FSR 900p, geração de quadros x2, NTSYNC, nula-radv |
+
+Jogo fora da lista roda sem mudar nada. Opções na mão, se preferir:
 ```
 CS2:          nula-turbo --radv --mango %command%
 Elden Ring:   nula-turbo --gq 2 --ntsync --radv %command%

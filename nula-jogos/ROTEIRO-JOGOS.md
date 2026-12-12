@@ -82,7 +82,16 @@ Camadas extras (uma por vez, em cima da melhor W):
 | X3 | Fundo no CCX 1 | com o Discord e o navegador abertos: `nula-win fixar discord.exe --ccx 1 --prioridade abaixo` (o mesmo pro navegador) | 1% low um pouco melhor |
 | X4 | Jogo no CCX 0 | `nula-win fixar JOGO.exe --ccx 0 --esperar`, depois abra o jogo | −15 a +5%; teste só pra ver |
 | X5 | DXVK (só DX9 antigo e offline) | `nula-win dxvk por "C:\...\GTAIV.exe" C:\dxvk-2.6.x`; tirar: `nula-win dxvk tirar "C:\...\pasta"` | 0 a +50% e menos engasgo |
+| X6 | Prioridade fixa | `nula-win prioridade discord.exe abaixo` (e o navegador); tirar: `nula-win prioridade discord.exe tirar` | igual ao X3, sem precisar rodar nada |
 | T4 | NTSYNC (NulaOS) | `nula-turbo --ntsync --mango %command%` (precisa de `/dev/ntsync`) | FPS quase igual; anote o tempo de carregamento |
+
+| T5 | Perfil automático + agendador | `nula-turbo --auto --mango %command%`, depois repita com `sudo scx_lavd --performance` rodando num terminal | 1% low igual ou melhor com o scx_lavd |
+
+**Pra montar a tabela sozinho:** salve os logs com o nome da variante na frente (`W0-1.csv`, `W0-2.csv`, `C3-1.json`...) e rode:
+```
+python3 teste/comparar.py --base W0 pasta-dos-logs/*
+```
+Ele lê CSV do MangoHud e do PresentMon e JSON do CapFrameX, tira a mediana das 3 rodadas e mostra FPS médio e 1% low com % contra a base. O FPS mostrado (com geração de quadros) e a latência ainda vão à mão.
 
 Regra pra dizer se bateu a meta: **+50% no mostrado com latência até 1 quadro a mais** conta pra jogo single-player. Em jogo competitivo, só vale o desenhado (C1, C2, W6), porque geração de quadros piora a resposta.
 
@@ -119,6 +128,8 @@ Se a Vega não der conta no C3 (o "Draw FPS" mostra o mostrado menor que 2× o d
 | T2 | | | | | | | | |
 | T3 | | | | | | | | |
 | T4 | | | | | | | | |
+| T5 | | | | | | | | |
+| X6 | | | | | | | | |
 | X1 | | | | | | | | |
 | X2 | | | | | | | | |
 | X3 | | | | | | | | |

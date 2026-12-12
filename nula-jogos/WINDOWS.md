@@ -38,6 +38,7 @@ nula-win rebar                   # Resizable BAR pra RX 580 (precisa ligar na BI
 nula-win msi                     # confere se a placa usa interrupção MSI (msi ligar, se não usar)
 nula-win timer                   # Windows 11: timer global de 1 ms
 nula-win fixar discord.exe --ccx 1 --prioridade abaixo   # tira programa de fundo do caminho do jogo, só enquanto ele roda
+nula-win prioridade discord.exe abaixo   # o mesmo, mas fixo: o Windows aplica toda vez que abre (`tirar` desfaz)
 nula-win dxvk por JOGO.exe PASTA_DXVK   # DXVK 2.6.x num jogo DX9 antigo e offline; `dxvk tirar` volta
 ```
 

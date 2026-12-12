@@ -7,12 +7,35 @@
 #   --mango            MangoHud com log em ~/bench (pra medir)
 #   --ccx 0|1          prende o jogo num grupo de núcleos que divide o mesmo L3 (o 4600G tem 2)
 #   --ntsync           sincronização NTSYNC no Proton (precisa de /dev/ntsync; GE-Proton e Proton 11)
+#   --gamemode         roda pelo gamemoderun (Feral GameMode), se instalado
+#   --auto             escolhe as camadas pelo jogo da Steam (PERFIS.md); opções escritas na mão vêm depois e mandam
 # Tela: NULA_TELA=1920x1080 (padrão). Ajuste fino da geração de quadros:
 #   NULA_GQ_FLUXO=0.75 (menor = mais leve, pior imagem), NULA_GQ_LEVE=1 (modo performance)
 set -eu
+# Perfis por SteamAppId (a Steam passa essa variável pro jogo). Só camadas seguras pra cada um.
+perfil() {
+  case "$1" in
+    730)     echo "--radv" ;;                                  # CS2: competitivo, sem geração de quadros
+    570)     echo "--radv" ;;                                  # Dota 2
+    1245620) echo "--gq 2 --ntsync --radv" ;;                  # Elden Ring (trava em 60)
+    1091500) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Cyberpunk 2077
+    1174180) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Red Dead Redemption 2
+    271590|3240220) echo "--gq 2 --ntsync --radv" ;;           # GTA V (só história; o online não roda no Linux)
+    12210)   echo "--ntsync --radv" ;;                         # GTA IV (DXVK já vem no Proton)
+    1086940) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Baldur's Gate 3
+    *) echo "" ;;
+  esac
+}
+if [ "${1:-}" = "--auto" ]; then
+  shift
+  p=$(perfil "${SteamAppId:-${SteamGameId:-0}}")
+  [ -n "$p" ] && echo "nula-turbo: perfil do jogo ${SteamAppId:-${SteamGameId:-}}: $p" >&2
+  # shellcheck disable=SC2086
+  set -- $p "$@"
+fi
 tela="${NULA_TELA:-1920x1080}"
 W="${tela%x*}"; H="${tela#*x}"
-fsr=""; gq=""; radv=0; mango=0; ccx=""; ntsync=0
+fsr=""; gq=""; radv=0; mango=0; ccx=""; ntsync=0; gm=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --fsr) fsr="$2"; shift 2 ;;
@@ -21,8 +44,10 @@ while [ $# -gt 0 ]; do
     --mango) mango=1; shift ;;
     --ccx) ccx="$2"; shift 2 ;;
     --ntsync) ntsync=1; shift ;;
+    --gamemode) gm=1; shift ;;
+    --auto) echo "nula-turbo: --auto tem que ser a primeira opção" >&2; exit 2 ;;
     --) shift; break ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
@@ -59,6 +84,10 @@ if [ -n "$ccx" ]; then
     command -v taskset >/dev/null || { echo "nula-turbo: falta o taskset (util-linux)" >&2; exit 1; }
     pre="taskset -c $lista"
   fi
+fi
+if [ "$gm" = 1 ]; then
+  if command -v gamemoderun >/dev/null; then pre="$pre gamemoderun"
+  else echo "nula-turbo: gamemoderun não instalado; seguindo sem" >&2; fi
 fi
 if [ -n "$fsr" ]; then
   case "$fsr" in 900) w=1600; h=900 ;; 720) w=1280; h=720 ;; *) echo "nula-turbo: --fsr aceita 900 ou 720" >&2; exit 2 ;; esac

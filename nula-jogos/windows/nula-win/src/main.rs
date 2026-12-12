@@ -178,6 +178,25 @@ fn msi_estado(reg: &dyn Registro) -> String {
     if s.is_empty() { "não achei as placas em Enum\\PCI".into() } else { s }
 }
 
+// ---------------- prioridade fixa por .exe (o próprio Windows aplica a cada abertura) ----------------
+const IFEO: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options";
+
+/// Valores de CpuPriorityClass em PerfOptions.
+pub fn classe_ifeo(nome: &str) -> Result<Option<u32>, String> {
+    Ok(match nome {
+        "alta" => Some(3), "acima" => Some(6), "normal" => Some(2), "abaixo" => Some(5), "baixa" => Some(1), "tirar" => None,
+        _ => return Err(format!("{nome}: use alta, acima, normal, abaixo, baixa ou tirar")),
+    })
+}
+
+fn exe_valido(exe: &str) -> Result<String, String> {
+    let e = exe.trim();
+    if e.is_empty() || e.contains(['\\', '/', ':']) || !e.to_lowercase().ends_with(".exe") {
+        return Err(format!("{exe}: diga só o nome do arquivo, tipo jogo.exe (sem pasta)"));
+    }
+    Ok(e.to_string())
+}
+
 fn windows_11(reg: &dyn Registro) -> bool {
     texto(reg.ler(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber")).trim().parse::<u32>().map(|b| b >= 22000).unwrap_or(false)
 }
@@ -313,6 +332,8 @@ fn ajuda() {
   nula-win ccx                            mostra os grupos de núcleos (CCX) do processador
   nula-win fixar NOME.exe [--ccx N] [--prioridade alta|acima|normal|abaixo|baixa] [--esperar]
                                           prende um processo num CCX e/ou muda a prioridade, só enquanto ele roda
+  nula-win prioridade NOME.exe alta|acima|normal|abaixo|baixa|tirar
+                                          prioridade fixa: o Windows aplica toda vez que o programa abre (vai pro diário)
   nula-win dxvk por JOGO.exe PASTA_DXVK [--forcar]  põe o DXVK 2.6.x (que você baixou) na pasta de um jogo DX8 a DX11
   nula-win dxvk tirar PASTA_DO_JOGO       tira e devolve as DLLs originais
 
@@ -476,6 +497,17 @@ fn executar(reg: &mut dyn Registro, tar: &mut dyn Tarefas, pasta: &Path, args: &
             let g = cpu::ccx();
             Ok(g.iter().enumerate().map(|(i, m)| format!("CCX {i}: {}", cpu::mostrar_mascara(*m))).collect::<Vec<_>>().join("\n"))
         }
+        ["prioridade", exe, nivel] => (|| {
+            let exe = exe_valido(exe)?;
+            let novo = classe_ifeo(nivel)?.map(Valor::dword);
+            let chave = format!(r"{IFEO}\{exe}\PerfOptions");
+            let atual = reg.ler(Raiz::Hklm, &chave, "CpuPriorityClass");
+            if atual == novo { return Ok(format!("{exe} já está assim. Nada a fazer.")); }
+            if ensaio { return Ok(format!("ensaio: {chave}\\CpuPriorityClass {} -> {}", atual.map(|v| v.mostrar()).unwrap_or("(não tem)".into()), novo.as_ref().map(|v| v.mostrar()).unwrap_or("(apaga)".into()))); }
+            let a = [Alvo { raiz: Raiz::Hklm, chave, nome: "CpuPriorityClass".into(), novo, explica: "prioridade fixa".into() }];
+            let d = mudar(reg, pasta, "prioridade", format!("prioridade {nivel} em {exe}"), &a, None)?;
+            Ok(format!("{exe}: prioridade {nivel} a partir da próxima vez que abrir. Diário: {}. Jogo com anti-cheat pode ignorar.", d.display()))
+        })(),
         ["dxvk", "por", exe, dx] => dxvk::por(Path::new(exe), Path::new(dx), forcar, ensaio),
         ["dxvk", "tirar", pasta_jogo] => dxvk::tirar(Path::new(pasta_jogo)),
         _ => { ajuda(); return 2; }
@@ -740,5 +772,21 @@ mod testes {
         assert_eq!(m.ler(Raiz::Hklm, KERNEL, "GlobalTimerResolutionRequests"), None);
         m.escrever(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", &Valor::sz("19045")).unwrap();
         assert_eq!(executar(&mut m, &mut t, &d, &a(&["timer"])), 1, "Windows 10 não tem");
+    }
+
+    #[test]
+    fn prioridade_fixa_grava_e_desfaz() {
+        let d = pasta();
+        let mut m = pc_falso();
+        let mut t = tarefas_falsas();
+        let k = format!(r"{IFEO}\discord.exe\PerfOptions");
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["prioridade", "discord.exe", "abaixo"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, "CpuPriorityClass"), Some(Valor::dword(5)));
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["prioridade", "C:\\x\\discord.exe", "alta"])), 1, "só o nome");
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["prioridade", "discord.exe", "tempo-real"])), 1);
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["prioridade", "discord.exe", "tirar"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, "CpuPriorityClass"), None);
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["desfazer", "tudo"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, "CpuPriorityClass"), None, "volta pro que era antes de tudo");
     }
 }

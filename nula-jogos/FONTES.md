@@ -36,6 +36,9 @@
 - GamingOnLinux (14 jul 2025): GE-Proton 10-9 com NTSYNC via `PROTON_USE_NTSYNC=1`, precisa de `/dev/ntsync`. Proton 11.0 da Valve saiu em 7 jul 2026 com NTSYNC (comss.ru, 8 jul 2026).
 - Fórum do CachyOS (abr 2025): NTSYNC x fsync em 5 jogos; FPS quase igual, carregamento bem mais rápido no The Last of Us, fsync um pouco melhor no Indiana Jones.
 
+- Microsoft Q&A, "How to Permanently Set Priority Processes Using Registry Editor" (atualizado em 8 jul 2025): chave `Image File Execution Options\NOME.exe\PerfOptions`, valor `CpuPriorityClass` (3 alta, 6 acima, 2 normal, 5 abaixo, 1 baixa).
+- Phoronix (18 abr 2024): Igalia mostrou o scx_lavd igual ou melhor que o agendador padrão em FPS médio e 1% low. Wiki do CachyOS (sched-ext): `scx_lavd --performance` é o modo de jogo; Ctrl+C volta ao padrão.
+
 ## Linux
 - Kernel, GPU Power/Thermal Controls (https://docs.kernel.org/gpu/amdgpu/thermal.html): `pp_od_clk_voltage` (comandos `s`, `c`, `r`) e `amdgpu.ppfeaturemask`.
 - Mesa 26.3 (9 nov 2026): `VK_AMD_anti_lag` no RADV e melhorias pra GCN antiga. Mesa 26.3.2 saiu em 9 dez 2026.
