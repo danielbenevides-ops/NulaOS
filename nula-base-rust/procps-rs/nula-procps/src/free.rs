@@ -133,29 +133,31 @@ fn strtol_or_err(s: &[u8], what: &str) -> i64 {
 }
 
 #[derive(Default)]
-struct Mem {
-    total: u64,
-    free: u64,
-    avail: u64,
-    buffers: u64,
-    cached: u64,
-    srecl: u64,
-    shmem: u64,
-    swap_total: u64,
-    swap_free: u64,
-    low_total: u64,
-    low_free: u64,
-    high_total: u64,
-    high_free: u64,
-    commit_limit: u64,
-    committed: u64,
-    used: u64,
-    high_used: u64,
-    low_used: u64,
-    swap_used: u64,
+pub(crate) struct Mem {
+    pub(crate) total: u64,
+    pub(crate) free: u64,
+    pub(crate) avail: u64,
+    pub(crate) buffers: u64,
+    pub(crate) cached: u64,
+    pub(crate) srecl: u64,
+    pub(crate) shmem: u64,
+    pub(crate) swap_total: u64,
+    pub(crate) swap_free: u64,
+    pub(crate) low_total: u64,
+    pub(crate) low_free: u64,
+    pub(crate) high_total: u64,
+    pub(crate) high_free: u64,
+    pub(crate) commit_limit: u64,
+    pub(crate) committed: u64,
+    pub(crate) used: u64,
+    pub(crate) high_used: u64,
+    pub(crate) low_used: u64,
+    pub(crate) swap_used: u64,
+    pub(crate) active: u64,
+    pub(crate) inactive: u64,
 }
 
-fn read_meminfo() -> Mem {
+pub(crate) fn read_meminfo() -> Mem {
     let mut m = Mem::default();
     let d = proc::read_file(b"/proc/meminfo", 64 * 1024).unwrap_or_default();
     for line in d.split(|&c| c == b'\n') {
@@ -182,6 +184,8 @@ fn read_meminfo() -> Mem {
             b"HighFree" => m.high_free = v,
             b"CommitLimit" => m.commit_limit = v,
             b"Committed_AS" => m.committed = v,
+            b"Active" => m.active = v,
+            b"Inactive" => m.inactive = v,
             _ => {}
         }
     }

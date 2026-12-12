@@ -1,10 +1,12 @@
-//! nula-procps: pgrep, free e uptime num binário só (escolhido pelo nome com que é chamado).
+//! nula-procps: pgrep, free, uptime, vmstat e pwdx num binário só (escolhido pelo nome com que é chamado).
 
 mod free;
 mod getopt;
 mod pgrep;
+mod pwdx;
 mod proc;
 mod uptime;
+mod vmstat;
 
 use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
@@ -30,6 +32,10 @@ fn main() {
         1
     } else if base.contains("free") {
         free::main(args)
+    } else if base.contains("vmstat") {
+        vmstat::main(args)
+    } else if base.contains("pwdx") {
+        pwdx::main(args)
     } else if base.contains("uptime") {
         uptime::main(args)
     } else {
