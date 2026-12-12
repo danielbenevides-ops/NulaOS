@@ -37,6 +37,14 @@ Arquivos:
 
 Por que vale subir pro 26.3: o RADV ganhou `VK_AMD_anti_lag` (menos atraso de entrada, Mesa 26.3, nov 2026) e correções de estabilidade pra Polaris.
 
+## 1b. nula-turbo (camadas de FPS por jogo)
+
+`linux/nula-turbo/nula-turbo`: liga, só naquele jogo, o upscaling FSR do gamescope (`--fsr 900|720`), a geração de quadros do lsfg-vk (`--gq 2|3`), o nula-radv (`--radv`) e o log do MangoHud (`--mango`). Exemplo na Steam:
+```
+nula-turbo --fsr 900 --gq 2 --radv %command%
+```
+Quanto cada um vale e o que custa em latência: `META-50.md`. Pra voltar, é só tirar das opções do jogo.
+
 ## 2. Cache de shader
 
 O `nula-radv` já põe `MESA_SHADER_CACHE_MAX_SIZE=10G` (o padrão é 1G). Isso evita recompilar depois de jogar muitos jogos. Pra jogos da Steam, deixe o "Shader Pre-Caching" ligado também.

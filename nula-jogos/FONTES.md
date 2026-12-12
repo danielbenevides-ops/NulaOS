@@ -3,16 +3,28 @@
 ## Drivers da comunidade
 - R-ID, projeto no SourceForge (https://sourceforge.net/projects/r-id/): última atualização em 10 mar 2025, arquivo "WHQL-R-ID-Software-Hybrid-25.3.1-R2" (741,9 MB), com FlexArch, troca de MiniPort e Kernel Toolbox. As notas de versão do blog com AFMF e HyprRX são de dez 2023. Não confirmei como ele assina o driver.
 - Página do Amernime no SourceForge: aponta pro mesmo arquivo do R-ID.
+- Blog do R-ID no SourceForge: lista de recursos (DXNAVI, FlexArch, perfis de MiniPort, HyprRX, correção do pacote AFMF, Chill/FRTC, correção de FreeSync, menu de ajustes, Mantle, nitidez em segunda GPU, SmartAlloc, patch de BDCode) e a nota "Updated Cross-Link Signature" de 1 dez 2023. Nenhuma menção a modo de teste.
 - NimeZ: a última novidade que achei é a 22.7.1, de 2022 (supressão de ruído em placas pré-RDNA).
 
 ## AMD oficial
 - Notas de versão do Adrenalin pra Polaris/Vega: 26.5.2 (21 mai 2026, correção de travamento no Apex) e 26.12.1 (3 dez 2026, versão 23.19.27.06, correção de escrita no SSD em repouso). Polaris está em modo manutenção desde 2023.
 - AFMF exige RX 6000 ou mais nova; RSR exige RX 5000 ou mais nova (PC Gamer, 2022).
 
+- AMD, artigo GPU-KB99: o erro 99 do instalador é pacote sem assinatura válida, e a AMD sugere desligar a verificação de assinatura só temporariamente.
+- AMD, FAQ do Curve Optimizer (PDF): só Ryzen 5000 de mesa e Threadripper PRO 5000WX. O 4600G (Renoir) fica de fora.
+
 ## Ajustes de registro
 - Microsoft, Multimedia Class Scheduler Service (https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service): `SystemResponsiveness` e a chave `Tasks\Games`.
 - imribiy/amd-gpu-tweaks, `amd-dwords.bat` (https://github.com/imribiy/amd-gpu-tweaks), atualizado em 27 fev 2026: origem das chaves da placa (ULPS, deep sleep, power gating).
 - Fórum TechPowerUp: relatos de que o ajuste de MPO (`OverlayTestMode`) não faz efeito no Windows 11 há cerca de um ano. Por isso ficou de fora.
+
+- Wiki do ReBarUEFI (GitHub, xCuri0/ReBarUEFI): chaves `KMD_EnableReBarForLegacyASIC`, `KMD_RebarControlMode` e `KMD_RebarControlSupport` pra Polaris, e o limite de BAR em placas de 4 GB.
+
+## Geração de quadros e upscaling
+- Guia de GPU dupla do Lossless Scaling (sageinfinity, abr 2025): monitor na GPU secundária, "Preferred GPU", cópia de quadros custa de 3 a 5 ms, PCIe 3.0 x4 aguenta 1080p.
+- Tom's Hardware (27 jan 2025): teste do LSFG 3 e da latência a mais.
+- GameGPU: Vega 8 de notebook segura o LSFG até cerca de 220 fps mostrados (26 nov 2026); teste com Vega 7 (4 jul 2026).
+- lsfg-vk 2.0 (7 set 2026) e a documentação em lsfg-vk.dev: variáveis `LSFGVK_*`, Vulkan 1.2, GPU dupla ainda em andamento, precisa do Lossless Scaling comprado na Steam.
 
 ## Linux
 - Kernel, GPU Power/Thermal Controls (https://docs.kernel.org/gpu/amdgpu/thermal.html): `pp_od_clk_voltage` (comandos `s`, `c`, `r`) e `amdgpu.ppfeaturemask`.
@@ -20,4 +32,5 @@
 - Phoronix (6 out 2026): correções de confiabilidade no CTS pra Polaris no 26.3-devel.
 
 ## Medições minhas
+- Assinatura de pacote de driver: o pacote ViGEmBus assinado pela Microsoft (tirado do pacote vgamepad no PyPI). O hash do INF está no .cat; o hash Authenticode do .sys calculado pelo nula-win bate com o do osslsigncode; com uma linha do INF mudada, ele sai do catálogo.
 - Comparação do tempo de compilação de shaders: `bench/comparar.sh` com `bench/radv-compila.c`, na Polaris simulada (`RADV_FORCE_FAMILY=polaris10`) num container sem GPU. 16 pipelines que o treino não viu, 15 repetições de 21 rodadas, mediana.

@@ -16,6 +16,8 @@ Tudo aqui roda em modo usuário e dá pra desfazer. Nada mexe no kernel, nada de
 | **R-ID Hybrid** | 25.3.1-R2 | último no SourceForge em 10 mar 2025 | Só se quiser testar. Separa driver do APU e da RX 580 (FlexArch). |
 | NimeZ | 22.7.1 | 2022 | Antigo demais. Não vale. |
 
+Pra adaptar o oficial e deixar ele melhor que o R-ID sem quebrar a assinatura, veja `DRIVER-NULA.md` (`nula-win driver conferir` e `nula-win driver depois`).
+
 **Regra de segurança:** se um instalador da comunidade pedir modo de teste, desligar a assinatura ou desligar o Secure Boot, **não use**. Volte pro oficial.
 
 Pra trocar de driver com volta garantida: crie um ponto de restauração, rode o DDU em modo seguro e instale o outro driver. Guarde o instalador do oficial 26.12.1 numa pasta antes de começar.
@@ -30,6 +32,9 @@ nula-win aplicar seguro --ensaio # simula e mostra cada valor antigo -> novo
 nula-win aplicar seguro          # aplica
 nula-win desfazer                # volta o último aplicar
 nula-win desfazer tudo           # volta todos, do mais novo pro mais velho
+nula-win driver conferir ARQ     # confere o instalador da AMD (assinatura, INF intacto, se cobre tuas placas)
+nula-win driver depois forte     # depois de instalar: desliga tarefas AMD de fundo + aplica o nível
+nula-win rebar                   # Resizable BAR pra RX 580 (precisa ligar na BIOS também)
 ```
 
 O que cada nível faz:
@@ -74,6 +79,8 @@ Trocar os timings na BIOS da placa (Polaris Bios Editor + amdvbflash) **pode dei
 Eu não incluí ferramenta pra isso. Fica como opção documentada, não recomendada.
 
 ## 5. Contrapartidas pro que a RX 580 não tem oficialmente
+
+O caminho principal pra meta de +50% está em `META-50.md`: geração de quadros na Vega do 4600G, com a RX 580 só desenhando o jogo.
 
 - **AFMF (geração de quadros do driver):** é só para RX 6000 ou mais nova. Contrapartidas:
   - FSR 3 frame gen via **OptiScaler**, em jogos que já têm DLSS/FSR/XeSS e não têm anti-cheat. Não confirmei se roda bem na Polaris; teste caso a caso.

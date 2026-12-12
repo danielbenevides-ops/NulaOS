@@ -7,6 +7,10 @@ O que dá pra tirar a mais da RX 580 e do Ryzen 5 4600G em jogos, no Windows 11 
 | Parte | O que faz | Ganho | Medido ou estimado |
 |---|---|---|---|
 | `windows/bin/nula-win.exe` | Ajustes de registro em 3 níveis, com diário e `desfazer` | 0 a 5% no 1% low | Estimado (não rodei no Windows) |
+| `nula-win driver` / `rebar` | Confere o instalador oficial da AMD, corta as tarefas de fundo e liga o ReBar, sem quebrar a assinatura | ReBar de −5 a +10%; o resto é menos coisa de fundo | Estimado. A conferência de assinatura foi testada num pacote assinado real |
+| `linux/nula-turbo/nula-turbo` | FSR do gamescope, geração de quadros (lsfg-vk), nula-radv e MangoHud por jogo | Ver `META-50.md` | Estimado |
+| `DRIVER-NULA.md` | Driver de 3 dez adaptado, comparado com o R-ID | — | — |
+| `META-50.md` | Camadas pra chegar a +50%, com ganho de cada uma | — | Estimado, com fonte |
 | Undervolt (Windows e Linux) | Menos tensão na RX 580 | Menos calor e watts; FPS igual ou um pouco maior | Estimado |
 | `linux/pacote/mesa-radv-nula-*.xbps` | Driver Vulkan com PGO, opt-in por jogo | Compila shaders 7,6% mais rápido: menos engasgo na 1ª vez | **Medido** sem GPU (Polaris simulada) |
 | `linux/srcpkgs/mesa-radv-nula/` | Receita xbps-src pro Mesa 26.3.2 com PGO | Igual ao de cima, mais o anti-lag do 26.3 | Não rodada no xbps-src real |
@@ -15,18 +19,24 @@ O que dá pra tirar a mais da RX 580 e do Ryzen 5 4600G em jogos, no Windows 11 
 Guias:
 - `WINDOWS.md`: qual driver usar, nula-win, undervolt, timings da memória e por que não tem driver de kernel próprio.
 - `LINUX.md`: nula-radv, ppfeaturemask, undervolt.
+- `DRIVER-NULA.md`: o driver oficial adaptado, o que fica melhor que o R-ID e o que não dá.
+- `META-50.md`: a conta da meta de +50%, separando FPS desenhado, mostrado e latência.
 - `FONTES.md`: de onde veio cada coisa, com datas.
 
 ## Resumo honesto
 
 - Os drivers da comunidade estão parados: o R-ID desde mar 2025, o NimeZ desde 2022. O oficial da AMD pra Polaris saiu em 3 dez 2026.
 - Um driver de kernel próprio não carrega no Windows 11 sem assinatura da Microsoft. O jeito de contornar quebra os anti-cheats. A contrapartida é o `nula-win`, em modo usuário, que faz a parte útil dos drivers da comunidade (os ajustes) e volta atrás com um comando.
-- Nada disso muda muito o FPS médio, porque a RX 580 é o limite. O ganho real está no 1% low, nos engasgos e no calor. **FPS só dá pra medir no teu PC**, com o `ROTEIRO-JOGOS.md`.
+- Driver e registro sozinhos mudam pouco o FPS médio, porque a RX 580 é o limite. O ganho deles está no 1% low, nos engasgos e no calor.
+- Os +50% vêm de empilhar camadas: upscaling (FSR) pro FPS desenhado e geração de quadros na Vega do 4600G pro FPS mostrado. Está tudo em `META-50.md`.
+- **FPS só dá pra medir no teu PC**, com o `ROTEIRO-JOGOS.md`.
 
 ## Como foi testado aqui
 
-- `nula-win`: 9 testes automáticos num registro de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia). Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
+- `nula-win`: 18 testes automáticos num registro e num agendador de tarefas de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia, corte de tarefas, ReBar, conferência de INF e catálogo). O hash de assinatura (Authenticode) bateu com o do osslsigncode num driver assinado pela Microsoft, e mudar uma linha do INF fez ele sair do catálogo, como esperado. Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
 - `mesa-radv-nula`: compilado, empacotado, extraído de novo e testado com 16 pipelines (0 falhas).
 - Medições de PGO: ver `FONTES.md`.
+
+`nula-win.exe`: 518.144 bytes, sha256 `2ffb9bd259f878a64ae502add188afc5e0b85fc17a8bf055d884a30a750d0298`.
 
 Compilar o nula-win de novo: `cd windows/nula-win && cargo build --release --target x86_64-pc-windows-gnu`.

@@ -3,6 +3,7 @@
 //! Formato texto, uma linha por valor, pra dar pra ler e consertar à mão:
 //!   V <raiz>\t<chave>\t<nome>\t<existia 0|1>\t<tipo>\t<hex>
 //!   P <guid do plano de energia antigo>
+//!   T <tarefa agendada>\t<estava ligada 0|1>
 
 use crate::registro::{Raiz, Valor};
 use std::io::Write;
@@ -14,7 +15,7 @@ pub const CABECALHO: &str = "NULA-WIN DIARIO 1";
 pub struct Antigo { pub raiz: Raiz, pub chave: String, pub nome: String, pub valor: Option<Valor> }
 
 #[derive(Default, Debug)]
-pub struct Diario { pub descricao: String, pub valores: Vec<Antigo>, pub plano: Option<String> }
+pub struct Diario { pub descricao: String, pub valores: Vec<Antigo>, pub plano: Option<String>, pub tarefas: Vec<(String, bool)> }
 
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 fn de_hex(s: &str) -> Option<Vec<u8>> {
@@ -30,6 +31,7 @@ impl Diario {
             s += &format!("V {}\t{}\t{}\t{ex}\t{tipo}\t{h}\n", a.raiz.nome(), a.chave, a.nome);
         }
         if let Some(p) = &self.plano { s += &format!("P {p}\n"); }
+        for (t, ligada) in &self.tarefas { s += &format!("T {t}\t{}\n", *ligada as u8); }
         s
     }
     pub fn ler_texto(t: &str) -> Result<Diario, String> {
@@ -39,6 +41,11 @@ impl Diario {
         for (i, linha) in l.enumerate() {
             if let Some(c) = linha.strip_prefix("# ") { d.descricao = c.to_string(); continue; }
             if let Some(p) = linha.strip_prefix("P ") { d.plano = Some(p.trim().to_string()); continue; }
+            if let Some(t) = linha.strip_prefix("T ") {
+                let (nome, l) = t.rsplit_once('\t').ok_or_else(|| format!("linha {} do diário estragada", i + 2))?;
+                d.tarefas.push((nome.to_string(), l == "1"));
+                continue;
+            }
             let Some(r) = linha.strip_prefix("V ") else { continue };
             let p: Vec<&str> = r.split('\t').collect();
             let ruim = || format!("linha {} do diário estragada", i + 2);

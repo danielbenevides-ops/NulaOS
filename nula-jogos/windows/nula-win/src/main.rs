@@ -3,12 +3,16 @@
 
 mod ajustes;
 mod diario;
+mod hash;
+mod pacote;
 mod registro;
+mod tarefas;
 
 use ajustes::{Nivel, Onde};
 use diario::{Antigo, Diario};
 use registro::{Raiz, Registro, Valor, REG_BINARY};
 use std::path::{Path, PathBuf};
+use tarefas::Tarefas;
 
 const AMD: &str = "Advanced Micro Devices, Inc.";
 const PPT: &str = "PP_PhmSoftPowerPlayTable";
@@ -82,7 +86,7 @@ fn mudar(reg: &mut dyn Registro, pasta: &Path, tipo: &str, descricao: String, al
     for a in alvos {
         let r = match &a.novo { Some(v) => reg.escrever(a.raiz, &a.chave, &a.nome, v), None => reg.apagar(a.raiz, &a.chave, &a.nome) };
         if let Err(e) = r {
-            let _ = desfazer_arquivo(reg, &arq, None);
+            let _ = desfazer_arquivo(reg, &mut tarefas::Memoria::default(), &arq, None);
             return Err(format!("falhou em {}\\{}\\{}: {e}. Desfiz o que já tinha mudado.", a.raiz.nome(), a.chave, a.nome));
         }
     }
@@ -93,7 +97,7 @@ fn mudar(reg: &mut dyn Registro, pasta: &Path, tipo: &str, descricao: String, al
 }
 
 /// Devolve tudo que um diário registrou, na ordem contrária. Renomeia pra .desfeito se deu tudo certo.
-pub fn desfazer_arquivo(reg: &mut dyn Registro, arq: &Path, volta_plano: Option<&dyn Fn(&str) -> bool>) -> Result<usize, String> {
+pub fn desfazer_arquivo(reg: &mut dyn Registro, tar: &mut dyn Tarefas, arq: &Path, volta_plano: Option<&dyn Fn(&str) -> bool>) -> Result<usize, String> {
     let t = std::fs::read_to_string(arq).map_err(|e| format!("não li {}: {e}", arq.display()))?;
     let d = Diario::ler_texto(&t)?;
     let mut falhas = Vec::new();
@@ -102,9 +106,12 @@ pub fn desfazer_arquivo(reg: &mut dyn Registro, arq: &Path, volta_plano: Option<
         if let Err(e) = r { falhas.push(format!("{}\\{}\\{}: {e}", a.raiz.nome(), a.chave, a.nome)); }
     }
     if let (Some(p), Some(f)) = (&d.plano, volta_plano) { if !f(p) { falhas.push(format!("plano de energia {p}")); } }
+    for (t, ligada) in d.tarefas.iter().rev() {
+        if !tar.definir(t, *ligada) { falhas.push(format!("tarefa {t}")); }
+    }
     if !falhas.is_empty() { return Err(format!("não voltei {} itens:\n  {}", falhas.len(), falhas.join("\n  "))); }
     let _ = std::fs::rename(arq, arq.with_extension("desfeito"));
-    Ok(d.valores.len())
+    Ok(d.valores.len() + d.tarefas.len())
 }
 
 // ---------------- plano de energia (powercfg) ----------------
@@ -130,6 +137,123 @@ pub fn achar_guid(s: &str) -> Option<String> {
     None
 }
 
+
+// ---------------- ReBar (Resizable BAR) em placa "antiga" ----------------
+pub const REBAR: [&str; 3] = ["KMD_EnableReBarForLegacyASIC", "KMD_RebarControlMode", "KMD_RebarControlSupport"];
+
+fn alvos_rebar(p: &Placa) -> Vec<Alvo> {
+    REBAR.iter().map(|n| Alvo { raiz: Raiz::Hklm, chave: chave_placa(p), nome: n.to_string(), novo: Some(Valor::dword(1)),
+                                explica: "libera o Resizable BAR no driver pra Polaris".into() }).collect()
+}
+
+// ---------------- tarefas AMD em segundo plano ----------------
+fn enxugar(tar: &mut dyn Tarefas, pasta: &Path, ensaio: bool) -> Result<String, String> {
+    let alvo: Vec<(String, &str)> = tar.listar().into_iter().filter(|(_, l)| *l)
+        .filter_map(|(n, _)| tarefas::motivo(&n).map(|m| (n, m))).collect();
+    if alvo.is_empty() { return Ok("nenhuma tarefa AMD de fundo pra desligar (ou já estão desligadas).".into()); }
+    for (n, m) in &alvo { println!("  desligar {n}   ({m})"); }
+    if ensaio { return Ok("ensaio: nada foi mudado".into()); }
+    let d = Diario { descricao: format!("enxugar: desliga {} tarefas AMD", alvo.len()),
+                     tarefas: alvo.iter().map(|(n, _)| (n.clone(), true)).collect(), ..Default::default() };
+    let arq = novo_diario(pasta, "enxugar").map_err(|e| format!("diário: {e}"))?;
+    d.gravar(&arq).map_err(|e| format!("diário: {e}"))?;
+    for (i, (n, _)) in alvo.iter().enumerate() {
+        if !tar.definir(n, false) {
+            for (v, _) in alvo[..i].iter() { tar.definir(v, true); }
+            let _ = std::fs::rename(&arq, arq.with_extension("desfeito"));
+            return Err(format!("não consegui desligar {n} (terminal de administrador?). Liguei de volta as que já tinha desligado."));
+        }
+    }
+    Ok(format!("{} tarefas desligadas. Diário: {}. Pra voltar: nula-win desfazer", alvo.len(), arq.display()))
+}
+
+// ---------------- conferir o pacote de driver ----------------
+fn assinatura(arq: &Path) -> String {
+    if !cfg!(windows) { return "não conferida (só dá no Windows)".into(); }
+    let cmd = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s = Get-AuthenticodeSignature -LiteralPath '{}'; $s.Status.ToString() + '|' + $s.SignerCertificate.Subject",
+                      arq.display().to_string().replace('\'', "''"));
+    match std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &cmd]).output() {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        Err(e) => format!("não consegui rodar o PowerShell: {e}"),
+    }
+}
+
+fn sete_zip() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = ["ProgramFiles", "ProgramFiles(x86)"].iter()
+        .filter_map(|v| std::env::var_os(v)).map(|p| PathBuf::from(p).join("7-Zip").join("7z.exe")).collect();
+    c.push(PathBuf::from("7z"));
+    c.into_iter().find(|p| std::process::Command::new(p).arg("i").stdout(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false))
+}
+
+/// IDs PCI das placas AMD do PC, como o Windows guardou (MatchingDeviceId).
+fn ids_do_pc(reg: &dyn Registro) -> Vec<(String, String)> {
+    placas(reg).into_iter().filter_map(|p| {
+        let id = texto(reg.ler(Raiz::Hklm, &chave_placa(&p), "MatchingDeviceId")).to_uppercase();
+        let dev = id.split("DEV_").nth(1)?.get(0..4)?.to_string();
+        Some((p.desc, dev))
+    }).collect()
+}
+
+fn driver_conferir(reg: &dyn Registro, caminho: &Path) -> Result<String, String> {
+    let pasta = if caminho.is_file() {
+        let a = assinatura(caminho);
+        println!("instalador: {}\n  assinatura: {a}", caminho.display());
+        if cfg!(windows) && !(a.starts_with("Valid|") && a.contains("Advanced Micro Devices")) {
+            return Err("o instalador não tem assinatura válida da AMD. Não use: baixe de novo do site da AMD.".into());
+        }
+        let destino = caminho.with_extension("nula");
+        let z = sete_zip().ok_or("preciso do 7-Zip pra abrir o instalador. Ou rode o instalador da AMD: ele extrai sozinho em C:\\AMD; aí aponte pra essa pasta.")?;
+        println!("extraindo com 7-Zip em {} ...", destino.display());
+        let ok = std::process::Command::new(z).arg("x").arg("-y").arg(format!("-o{}", destino.display())).arg(caminho)
+            .stdout(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+        if !ok { return Err("o 7-Zip não conseguiu extrair. Rode o instalador da AMD (ele extrai em C:\\AMD) e aponte pra essa pasta.".into()); }
+        destino
+    } else if caminho.is_dir() { caminho.to_path_buf() } else { return Err(format!("{} não existe", caminho.display())); };
+
+    let mut infs = Vec::new();
+    pacote::todos(&pasta, "inf", &mut infs);
+    let pc = ids_do_pc(reg);
+    let mut cobertos: Vec<String> = Vec::new();
+    let mut quebrados = 0;
+    let mut video = 0;
+    println!("\nINF de vídeo da AMD:");
+    for inf in &infs {
+        let c = pacote::conferir_inf(inf);
+        if !pacote::e_video_amd(&c.dados) { continue; }
+        video += 1;
+        let rel = inf.strip_prefix(&pasta).unwrap_or(inf).display();
+        let meus: Vec<&str> = pacote::CONHECIDOS.iter().filter(|(d, _)| c.dados.dispositivos.iter().any(|x| x == d)).map(|(_, n)| *n).collect();
+        println!("  {rel}  versão {}  ({} placas)", c.dados.versao, c.dados.dispositivos.len());
+        if !meus.is_empty() { println!("    cobre: {}", meus.join(", ")); }
+        for (desc, dev) in &pc { if c.dados.dispositivos.contains(dev) { cobertos.push(format!("{desc} (DEV_{dev}) -> {rel}")); } }
+        match &c.catalogo {
+            None => { println!("    catálogo: NÃO ACHEI. Pacote sem assinatura."); quebrados += 1; }
+            Some(cat) => {
+                println!("    catálogo {}: INF {}; {} arquivos batem{}", cat.file_name().unwrap().to_string_lossy(),
+                         if c.inf_ok { "intacto" } else { "MEXIDO (fora do catálogo)" }, c.arquivos_ok,
+                         if c.fora.is_empty() { String::new() } else { format!(", {} fora: {}", c.fora.len(), c.fora.iter().take(5).cloned().collect::<Vec<_>>().join(", ")) });
+                if cfg!(windows) { println!("    assinatura do catálogo: {}", assinatura(cat)); }
+                if !c.inf_ok { quebrados += 1; }
+            }
+        }
+    }
+    if video == 0 { return Err(format!("não achei INF de vídeo da AMD em {}", pasta.display())); }
+    println!("\nteu PC:");
+    if pc.is_empty() { println!("  (não li as placas: rode no PC com driver AMD instalado)"); }
+    for x in &cobertos { println!("  ✓ {x}"); }
+    for (desc, dev) in &pc { if !cobertos.iter().any(|c| c.contains(&format!("DEV_{dev}"))) { println!("  ✗ {desc} (DEV_{dev}) NÃO está em nenhum INF deste pacote"); } }
+    let comps = pacote::componentes(&pasta);
+    if !comps.is_empty() {
+        println!("\ncomponentes do instalador:");
+        for c in &comps { println!("  {c}{}", pacote::dispensavel(c).map(|m| format!("   <- {m}, dá pra cortar depois de instalar")).unwrap_or_default()); }
+    }
+    Ok(if quebrados > 0 {
+        format!("ATENÇÃO: {quebrados} INF fora do catálogo. Esse pacote foi mexido: o Windows só instala com a checagem de assinatura desligada. Não recomendo.")
+    } else {
+        "pacote intacto: a assinatura vale. Pode instalar normal (Setup.exe, opção Mínima), depois rode `nula-win driver depois`.".into()
+    })
+}
+
 // ---------------- comandos ----------------
 fn ajuda() {
     println!("nula-win 0.1: ajustes de jogo pra RX 580 no Windows, com volta atrás.
@@ -143,6 +267,10 @@ fn ajuda() {
   nula-win ppt salvar ARQ                 copia a tabela de energia da placa (a do MorePowerTool) pra um arquivo
   nula-win ppt voltar ARQ                 põe de volta uma tabela salva
   nula-win ppt fabrica                    apaga a tabela do registro: a placa volta pra da BIOS dela
+  nula-win rebar                          libera o Resizable BAR pra RX 580 no driver (precisa ligar na BIOS também)
+  nula-win driver conferir INSTALADOR|PASTA  confere o pacote AMD: assinatura, INF intacto, se cobre tuas placas
+  nula-win driver enxugar                 desliga as tarefas AMD de fundo (telemetria, atualizador, Link, ReLive)
+  nula-win driver depois [nível]          depois de instalar: enxugar + aplicar o nível (padrão: seguro)
 
 Precisa de terminal de administrador pra mudar. Reinicie o PC depois de aplicar ou desfazer:
 os valores da placa só são lidos quando o driver sobe. Diários ficam em %ProgramData%\\NulaWin.");
@@ -171,7 +299,7 @@ fn checar(reg: &dyn Registro, pasta: &Path, forcada: Option<&str>) -> i32 {
     0
 }
 
-fn executar(reg: &mut dyn Registro, pasta: &Path, args: &[String]) -> i32 {
+fn executar(reg: &mut dyn Registro, tar: &mut dyn Tarefas, pasta: &Path, args: &[String]) -> i32 {
     let mut forcada: Option<String> = None;
     let mut ensaio = false;
     let mut resto = Vec::new();
@@ -216,7 +344,7 @@ fn executar(reg: &mut dyn Registro, pasta: &Path, args: &[String]) -> i32 {
             let tudo = r.len() == 2;
             let mut n = 0;
             while let Some(d) = diario::ativo(pasta) {
-                let k = desfazer_arquivo(reg, &d, Some(&plano_trocar))?;
+                let k = desfazer_arquivo(reg, tar, &d, Some(&plano_trocar))?;
                 println!("desfeito: {} ({k} valores)", d.display());
                 n += 1;
                 if !tudo { break; }
@@ -243,6 +371,27 @@ fn executar(reg: &mut dyn Registro, pasta: &Path, args: &[String]) -> i32 {
             let d = mudar(reg, pasta, "ppt-fabrica", format!("ppt fabrica na placa {}", p.sub), &a, None)?;
             Ok(format!("tabela apagada (a de antes está no diário {}). Reinicie o PC.", d.display()))
         })(),
+        ["rebar"] | ["rebar", "ligar"] => (|| {
+            let p = placa()?;
+            let a = alvos_rebar(&p);
+            if ensaio { for x in &a { println!("{} -> 1", x.nome); } return Ok("ensaio: nada foi gravado".into()); }
+            let d = mudar(reg, pasta, "rebar", format!("rebar na placa {} ({})", p.sub, p.desc), &a, None)?;
+            Ok(format!("ReBar liberado no driver. Diário: {}.\nNa BIOS: ligue Above 4G Decoding e Re-Size BAR, CSM desligado. Reinicie.\nConfira no GPU-Z (Resizable BAR: Enabled). Placa de 4 GB: se jogos quebrarem, `nula-win desfazer`.", d.display()))
+        })(),
+        ["driver", "conferir", c] => driver_conferir(reg, Path::new(c)),
+        ["driver", "enxugar"] => enxugar(tar, pasta, ensaio),
+        ["driver", "depois"] | ["driver", "depois", _] => (|| {
+            let nivel = match r.get(2) { None => Nivel::Seguro, Some(s) => Nivel::de(s).ok_or(format!("nível {s} não existe (seguro, forte, extremo)"))? };
+            let m1 = enxugar(tar, pasta, ensaio)?;
+            println!("{m1}");
+            let p = placa()?;
+            let a = alvos(nivel, &p);
+            if ensaio { return Ok(format!("ensaio: aplicaria {} ajustes do nível {}", a.len(), nivel.nome())); }
+            let atual = plano_atual; let trocar = plano_trocar;
+            let plano: Option<(&dyn Fn() -> Option<String>, &dyn Fn(&str) -> bool)> = if nivel >= Nivel::Forte { Some((&atual, &trocar)) } else { None };
+            let arq = mudar(reg, pasta, &format!("aplicar-{}", nivel.nome()), format!("aplicar {} na placa {} ({})", nivel.nome(), p.sub, p.desc), &a, plano)?;
+            Ok(format!("nível {} aplicado ({} ajustes). Diário: {}\nReinicie o PC. Pra voltar tudo: nula-win desfazer tudo", nivel.nome(), a.len(), arq.display()))
+        })(),
         _ => { ajuda(); return 2; }
     };
     match res { Ok(m) => { println!("{m}"); 0 } Err(e) => { eprintln!("erro: {e}"); 1 } }
@@ -252,11 +401,11 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let pasta = std::env::var_os("NULA_WIN_DIARIOS").map(PathBuf::from).unwrap_or_else(diario::pasta);
     #[cfg(windows)]
-    let code = executar(&mut registro::Windows, &pasta, &args);
+    let code = executar(&mut registro::Windows, &mut tarefas::Windows, &pasta, &args);
     #[cfg(not(windows))]
     let code = {
         eprintln!("(fora do Windows: usando um registro de mentira com uma RX 580 e a integrada do 4600G)");
-        executar(&mut testes_apoio::pc_falso(), &pasta, &args)
+        executar(&mut testes_apoio::pc_falso(), &mut testes_apoio::tarefas_falsas(), &pasta, &args)
     };
     std::process::exit(code);
 }
@@ -277,8 +426,14 @@ mod testes_apoio {
         }
         m.escrever(Raiz::Hklm, &format!(r"{c}\Properties"), "x", &Valor::dword(0)).unwrap();
         m.escrever(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", &Valor::dword(20)).unwrap();
+        m.escrever(Raiz::Hklm, &format!(r"{c}\0000"), "MatchingDeviceId", &Valor::sz("pci\\ven_1002&dev_1636&rev_c9")).unwrap();
+        m.escrever(Raiz::Hklm, &format!(r"{c}\0001"), "MatchingDeviceId", &Valor::sz("pci\\ven_1002&dev_67df&rev_e7")).unwrap();
         m.escritas = 0;
         m
+    }
+    pub fn tarefas_falsas() -> tarefas::Memoria {
+        let t = ["\\AMD\\StartCN", "\\AMD\\StartDVR", "\\AMDLinkUpdate", "\\AMDInstallLauncher", "\\Microsoft\\Windows\\Defrag\\ScheduledDefrag", "\\AMD\\AUEPLauncher"];
+        tarefas::Memoria { t: t.iter().map(|n| (n.to_string(), true)).collect(), falhar: None }
     }
 }
 
@@ -286,7 +441,7 @@ mod testes_apoio {
 mod testes {
     use super::*;
     use registro::Memoria;
-    use testes_apoio::pc_falso;
+    use testes_apoio::{pc_falso, tarefas_falsas};
 
     fn pasta() -> PathBuf {
         let p = std::env::temp_dir().join(format!("nula-win-teste-{}-{:?}", std::process::id(), std::thread::current().id()));
@@ -310,13 +465,13 @@ mod testes {
             let mut m = pc_falso();
             let antes = m.mapa.clone();
             let d = pasta();
-            assert_eq!(executar(&mut m, &d, &a(&["aplicar", nivel])), 0);
+            assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["aplicar", nivel])), 0);
             assert_ne!(m.mapa, antes);
             assert_eq!(m.ler(Raiz::Hklm, &format!(r"{}\0001", ajustes::CLASSE_VIDEO), "EnableUlps"),
                        Some(if nivel == "seguro" { Valor::dword(1) } else { Valor::dword(0) }));
             // a integrada não foi tocada
             assert_eq!(m.ler(Raiz::Hklm, &format!(r"{}\0000", ajustes::CLASSE_VIDEO), "EnableUlps"), Some(Valor::dword(1)));
-            assert_eq!(executar(&mut m, &d, &a(&["desfazer"])), 0);
+            assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["desfazer"])), 0);
             assert_eq!(m.mapa, antes, "nível {nivel}");
             assert!(diario::ativo(&d).is_none());
         }
@@ -328,7 +483,7 @@ mod testes {
         let antes = m.mapa.clone();
         m.falhar_na_escrita = Some(5);
         let d = pasta();
-        assert_eq!(executar(&mut m, &d, &a(&["aplicar", "forte"])), 1);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["aplicar", "forte"])), 1);
         assert_eq!(m.mapa, antes);
     }
 
@@ -345,7 +500,7 @@ mod testes {
         di.gravar(&d.join("000000000000000000000001-aplicar-extremo.diario")).unwrap();
         for x in al.iter().take(7) { m.escrever(x.raiz, &x.chave, &x.nome, x.novo.as_ref().unwrap()).unwrap(); }
         assert_ne!(m.mapa, antes);
-        assert_eq!(executar(&mut m, &d, &a(&["desfazer"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["desfazer"])), 0);
         assert_eq!(m.mapa, antes);
     }
 
@@ -358,12 +513,12 @@ mod testes {
         let k = format!(r"{}\0001", ajustes::CLASSE_VIDEO);
         m.escrever(Raiz::Hklm, &k, PPT, &Valor { tipo: REG_BINARY, dados: ppt.clone() }).unwrap();
         let antes_com_ppt = m.mapa.clone();
-        assert_eq!(executar(&mut m, &d, &a(&["aplicar", "seguro"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["aplicar", "seguro"])), 0);
         std::thread::sleep(std::time::Duration::from_millis(5));
-        assert_eq!(executar(&mut m, &d, &a(&["ppt", "fabrica"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["ppt", "fabrica"])), 0);
         assert!(m.ler(Raiz::Hklm, &k, PPT).is_none());
-        assert_eq!(executar(&mut m, &d, &a(&["aplicar", "forte"])), 0);
-        assert_eq!(executar(&mut m, &d, &a(&["desfazer", "tudo"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["aplicar", "forte"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["desfazer", "tudo"])), 0);
         assert_eq!(m.mapa, antes_com_ppt);
         assert_ne!(m.mapa, antes);
     }
@@ -376,22 +531,24 @@ mod testes {
         let ppt: Vec<u8> = (0..300u32).map(|i| (i * 7) as u8).collect();
         m.escrever(Raiz::Hklm, &k, PPT, &Valor { tipo: REG_BINARY, dados: ppt.clone() }).unwrap();
         let arq = d.join("minha.ppt");
-        assert_eq!(executar(&mut m, &d, &a(&["ppt", "salvar", arq.to_str().unwrap()])), 0);
-        assert_eq!(executar(&mut m, &d, &a(&["ppt", "fabrica"])), 0);
-        assert_eq!(executar(&mut m, &d, &a(&["ppt", "voltar", arq.to_str().unwrap()])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["ppt", "salvar", arq.to_str().unwrap()])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["ppt", "fabrica"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["ppt", "voltar", arq.to_str().unwrap()])), 0);
         assert_eq!(m.ler(Raiz::Hklm, &k, PPT).unwrap().dados, ppt);
         // arquivo bobo é recusado
         std::fs::write(d.join("ruim.ppt"), b"oi").unwrap();
-        assert_eq!(executar(&mut m, &d, &a(&["ppt", "voltar", d.join("ruim.ppt").to_str().unwrap()])), 1);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["ppt", "voltar", d.join("ruim.ppt").to_str().unwrap()])), 1);
     }
 
     #[test]
     fn diario_texto_ida_e_volta() {
         let di = Diario { descricao: "x".into(), plano: Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()), valores: vec![
             Antigo { raiz: Raiz::Hkcu, chave: r"A\B C".into(), nome: "GPU Priority".into(), valor: Some(Valor::sz("High")) },
-            Antigo { raiz: Raiz::Hklm, chave: "K".into(), nome: "N".into(), valor: None }] };
+            Antigo { raiz: Raiz::Hklm, chave: "K".into(), nome: "N".into(), valor: None }],
+            tarefas: vec![(r"\AMD\Start DVR".into(), true), (r"\x".into(), false)] };
         let d2 = Diario::ler_texto(&di.texto()).unwrap();
         assert_eq!(d2.valores, di.valores);
+        assert_eq!(d2.tarefas, di.tarefas);
         assert_eq!(d2.plano, di.plano);
     }
 
@@ -409,9 +566,68 @@ mod testes {
         let mut m = pc_falso();
         let antes = m.mapa.clone();
         let d = pasta();
-        assert_eq!(executar(&mut m, &d, &a(&["aplicar", "extremo", "--ensaio"])), 0);
+        assert_eq!(executar(&mut m, &mut tarefas_falsas(), &d, &a(&["aplicar", "extremo", "--ensaio"])), 0);
         assert_eq!(m.mapa, antes);
         assert!(diario::ativo(&d).is_none());
         let _ = Memoria::default();
+    }
+
+    #[test]
+    fn enxugar_desliga_so_as_de_fundo_e_desfaz() {
+        let d = pasta();
+        let mut m = pc_falso();
+        let mut t = tarefas_falsas();
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["driver", "enxugar"])), 0);
+        let ligadas: Vec<String> = t.t.iter().filter(|(_, l)| *l).map(|(n, _)| n.clone()).collect();
+        // StartCN (abre o Adrenalin) e a tarefa do Windows ficam; as 4 de fundo da AMD desligam
+        assert_eq!(ligadas, vec![r"\AMD\StartCN".to_string(), r"\Microsoft\Windows\Defrag\ScheduledDefrag".to_string()]);
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["desfazer"])), 0);
+        assert!(t.t.iter().all(|(_, l)| *l));
+    }
+
+    #[test]
+    fn enxugar_que_falha_no_meio_volta_tudo() {
+        let d = pasta();
+        let mut m = pc_falso();
+        let mut t = tarefas_falsas();
+        t.falhar = Some(r"\AMDInstallLauncher".into());
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["driver", "enxugar"])), 1);
+        assert!(t.t.iter().all(|(_, l)| *l));
+        assert!(diario::ativo(&d).is_none());
+    }
+
+    #[test]
+    fn rebar_e_depois_empilham_e_desfazem() {
+        let d = pasta();
+        let mut m = pc_falso();
+        let mut t = tarefas_falsas();
+        let k = format!(r"{}\0001", ajustes::CLASSE_VIDEO);
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["rebar"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, REBAR[0]), Some(Valor::dword(1)));
+        assert_eq!(m.ler(Raiz::Hklm, &format!(r"{}\0000", ajustes::CLASSE_VIDEO), REBAR[0]), None, "não mexe na integrada");
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["driver", "depois", "forte"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, "EnableUlps"), Some(Valor::dword(0)));
+        assert!(t.t.iter().any(|(_, l)| !*l));
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["desfazer", "tudo"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k, REBAR[0]), None);
+        assert_eq!(m.ler(Raiz::Hklm, &k, "EnableUlps"), Some(Valor::dword(1)));
+        assert!(t.t.iter().all(|(_, l)| *l));
+    }
+
+    #[test]
+    fn conferir_pacote_acha_as_duas_placas() {
+        let d = pasta().join("pkg").join("Packages").join("Drivers").join("Display").join("WT6A_INF");
+        std::fs::create_dir_all(&d).unwrap();
+        let inf = "[Version]\nClass=Display\nCatalogFile=u1.cat\nDriverVer=11/20/2026,31.0.23019.27006\n[M]\nx=y, PCI\\VEN_1002&DEV_67DF&REV_E7\nz=w, PCI\\VEN_1002&DEV_1636\n";
+        let mut cat = vec![1u8; 10];
+        cat.extend_from_slice(&hash::sha256(inf.as_bytes()));
+        std::fs::write(d.join("u1.cat"), cat).unwrap();
+        std::fs::write(d.join("u1.inf"), inf).unwrap();
+        let raiz = d.ancestors().nth(4).unwrap().to_path_buf();
+        let m = pc_falso();
+        let r = driver_conferir(&m, &raiz).unwrap();
+        assert!(r.starts_with("pacote intacto"), "{r}");
+        std::fs::write(d.join("u1.inf"), inf.replace("REV_E7", "REV_E8")).unwrap();
+        assert!(driver_conferir(&m, &raiz).unwrap().starts_with("ATENÇÃO"));
     }
 }

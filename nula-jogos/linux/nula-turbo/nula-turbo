@@ -1,0 +1,46 @@
+#!/bin/sh
+# nula-turbo: liga as camadas de FPS num jogo, por opção. Nada fica ligado fora do jogo.
+#   uso na Steam:  nula-turbo [opções] %command%
+#   --fsr 900|720      renderiza em 1600x900 ou 1280x720 e aumenta pra tela com FSR 1 (gamescope)
+#   --gq 2|3           geração de quadros (lsfg-vk): 2 = dobra o FPS exibido, 3 = triplica
+#   --radv             usa o driver Vulkan com PGO (mesa-radv-nula), se instalado
+#   --mango            MangoHud com log em ~/bench (pra medir)
+# Tela: NULA_TELA=1920x1080 (padrão). Ajuste fino da geração de quadros:
+#   NULA_GQ_FLUXO=0.75 (menor = mais leve, pior imagem), NULA_GQ_LEVE=1 (modo performance)
+set -eu
+tela="${NULA_TELA:-1920x1080}"
+W="${tela%x*}"; H="${tela#*x}"
+fsr=""; gq=""; radv=0; mango=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --fsr) fsr="$2"; shift 2 ;;
+    --gq) gq="$2"; shift 2 ;;
+    --radv) radv=1; shift ;;
+    --mango) mango=1; shift ;;
+    --) shift; break ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { echo "nula-turbo: falta o comando do jogo (use %command% na Steam)" >&2; exit 2; }
+
+if [ -n "$gq" ]; then
+  case "$gq" in 2|3) ;; *) echo "nula-turbo: --gq aceita 2 ou 3" >&2; exit 2 ;; esac
+  export LSFGVK_ENV=1 LSFGVK_MULTIPLIER="$gq"
+  export LSFGVK_FLOW_SCALE="${NULA_GQ_FLUXO:-0.75}"
+  export LSFGVK_PERFORMANCE_MODE="${NULA_GQ_LEVE:-1}"
+fi
+if [ "$mango" = 1 ]; then
+  mkdir -p "$HOME/bench"
+  export MANGOHUD=1 MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-output_folder=$HOME/bench,log_duration=60,autostart_log=10}"
+fi
+if [ "$radv" = 1 ] && [ -f /usr/share/nula-radv/nula_radeon_icd.x86_64.json ]; then
+  export VK_DRIVER_FILES=/usr/share/nula-radv/nula_radeon_icd.x86_64.json
+  export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-10G}"
+fi
+if [ -n "$fsr" ]; then
+  case "$fsr" in 900) w=1600; h=900 ;; 720) w=1280; h=720 ;; *) echo "nula-turbo: --fsr aceita 900 ou 720" >&2; exit 2 ;; esac
+  command -v gamescope >/dev/null || { echo "nula-turbo: instale o gamescope pra usar --fsr" >&2; exit 1; }
+  exec gamescope -w "$w" -h "$h" -W "$W" -H "$H" -F fsr -f -- "$@"
+fi
+exec "$@"

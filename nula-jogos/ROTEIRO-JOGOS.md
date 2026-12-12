@@ -18,7 +18,9 @@ Escolha 2 jogos: um com benchmark embutido (ex.: Shadow of the Tomb Raider) e o 
 | W1 | nula-win seguro | `nula-win aplicar seguro`, reiniciar |
 | W2 | nula-win forte | `nula-win aplicar forte`, reiniciar |
 | W3 | Undervolt | W2 + undervolt no Adrenalin (WINDOWS.md, seção 3) |
-| W4 | Driver R-ID (opcional) | só se o instalador não pedir modo de teste; volta pro oficial depois |
+| W4 | Driver Nula | `nula-win driver conferir ARQ`, instalar em "Mínima", `nula-win driver depois forte` (DRIVER-NULA.md) |
+| W5 | ReBar | W4 + `nula-win rebar` + Above 4G e Re-Size BAR na BIOS. Se travar ou piorar: `nula-win desfazer` e desliga na BIOS |
+| W6 | RAM | W5 + dois pentes e XMP/DOCP na BIOS (META-50.md). Rode o MemTest antes de jogar |
 
 Pra cada variante, anote: **FPS médio, 1% low, watts jogando** (wattímetro) e **temperatura máxima da GPU** (CapFrameX ou Adrenalin).
 
@@ -47,23 +49,63 @@ Depois do teste: `nula-win desfazer tudo` se não quiser manter.
    ```
    Menos engasgos e menos "ms perdidos" no L1 = o PGO ajudou no teu PC.
 
+## Camadas da meta de +50% (META-50.md)
+
+Aqui entram três números diferentes. **Anote os três sempre:**
+- **Desenhado:** quadros que a RX 580 faz de verdade. É o que o CapFrameX (Windows) e o MangoHud (NulaOS) mostram do jogo.
+- **Mostrado:** quadros que chegam no monitor. No Lossless Scaling, ligue "Draw FPS" e anote o segundo número. No lsfg-vk, é o desenhado × multiplicador, até a taxa do monitor.
+- **Latência:** tempo do clique até a tela mudar. Grave a tela e o mouse juntos em câmera lenta no celular (240 fps se tiver), clique 10 vezes num tiro ou pulo e conte os quadros do vídeo entre o clique e a mudança. Cada quadro de vídeo a 240 fps vale 4,2 ms.
+
+| # | Variante | Como | Espera (estimativa) |
+|---|---|---|---|
+| C0 | Base da meta | a melhor variante W de cima, jogo em 1080p nativo | — |
+| C1 | FSR 900p | jogo em 1600x900 com FSR 1 no menu do jogo (ou Lossless Scaling em "FSR") | desenhado +20 a 35% |
+| C2 | FSR 720p | igual, em 1280x720 | desenhado +40 a 70%, imagem mais mole |
+| C3 | Quadros na Vega x2 | C0 + monitor na placa-mãe + Lossless Scaling, LSFG 3, x2, GPU preferida = Vega | mostrado +80 a 100%, latência +1 quadro +3 a 5 ms |
+| C4 | Tudo junto | C1 + C3 | mostrado +130 a 200% em AAA |
+
+No NulaOS, as mesmas camadas com o nula-turbo:
+
+| # | Opções na Steam | Espera |
+|---|---|---|
+| T0 | `mangohud %command%` | — |
+| T1 | `nula-turbo --fsr 900 --mango %command%` | desenhado +20 a 35% |
+| T2 | `nula-turbo --gq 2 --mango %command%` | desenhado cai 10 a 25%, mostrado +50 a 80% |
+| T3 | `nula-turbo --fsr 900 --gq 2 --radv --mango %command%` | o melhor dos dois |
+
+Regra pra dizer se bateu a meta: **+50% no mostrado com latência até 1 quadro a mais** conta pra jogo single-player. Em jogo competitivo, só vale o desenhado (C1, C2, W6), porque geração de quadros piora a resposta.
+
+Se a Vega não der conta no C3 (o "Draw FPS" mostra o mostrado menor que 2× o desenhado), baixe o "Flow scale" pra 50% ou ligue o modo desempenho do LSFG.
+
 ## O que esperar (estimativa, não medida)
 
 - **nula-win seguro/forte:** FPS médio quase igual. O ganho, se vier, aparece no 1% low (menos travadinhas), na faixa de 0 a 5%.
 - **Undervolt:** FPS igual ou um pouco maior, se a placa parava de subir o clock por calor. Menos watts e menos barulho com certeza.
 - **nula-radv:** FPS médio igual. Medido aqui: compila shaders 7,6% mais rápido, então menos engasgos na primeira vez de cada efeito.
-- **R-ID x oficial:** sem estimativa. Os relatos variam muito de jogo pra jogo.
+- **Driver Nula x oficial puro:** FPS igual. Ganho em menos coisa rodando de fundo.
+- **ReBar:** de −5 a +10%, depende do jogo. É o item mais incerto em Polaris.
+- **RAM em dois pentes/XMP:** de 5 a 25% em jogo que segura na CPU. Quase nada quando a RX 580 é o limite.
 
 ## Tabela pra preencher
 
-| Variante | Jogo | FPS médio | 1% low | Watts | Temp. GPU | Engasgos (1ª vez) |
-|---|---|---|---|---|---|---|
-| W0 | | | | | | |
-| W1 | | | | | | |
-| W2 | | | | | | |
-| W3 | | | | | | |
-| L0 | | | | | | |
-| L1 | | | | | | |
-| L2 | | | | | | |
+| Variante | Jogo | Desenhado (médio) | 1% low | Mostrado | Latência (ms) | Watts | Temp. GPU | Engasgos (1ª vez) |
+|---|---|---|---|---|---|---|---|---|
+| W0 | | | | | | | | |
+| W1 | | | | | | | | |
+| W2 | | | | | | | | |
+| W3 | | | | | | | | |
+| W4 | | | | | | | | |
+| W5 | | | | | | | | |
+| W6 | | | | | | | | |
+| C1 | | | | | | | | |
+| C2 | | | | | | | | |
+| C3 | | | | | | | | |
+| C4 | | | | | | | | |
+| L0 | | | | | | | | |
+| L1 | | | | | | | | |
+| L2 | | | | | | | | |
+| T1 | | | | | | | | |
+| T2 | | | | | | | | |
+| T3 | | | | | | | | |
 
 Me manda a tabela que eu deixo o padrão do Nula em cima do que ganhou de verdade.
