@@ -134,19 +134,30 @@ cmd_hibernacao() {
 	[ "$(findmnt -n -o FSTYPE /)" = btrfs ] || erro "a raiz não é btrfs; crie uma partição de swap e ponha resume= à mão"
 	ram_mib=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo)
 	f="$SWAPDIR/hibernar"
-	if ! swapon --show=NAME --noheadings | grep -qx "$f"; then
-		# Subvolume próprio: snapshot da raiz não leva o swap junto.
-		[ -d "$SWAPDIR" ] || btrfs subvolume create "$SWAPDIR" >/dev/null
-		[ -e "$f" ] || btrfs filesystem mkswapfile --size "${ram_mib}m" "$f" >/dev/null
-		grep -q "^$f " /etc/fstab || echo "$f none swap defaults,pri=-2 0 0" >> /etc/fstab
-		swapon -p -2 "$f"
+	# Subvolume próprio: snapshot da raiz não leva o swap junto.
+	[ -d "$SWAPDIR" ] || btrfs subvolume create "$SWAPDIR" >/dev/null
+	[ -e "$f" ] || btrfs filesystem mkswapfile --size "${ram_mib}m" "$f" >/dev/null
+	# O swapfile fica DESLIGADO no dia a dia e só liga na hora de hibernar
+	# (/etc/zzz.d/suspend/50-nula-hibernar). Medido com o nula-bench
+	# (nula-bench/MEMORIA.md): com ele ligado atrás do zram, um vazamento
+	# de memória cresce até ~25 GB e trava o PC por 80 s antes do kernel
+	# matar, e o earlyoom só age depois de 70 s.
+	if grep -q "^$f " /etc/fstab; then
+		sed -i "s|^$f .*|$f none swap noauto,pri=-2 0 0|" /etc/fstab
+	else
+		echo "$f none swap noauto,pri=-2 0 0" >> /etc/fstab
+	fi
+	install -d -m 755 /etc/nula
+	printf '%s\n' "$f" > /etc/nula/swap-hibernar
+	if swapon --show=NAME --noheadings | grep -qx "$f"; then
+		swapoff "$f" || diz "aviso: não consegui desligar $f agora; ele sai no próximo boot"
 	fi
 	off=$(btrfs inspect-internal map-swapfile -r "$f")
 	uuid=$(findmnt -n -o UUID /)
 	base=$(linha_de_boot | tr ' ' '\n' | grep -vE '^(resume=|resume_offset=|$)' | tr '\n' ' ')
-	install -d -m 755 /etc/nula
 	printf '%sresume=UUID=%s resume_offset=%s\n' "$base" "$uuid" "$off" > "$CMDLINE"
-	diz "swapfile de ${ram_mib} MiB em $f (prioridade baixa: o zram continua na frente)"
+	tam_mib=$(( $(stat -c %s "$f") / 1048576 ))
+	diz "swapfile de ${tam_mib} MiB em $f, ligado só na hora de hibernar (o zram fica sozinho no dia a dia)"
 	diz "linha de boot em $CMDLINE; agora rode '$PROG montar' e reinicie"
 }
 

@@ -1,0 +1,18 @@
+[package]
+name = "nula-bench"
+version = "0.1.0"
+edition = "2021"
+description = "Medições reproduzíveis do NulaOS: boot, RAM em repouso, pressão de memória, tempo de abrir apps"
+license = "BSD-2-Clause"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

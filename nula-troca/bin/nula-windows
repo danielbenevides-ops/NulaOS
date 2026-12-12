@@ -45,9 +45,22 @@ efi_bool() {
 	od -An -t u1 "$f" | awk 'NR==1{print $5}'
 }
 
+# Swapfile de hibernação do nula-sb: fica desligado e só liga na hora (zzz.d).
+SWAP_HIB=$(cat /etc/nula/swap-hibernar 2>/dev/null || true)
+
 swap_em_disco_kb() {
-	# Soma só swap em disco: zram não serve pra hibernar.
-	awk 'NR>1 && $1 !~ /zram/ { s += $3 } END { print s+0 }' /proc/swaps
+	# Soma só swap em disco: zram não serve pra hibernar. Conta também o
+	# swapfile de hibernação desligado, que o zzz liga antes de hibernar.
+	h=0
+	if [ -n "$SWAP_HIB" ] && [ -f "$SWAP_HIB" ] && ! awk -v f="$SWAP_HIB" 'NR>1 && $1==f {a=1} END{exit !a}' /proc/swaps; then
+		h=$(( $(stat -c %s "$SWAP_HIB") / 1024 ))
+	fi
+	awk -v h="$h" 'NR>1 && $1 !~ /zram/ { s += $3 } END { print s+h }' /proc/swaps
+}
+
+desligar_swap_hib() {
+	[ -n "$SWAP_HIB" ] && awk -v f="$SWAP_HIB" 'NR>1 && $1==f {a=1} END{exit !a}' /proc/swaps &&
+		swapoff "$SWAP_HIB" 2>/dev/null || true
 }
 
 ram_usada_kb() {
@@ -148,6 +161,8 @@ fi
 
 echo "Hibernando e indo pro Windows..."
 if ! zzz -R; then
+	# zzz não roda os ganchos de volta quando falha
+	desligar_swap_hib
 	efibootmgr -q -N || true
 	remontar
 	erro "a hibernação falhou; o BootNext foi desfeito e nada mudou"

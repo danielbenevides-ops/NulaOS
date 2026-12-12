@@ -3,7 +3,11 @@ case "$1" in
 post)
 	[ "$4" = yes ] && exit 0
 	mkdir -p etc/runit/runsvdir/default
-	for s in nula-zram earlyoom; do
+	# nula-oom (do nula-defensivo) no lugar do earlyoom: medido no nula-bench/MEMORIA.md.
+	# Os dois juntos matariam ao mesmo tempo, então se o earlyoom já está ligado ele fica.
+	oom=nula-oom
+	[ -L etc/runit/runsvdir/default/earlyoom ] && oom=
+	for s in nula-zram $oom; do
 		[ -d "etc/sv/$s" ] && [ ! -e "etc/runit/runsvdir/default/$s" ] && ln -s "/etc/sv/$s" "etc/runit/runsvdir/default/$s"
 	done
 	;;

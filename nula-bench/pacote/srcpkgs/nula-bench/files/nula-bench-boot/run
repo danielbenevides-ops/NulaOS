@@ -1,0 +1,6 @@
+#!/bin/sh
+# Registra quanto o boot levou até os serviços do runit subirem.
+# Liga com: ln -s /etc/sv/nula-bench-boot /var/service/
+exec 2>&1
+nula-bench boot --registrar /var/log/nula-bench/boot.jsonl >/dev/null
+exec chpst -b nula-bench-boot pause

@@ -44,7 +44,12 @@ Pro Windows, a máquina é igual a um PC só com Windows.
 
 1. Windows instalado em UEFI/GPT, no outro SSD ou em outra partição.
 2. No Nula: `sudo nula-sb chave && sudo nula-sb inscrever` (escolha uma senha).
-3. `sudo nula-sb hibernacao` (swapfile do tamanho da RAM, prioridade abaixo do zram).
+3. `sudo nula-sb hibernacao` (swapfile do tamanho da RAM). Ele fica desligado no dia a dia
+   e só liga na hora de hibernar, pelos ganchos `/etc/zzz.d/suspend/50-nula-hibernar` e
+   `/etc/zzz.d/resume/50-nula-hibernar`. Ligado o tempo todo atrás do zram, ele deixava um
+   vazamento de memória crescer até ~25 GB e travar o PC por mais de 1 minuto
+   (`nula-bench/MEMORIA.md`). Hibernar por fora do `zzz` (ex.: `loginctl hibernate`)
+   não liga o swapfile: use `zzz -Z` ou o `nula-windows`.
 4. `sudo nula-sb montar && sudo nula-sb entrada`.
 5. Reinicie. Na tela azul do MokManager: Enroll MOK → Continue → Yes → senha.
 6. Na BIOS: Secure Boot ligado, modo padrão/chaves de fábrica, TPM (fTPM) ligado.

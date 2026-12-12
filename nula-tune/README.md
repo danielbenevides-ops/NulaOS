@@ -1,16 +1,17 @@
-# nula-tune 0.1_1
+# nula-tune 0.2_1
 
 Ajustes de memória padrão do NulaOS, num pacote .xbps feito com o xbps-create em Rust (reconstruction/xbps-create/rust_faithful).
 
 - `/etc/sv/nula-zram`: serviço runit que cria swap no zram (zstd, 50% da RAM, prioridade 100). Configura em `/etc/nula-tune.conf`.
 - `/etc/sysctl.d/99-nula-tune.conf`: swappiness 180, page-cluster 0, watermark_boost_factor 0, watermark_scale_factor 125.
-- INSTALL liga `nula-zram` e `earlyoom` em `/etc/runit/runsvdir/default` na primeira instalação (não em update). REMOVE desliga o nula-zram.
-- Depende de: earlyoom, runit-void (pelo `pause`), util-linux (swapon -p).
+- INSTALL liga `nula-zram` e `nula-oom` em `/etc/runit/runsvdir/default` na primeira instalação (não em update). Se o earlyoom já estiver ligado, o nula-oom não é ligado (os dois juntos matariam ao mesmo tempo). REMOVE desliga o nula-zram.
+- Depende de: nula-defensivo (pelo nula-oom), runit-void (pelo `pause`), util-linux (swapon -p).
+- Por que nula-oom e não earlyoom: `nula-bench/MEMORIA.md`. As correções do nula-oom que foram medidas lá vêm no nula-defensivo 0.1.0_2 (refazer com o xbps-src); com o _1 ele funciona, mas pode matar um segundo processo à toa.
 
 Gerar de novo:
 
-    xbps-create -A noarch -n nula-tune-0.1_1 -s "Ajustes de memória do NulaOS (zram, earlyoom, sysctl)" \
-      -l BSD-2-Clause -m dani -D "earlyoom>=0 runit-void>=0 util-linux>=0" \
+    xbps-create -A noarch -n nula-tune-0.2_1 -s "Ajustes de memória do NulaOS (zram, nula-oom, sysctl)" \
+      -l BSD-2-Clause -m dani -D "nula-defensivo>=0.1.0_1 runit-void>=0 util-linux>=0" \
       -F "/etc/nula-tune.conf /etc/sysctl.d/99-nula-tune.conf" --compression zstd destdir
 
 ## Teste (11 dez 2026)

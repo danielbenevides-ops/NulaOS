@@ -1,0 +1,8 @@
+#!/bin/sh
+# NulaOS: liga o swapfile de hibernação (nula-sb hibernacao) só na hora de
+# hibernar. No dia a dia ele fica desligado e o zram trabalha sozinho.
+[ "$ZZZ_MODE" = hibernate ] || exit 0
+f=$(cat /etc/nula/swap-hibernar 2>/dev/null) || exit 0
+[ -f "$f" ] || exit 0
+awk -v f="$f" 'NR>1 && $1==f {a=1} END{exit !a}' /proc/swaps && exit 0
+swapon -p -2 "$f"
