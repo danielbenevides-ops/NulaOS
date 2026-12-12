@@ -1,0 +1,5 @@
+#!/bin/sh
+# NulaOS: desliga de novo o swapfile de hibernação depois de acordar.
+f=$(cat /etc/nula/swap-hibernar 2>/dev/null) || exit 0
+awk -v f="$f" 'NR>1 && $1==f {a=1} END{exit !a}' /proc/swaps || exit 0
+swapoff "$f"

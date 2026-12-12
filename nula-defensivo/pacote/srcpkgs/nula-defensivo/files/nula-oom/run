@@ -1,6 +1,8 @@
 #!/bin/sh
 # Matador de OOM do Nula. Não use junto com o earlyoom (os dois matariam ao
 # mesmo tempo). Trocar: rm /var/service/earlyoom; ln -s /etc/sv/nula-oom /var/service/
+# 15% foi o limite medido com o nula-bench (nula-bench/MEMORIA.md): nenhuma morte
+# errada no aperto e mata o vazamento ~40% mais cedo que o earlyoom.
 [ -r ./conf ] && . ./conf
 exec 2>&1
-exec /usr/bin/nula-oom ${OPTS:=-m 10 -s 10}
+exec /usr/bin/nula-oom ${OPTS:=-m 15 -s 15}

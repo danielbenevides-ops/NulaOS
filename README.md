@@ -18,6 +18,7 @@ Base Void Linux, reescrita em Rust. Arquivos de trabalho:
 - `nula-pausa/` — pausa que devolve a RAM: congela o jogo e manda a memória dele pro zram; volta do mesmo quadro. Veja `nula-pausa/README.md`.
 - `nula-guarda/` — atualização que não pode piorar: mede boot, RAM parada e 3 microtestes depois de cada update e volta sozinho com o `volta` se piorou. Veja `nula-guarda/README.md`.
 - `nula-engasgo/` — dedo-duro do engasgo: eBPF aponta quem tirou a CPU ou o disco do jogo quando um quadro trava. Veja `nula-engasgo/README.md`.
+- `nula-bench/` — medições reproduzíveis (boot, RAM parada, abrir apps, aperto e vazamento de memória) e a decisão de memória do NulaOS (nula-oom + zram). Veja `nula-bench/README.md` e `nula-bench/MEMORIA.md`.
 - `DIFERENCIAIS.md` — propostas de diferenciais úteis que nenhum SO entrega pronto.
 
 Próximo passo: testar no Void de verdade e montar a ISO.

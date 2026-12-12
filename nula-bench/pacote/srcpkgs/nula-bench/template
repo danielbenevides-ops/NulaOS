@@ -1,0 +1,20 @@
+# Template file for 'nula-bench'
+pkgname=nula-bench
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: medições reproduzíveis (boot, RAM em repouso, pressão de memória, abrir apps)"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+# Código local (ainda sem repositório público): copiar o fonte pra files/src.
+do_fetch() {
+	cp -a ${FILESDIR}/src/. ${wrksrc}/
+}
+
+do_install() {
+	vbin target/${RUST_TARGET}/release/nula-bench
+	vbin experimentos/rodar-memoria.sh nula-bench-memoria
+	vsv nula-bench-boot
+	vdoc README.md
+}
