@@ -1,0 +1,27 @@
+nula-dmesg x dmesg do util-linux 2.39.3 (Ubuntu 24.04, VM de 4 núcleos Xeon 2,1 GHz), 2026-12-12.
+Binário Rust com o perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3). Tempo: hyperfine -N, saída
+descartada. Memória: pico de RSS (ru_maxrss), menor de 5 execuções.
+
+Tempo (média):
+  log do kernel ao vivo (~430 linhas)       C 2,3 ms     Rust 1,8 ms    1,3x
+  idem com -x -T                            C 2,6 ms     Rust 2,1 ms    1,2x
+  arquivo de 15 MB, 200 mil linhas (-F)     C 359 ms     Rust 73 ms     4,9x
+  idem com -x -T                            C 404 ms     Rust 135 ms    3,0x
+  idem com cor e -d                         C 386 ms     Rust 111 ms    3,5x
+  idem só nível err (-l err)                C 105 ms     Rust 31 ms     3,4x
+
+Pico de memória:
+  log ao vivo                               C 2,1 MB     Rust 2,1 MB
+  log ao vivo com -J                        C 2,1 MB     Rust 2,2 MB
+  arquivo de 15 MB                          C 2,0 MB     Rust 2,2 MB   (os dois devolvem as páginas já lidas)
+
+Tamanho:
+  C: dmesg 69 KB + libc; libsmartcols, libtinfo etc. já vêm com o util-linux
+  Rust: 437 KB, um arquivo só (libc e libgcc_s)
+
+De onde vem o ganho: o texto ASCII comum sai em bloco (o C chama mbrtowc caractere por caractere)
+e a busca do fim de cada registro pula direto pro próximo '\n'.
+
+Testes (testes/compara.sh): 854 casos iguais ao C, entre /dev/kmsg, -S, arquivos em C e C.UTF-8,
+datas, erros e mensagens de uso. testes/fuzz.sh: 4.800 comparações com 300 arquivos aleatórios,
+todas iguais.

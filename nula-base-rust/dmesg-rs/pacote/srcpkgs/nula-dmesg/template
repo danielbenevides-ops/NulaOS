@@ -1,0 +1,26 @@
+# Template file for 'nula-dmesg'
+#
+# OPT-IN: não troca o dmesg do sistema. Ative com NULA_DMESG=1 (files/nula-dmesg.sh).
+# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+pkgname=nula-dmesg
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: dmesg (compatível com util-linux) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later"
+homepage="https://localhost/nulaos"
+
+# O código fica em dmesg-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma cópia
+# de dmesg-rs/ em srcpkgs/nula-dmesg/files/dmesg-rs. Única dependência: a crate libc.
+do_fetch() {
+	local r=${FILESDIR}/dmesg-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-dmesg ${wrksrc}/
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/dmesg 755 usr/lib/nula/util-linux/bin
+	vinstall ${FILESDIR}/nula-dmesg.sh 644 etc/profile.d
+}

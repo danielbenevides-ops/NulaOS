@@ -10,6 +10,8 @@ Trocar o base-system do Void por Rust, peça por peça.
   medições e .xbps.
 - `pci-rs/`: **lspci** em Rust (pciutils 3.14, com todas as capabilities), testes contra o C,
   medições e .xbps.
+- `dmesg-rs/`: **dmesg** do util-linux em Rust (só leitura do log), testes contra o C,
+  medições e .xbps.
 - `perfil/nula-env.sh`: o perfil Nula com `-ffat-lto-objects` no CFLAGS.
 - `substitutos/`: substitutos em Rust que já existem (uutils grep/findutils/sed/diffutils/procps,
   libbzip2-rs, rustls-libssl, brush), testados e medidos; os maduros viraram .xbps opt-in.

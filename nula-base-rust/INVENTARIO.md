@@ -22,7 +22,7 @@ que preste; **dados** = não é código.
 | sed | 4.10 | 340 | imaturo | uutils sed 0.3 | não | `{s/a/b/}` sem `;`, `\b`, backref no locale C |
 | diffutils | 3.12 | 452 | imaturo | uutils diffutils 0.6 | não | sem -r/-w/-b/-i/-B; 170x mais lento |
 | procps-ng | 4.0.6 | 1800 | imaturo | uutils procps 0.0.1 | não | só pwdx serve |
-| util-linux | 2.41.4 | 3439 | imaturo | uutils util-linux 0.0.1 | não | mount/agetty/fdisk etc. ficam em C |
+| util-linux | 2.41.4 | 3439 | opt-in (só dmesg) | **nula-dmesg** (nosso, `dmesg-rs/`); resto: uutils util-linux 0.0.1, imaturo | dmesg: sim, só leitura | dmesg igual ao C 2.39 nos testes, 3 a 5x mais rápido em log grande; mount/agetty/fdisk etc. ficam em C |
 | bash | 5.3 | 1900 | imaturo | brush 0.5 | não | 2698/3583 testes, 2,8x mais lento |
 | dash (/bin/sh) | 0.5.12 | 187 | C | nenhum | — | brush 8x mais lento que dash em laço |
 | gawk | 5.4.2 | 1736 | C | nenhum (frawk não é compatível) | — | |
