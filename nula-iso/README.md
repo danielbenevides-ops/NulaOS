@@ -12,14 +12,14 @@ nula-iso/
 ├── pos-mklive.sh       ajustes dentro da ISO (repo local, login automático da live)
 ├── VERSAO              versão do pacote nula-base
 ├── base/               arquivos do pacote nula-base (vira .xbps no build)
-│   ├── usr/bin/nula-instalar    o instalador
+│   ├── usr/libexec/nula/nula-instalar-sh   instalador antigo em shell (reserva)
 │   ├── usr/bin/nula-sessao      abre o niri com dbus
 │   ├── usr/bin/nula-atualizar   ponto de volta + xbps-install -Su
 │   ├── usr/share/nula/niri/config.kdl   config padrão do niri (tema escuro)
 │   ├── etc/sv/nula-greetd       login (greetd + tuigreet)
 │   ├── etc/sv/nula-auto         instalação automática (só com disco NULAAUTO)
 │   └── etc/pipewire/...         liga wireplumber e pipewire-pulse
-├── repo/               pacotes prontos: nula-gamer 0.3.0, nula-tune, nula-volta, acervo
+├── repo/               pacotes prontos: nula-gamer 0.3.0, nula-tune, nula-volta, nula-instalar, acervo
 └── teste/
     ├── testar-vm.sh            teste da ISO de ponta a ponta (instala e confere)
     ├── instalador-em-vm.sh     teste só do instalador, com qualquer raiz Linux
@@ -49,6 +49,9 @@ primeiro boot com internet (serviço `nula-segundo-estagio`, log em
 Grave a ISO num pendrive, boote, abra um terminal (Super+Enter) e rode
 `sudo nula-instalar` (senha da live: `voidlinux`). Ele pergunta disco, nome,
 usuário, senha, fuso e teclado, e pede pra digitar `APAGAR` antes de mexer.
+O instalador é o `nula-instalar` em Rust (pasta `nula-instalar/` na raiz do
+repo, pacote em `repo/`); no fim ele guarda o ponto de volta 1, a instalação
+limpa. O antigo em shell fica em `/usr/libexec/nula/nula-instalar-sh`.
 
 Layout do disco: GPT com BIOS boot (1 MiB), EFI FAT32 (512 MiB) e btrfs com
 zstd no resto, subvolumes `@` (raiz), `@home`, `@log` e `@cache`. O GRUB vai

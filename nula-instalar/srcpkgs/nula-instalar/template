@@ -1,0 +1,21 @@
+# Template file for 'nula-instalar'
+pkgname=nula-instalar
+version=0.2.0
+revision=1
+build_style=cargo
+depends="gptfdisk dosfstools btrfs-progs util-linux tar dracut grub grub-x86_64-efi"
+short_desc="NulaOS: instalador no terminal (btrfs com @, @home, @log, @cache e ponto de volta)"
+maintainer="dani"
+license="MIT"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+# Ainda não testado num xbps-src de verdade (o .xbps em pacote/ foi montado com
+# o xbps-create, a partir do binário do cargo).
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-instalar/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vdoc ${FILESDIR}/../../../nula-instalar/README.md
+}

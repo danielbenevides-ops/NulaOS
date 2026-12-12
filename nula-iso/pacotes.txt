@@ -86,4 +86,5 @@ flatpak
 !nula-gamer
 !nula-tune
 nula-volta
+!nula-instalar
 acervo

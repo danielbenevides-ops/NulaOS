@@ -1,0 +1,20 @@
+[package]
+name = "nula-instalar"
+version = "0.2.0"
+edition = "2021"
+description = "NulaOS: instalador no terminal (btrfs com @, @home, @log, @cache; primeiro ponto de volta)"
+license = "MIT"
+
+# Sem dependências, igual ao volta: só a std.
+[dependencies]
+
+[[bin]]
+name = "nula-instalar"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
