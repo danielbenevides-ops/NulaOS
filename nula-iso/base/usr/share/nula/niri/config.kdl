@@ -47,7 +47,7 @@ layout {
 // som (pipewire carrega wireplumber e pipewire-pulse sozinho), barra,
 // notificações e fundo quase preto
 spawn-at-startup "pipewire"
-spawn-at-startup "waybar"
+spawn-at-startup "nula-barra"
 spawn-at-startup "mako"
 spawn-at-startup "swaybg" "-c" "#050505"
 

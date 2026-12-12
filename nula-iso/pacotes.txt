@@ -32,7 +32,7 @@ chrony
 xwayland-satellite
 !foot
 fuzzel
-waybar
++waybar
 mako
 swaybg
 swaylock

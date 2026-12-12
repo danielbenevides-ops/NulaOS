@@ -1,0 +1,10 @@
+#!/bin/sh
+# NulaOS: sobe a barra (waybar). Se ela ainda não está instalada (ficou pro
+# segundo estágio, que baixa no primeiro boot com internet), espera até 30 min
+# e sobe assim que aparecer; nesse meio tempo o niri funciona sem barra.
+i=0
+while ! command -v waybar >/dev/null 2>&1; do
+	[ $i -ge 1800 ] && exit 0
+	sleep 10; i=$((i+10))
+done
+exec waybar "$@"
