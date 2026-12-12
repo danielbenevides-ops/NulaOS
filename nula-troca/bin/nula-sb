@@ -1,0 +1,174 @@
+#!/bin/sh
+# nula-sb — Secure Boot no NulaOS sem trocar as chaves de fábrica.
+#
+# Por que assim: relatos de 2026 mostram o Vanguard (Valorant) recusando
+# PCs com chaves próprias do sbctl no firmware (erro STATUS_SB_POLICY), e o
+# FACEIT reclamando quando o Windows passa por outro carregador. Então o
+# NulaOS deixa o firmware com as chaves de fábrica (Microsoft) e liga assim:
+#
+#   firmware ─► shimx64.efi (assinado pela Microsoft)
+#                 └─► grubx64.efi = UKI do Nula, assinado com a SUA chave MOK
+#   firmware ─► Windows Boot Manager  (direto, sem passar pelo Nula)
+#
+# A chave MOK fica no shim, não no banco do firmware, e o Windows nunca
+# passa pelo shim. Pro Windows a máquina continua com Secure Boot de fábrica.
+set -eu
+
+PROG=${0##*/}
+DIR=/etc/nula/sb
+CMDLINE=/etc/nula/cmdline
+SHIMDIR=${NULA_SHIM_DIR:-/usr/share/nula/shim}
+STUB=${NULA_STUB:-/usr/lib/systemd/boot/efi/linuxx64.efi.stub}
+ESP=${NULA_ESP:-}
+ROTULO=${NULA_ROTULO:-NulaOS}
+SWAPDIR=${NULA_SWAPDIR:-/var/swap}
+
+erro() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+diz() { printf '%s\n' "$*"; }
+
+uso() {
+	cat <<FIM
+uso: $PROG <comando>
+  chave        cria a chave MOK do Nula em $DIR (uma vez)
+  inscrever    pede ao shim pra aceitar a chave (confirma no próximo boot)
+  montar [v]   monta e assina o UKI do kernel v (padrão: o que está rodando)
+  entrada      cria a entrada "$ROTULO" no firmware apontando pro shim
+  hibernacao   cria swapfile pra hibernar e põe resume= no $CMDLINE
+  estado       mostra como está tudo
+FIM
+}
+
+precisa() { command -v "$1" >/dev/null || erro "falta o comando $1 ($2)"; }
+
+achar_esp() {
+	[ -n "$ESP" ] && { printf '%s\n' "$ESP"; return; }
+	for m in /boot/efi /efi /boot; do
+		if [ "$(findmnt -n -o FSTYPE "$m" 2>/dev/null)" = vfat ]; then
+			printf '%s\n' "$m"; return
+		fi
+	done
+	erro "não achei a partição EFI montada (defina NULA_ESP)"
+}
+
+cmd_chave() {
+	precisa openssl openssl
+	install -d -m 700 "$DIR"
+	if [ -e "$DIR/MOK.key" ]; then diz "a chave já existe em $DIR"; return; fi
+	umask 077
+	openssl req -new -x509 -newkey rsa:2048 -nodes -days 3650 -sha256 \
+		-subj "/CN=NulaOS MOK $(hostname 2>/dev/null || echo nula)/" \
+		-keyout "$DIR/MOK.key" -out "$DIR/MOK.crt" 2>/dev/null
+	openssl x509 -in "$DIR/MOK.crt" -outform DER -out "$DIR/MOK.cer"
+	diz "chave criada em $DIR (MOK.key fica só com o root)"
+}
+
+cmd_inscrever() {
+	precisa mokutil mokutil
+	[ -e "$DIR/MOK.cer" ] || erro "rode '$PROG chave' antes"
+	if mokutil --test-key "$DIR/MOK.cer" 2>/dev/null | grep -q 'already enrolled'; then
+		diz "a chave já está inscrita no shim"; return
+	fi
+	diz "Escolha uma senha curta: o shim vai pedir ela UMA vez no próximo boot."
+	mokutil --import "$DIR/MOK.cer"
+	diz "No próximo boot aparece uma tela azul (MokManager):"
+	diz "  Enroll MOK → Continue → Yes → digite a senha → Reboot"
+}
+
+linha_de_boot() {
+	if [ -s "$CMDLINE" ]; then
+		tr '\n' ' ' < "$CMDLINE"
+	else
+		# Aproveita a linha atual, tirando o que o carregador antigo pôs.
+		printf '%s: sem %s, usando a linha de boot atual\n' "$PROG" "$CMDLINE" >&2
+		tr ' ' '\n' < /proc/cmdline | grep -vE '^(BOOT_IMAGE=|initrd=|$)' | tr '\n' ' '
+	fi
+}
+
+cmd_montar() {
+	precisa ukify ukify
+	precisa sbsign sbsigntool
+	v=${1:-$(uname -r)}
+	esp=$(achar_esp)
+	[ -e "$DIR/MOK.key" ] || erro "rode '$PROG chave' antes"
+	k=/boot/vmlinuz-$v
+	i=/boot/initramfs-$v.img
+	[ -e "$k" ] || erro "não achei $k"
+	[ -e "$i" ] || erro "não achei $i"
+	[ -e "$STUB" ] || erro "falta $STUB (xbps-install systemd-boot-efistub)"
+	for f in shimx64.efi mmx64.efi; do
+		[ -e "$SHIMDIR/$f" ] || erro "falta $SHIMDIR/$f"
+	done
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	ukify build --linux="$k" --initrd="$i" --stub="$STUB" \
+		--cmdline="$(linha_de_boot)" --uname="$v" \
+		--os-release=@/etc/os-release --output="$tmp/nula.efi" >/dev/null
+	sbsign --key "$DIR/MOK.key" --cert "$DIR/MOK.crt" \
+		--output "$tmp/nula.signed.efi" "$tmp/nula.efi" 2>/dev/null
+	d="$esp/EFI/$ROTULO"
+	install -d "$d"
+	install -m 644 "$SHIMDIR/shimx64.efi" "$d/shimx64.efi"
+	install -m 644 "$SHIMDIR/mmx64.efi" "$d/mmx64.efi"
+	# O shim carrega o arquivo chamado grubx64.efi que estiver do lado dele.
+	[ -e "$d/grubx64.efi" ] && cp "$d/grubx64.efi" "$d/grubx64.efi.anterior"
+	install -m 644 "$tmp/nula.signed.efi" "$d/grubx64.efi"
+	sync
+	diz "UKI do kernel $v assinado em $d/grubx64.efi"
+}
+
+cmd_entrada() {
+	precisa efibootmgr efibootmgr
+	esp=$(achar_esp)
+	if efibootmgr | grep -q "[[:space:]]$ROTULO\([[:space:]]\|$\)"; then
+		diz "a entrada $ROTULO já existe"; return
+	fi
+	src=$(findmnt -n -o SOURCE "$esp")
+	disco=/dev/$(lsblk -n -o PKNAME "$src" | head -n1)
+	part=$(cat "/sys/class/block/${src##*/}/partition")
+	efibootmgr -q -c -d "$disco" -p "$part" -L "$ROTULO" -l "\\EFI\\$ROTULO\\shimx64.efi"
+	diz "entrada $ROTULO criada (vai pro começo da ordem de boot)"
+}
+
+cmd_hibernacao() {
+	precisa btrfs btrfs-progs
+	[ "$(findmnt -n -o FSTYPE /)" = btrfs ] || erro "a raiz não é btrfs; crie uma partição de swap e ponha resume= à mão"
+	ram_mib=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo)
+	f="$SWAPDIR/hibernar"
+	if ! swapon --show=NAME --noheadings | grep -qx "$f"; then
+		# Subvolume próprio: snapshot da raiz não leva o swap junto.
+		[ -d "$SWAPDIR" ] || btrfs subvolume create "$SWAPDIR" >/dev/null
+		[ -e "$f" ] || btrfs filesystem mkswapfile --size "${ram_mib}m" "$f" >/dev/null
+		grep -q "^$f " /etc/fstab || echo "$f none swap defaults,pri=-2 0 0" >> /etc/fstab
+		swapon -p -2 "$f"
+	fi
+	off=$(btrfs inspect-internal map-swapfile -r "$f")
+	uuid=$(findmnt -n -o UUID /)
+	base=$(linha_de_boot | tr ' ' '\n' | grep -vE '^(resume=|resume_offset=|$)' | tr '\n' ' ')
+	install -d -m 755 /etc/nula
+	printf '%sresume=UUID=%s resume_offset=%s\n' "$base" "$uuid" "$off" > "$CMDLINE"
+	diz "swapfile de ${ram_mib} MiB em $f (prioridade baixa: o zram continua na frente)"
+	diz "linha de boot em $CMDLINE; agora rode '$PROG montar' e reinicie"
+}
+
+cmd_estado() {
+	sb=$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk 'NR==1{print $5}' || true)
+	diz "Secure Boot: $( [ "$sb" = 1 ] && echo ligado || echo desligado)"
+	if [ -e "$DIR/MOK.cer" ] && command -v mokutil >/dev/null; then
+		mokutil --test-key "$DIR/MOK.cer" 2>/dev/null | grep -q 'already enrolled' &&
+			diz "Chave MOK: inscrita" || diz "Chave MOK: ainda não inscrita"
+	else
+		diz "Chave MOK: não criada"
+	fi
+	command -v efibootmgr >/dev/null && efibootmgr | grep -E "^Boot(Current|Order|[0-9A-F]{4})" || true
+}
+
+case "${1:-}" in
+	chave) cmd_chave ;;
+	inscrever) cmd_inscrever ;;
+	montar) shift; cmd_montar "$@" ;;
+	entrada) cmd_entrada ;;
+	hibernacao) cmd_hibernacao ;;
+	estado) cmd_estado ;;
+	-h|--ajuda|"") uso ;;
+	*) uso >&2; exit 2 ;;
+esac
