@@ -44,6 +44,11 @@ sincroniza. Se não sincronizar, o build segue sem eles, grava a lista em
 primeiro boot com internet (serviço `nula-segundo-estagio`, log em
 `/var/log/nula-segundo-estagio.log`). `ADIAR=0` faz faltar virar erro.
 
+O `construir.sh` aplica o `mklive-nula.patch` na cópia do void-mklive: tira o
+memtest86+, só desempacota as ferramentas de boot e monta a partição UEFI com
+mtools (precisa de `mtools`, `dosfstools` e `xorriso` no PC que constrói). O log
+inteiro do mklive fica em `$TRABALHO/mklive.log`.
+
 ## Instalar
 
 Grave a ISO num pendrive, boote, abra um terminal (Super+Enter) e rode

@@ -18,7 +18,7 @@ MKLIVE_COMMIT=92e580a90a5e806649f95b772650f03a598c9f35
 VERSAO=$(cat "$AQUI/VERSAO")
 
 [ "$(id -u)" = 0 ] || { echo "rode como root" >&2; exit 1; }
-for c in xbps-install xbps-query xbps-create xbps-rindex git; do
+for c in xbps-install xbps-query xbps-create xbps-rindex git mcopy mkfs.vfat xorriso; do
 	command -v "$c" >/dev/null || { echo "falta $c" >&2; exit 1; }
 done
 case "$TRABALHO" in ""|/) echo "TRABALHO inválido" >&2; exit 1 ;; esac
@@ -30,7 +30,15 @@ if [ -z "${MKLIVE:-}" ]; then
 	if [ ! -d "$MKLIVE/.git" ]; then
 		git clone -q https://github.com/void-linux/void-mklive "$MKLIVE"
 	fi
-	git -C "$MKLIVE" checkout -q "$MKLIVE_COMMIT"
+	git -C "$MKLIVE" checkout -q -f "$MKLIVE_COMMIT"
+	git -C "$MKLIVE" reset -q --hard
+	# Ajustes do NulaOS no mklive (mklive-nula.patch, só nesta cópia):
+	# - sem memtest86+: o "configure" dele falhou no chroot de build;
+	# - grub/syslinux da ferramenta de boot só desempacotados (-U);
+	# - ESP do UEFI montada com mtools e grub-mkstandalone via chroot, sem
+	#   loop/mount/xbps-uchroot (o chroot de build não tem loop nem namespaces).
+	git -C "$MKLIVE" apply "$AQUI/mklive-nula.patch" \
+		|| { echo "ERRO: o mklive-nula.patch não aplicou (mudou o commit?)" >&2; exit 1; }
 fi
 
 # 2. repositório local com os pacotes do NulaOS
@@ -47,19 +55,29 @@ rm -rf "$B"; cp -a "$AQUI/base" "$B"
 xbps-rindex -a "$REPO"/*.xbps
 export NULA_REPO="$REPO"
 
-# 3. repositórios do Void (com nonfree e multilib, pra Steam)
-REPOS="-r $MIRROR/current -r $MIRROR/current/nonfree -r $MIRROR/current/multilib -r $MIRROR/current/multilib/nonfree -r $REPO"
+# 3. repositórios do Void (com nonfree e multilib, pra Steam). Sincroniza e usa só
+# os que o xbps conseguiu ler: um repo extra (nonfree/multilib) que não sincronizou
+# fica de fora da ISO e o que vinha dele vai pro segundo estágio (ver pacotes.txt)
+xbps-install -S --repository="$MIRROR/current" --repository="$MIRROR/current/nonfree" \
+	--repository="$MIRROR/current/multilib" --repository="$MIRROR/current/multilib/nonfree" \
+	-n xbps >/dev/null 2>&1 || true
+REPOS="-r $MIRROR/current -r $REPO"
+for u in "$MIRROR/current/nonfree" "$MIRROR/current/multilib" "$MIRROR/current/multilib/nonfree"; do
+	n=$(xbps-query -i --repository="$u" -L 2>/dev/null | awk '{print $1; exit}')
+	case $n in
+	""|-*|0) echo "aviso: repositório $u não sincronizou, fica fora da ISO" >&2 ;;
+	*) REPOS="$REPOS -r $u" ;;
+	esac
+done
 
-# 4. confere a lista de pacotes antes de gastar tempo
+# 4. confere a lista de pacotes antes de gastar tempo (só nos repos que funcionam)
 PKGS= FALTA= FALTA_ESSENCIAL= ADIADOS=
 RQ=
 for r in $REPOS; do [ "$r" = -r ] || RQ="$RQ --repository=$r"; done
-# shellcheck disable=SC2086
-xbps-install -S $RQ -n xbps >/dev/null 2>&1 || true
 for linha in $(sed -e 's/#.*//' "$AQUI/pacotes.txt"); do
 	p=${linha#!}; p=${p#+}
 	# shellcheck disable=SC2086
-	if xbps-query -i $RQ -R "$p" >/dev/null 2>&1 || xbps-query $RQ -R "$p" >/dev/null 2>&1; then
+	if xbps-query -i $RQ -R "$p" >/dev/null 2>&1; then
 		PKGS="$PKGS $p"
 	else
 		case $linha in
@@ -76,17 +94,6 @@ echo "$FALTA" >"$TRABALHO/faltando.txt"
 echo "$ADIADOS" | tr ' ' '\n' | sed '/^$/d' >"$TRABALHO/segundo-estagio.txt"
 export NULA_SEGUNDO="$TRABALHO/segundo-estagio.txt"
 
-# repositório extra (nonfree/multilib) que o xbps não conseguiu sincronizar fica
-# fora do mklive, pra não travar o build; o que vinha dele vai pro segundo estágio
-REPOS_ISO="-r $MIRROR/current -r $REPO"
-for u in "$MIRROR/current/nonfree" "$MIRROR/current/multilib" "$MIRROR/current/multilib/nonfree"; do
-	n=$(xbps-query -i --repository="$u" -L 2>/dev/null | awk '{print $1; exit}')
-	case $n in
-	""|-*|0) echo "aviso: repositório $u não sincronizou, fica fora da ISO" >&2 ;;
-	*) REPOS_ISO="$REPOS_ISO -r $u" ;;
-	esac
-done
-
 # 5. ISO
 CMDLINE="quiet"
 [ "${SERIAL:-0}" = 1 ] && CMDLINE="console=ttyS0,115200 console=tty0"
@@ -94,9 +101,16 @@ SV="dbus elogind NetworkManager nula-greetd nula-auto"
 case " $PKGS " in *" chrony "*) SV="$SV chronyd" ;; esac
 cd "$MKLIVE"
 # shellcheck disable=SC2086
-./mklive.sh -a x86_64 $REPOS_ISO -c "$TRABALHO/cache" \
+# log inteiro em $TRABALHO/mklive.log (o fim aparece na tela se falhar)
+rc=0
+./mklive.sh -a x86_64 $REPOS -c "$TRABALHO/cache" \
 	-k br-abnt2 -l pt_BR.UTF-8 -T "NulaOS $VERSAO" -C "$CMDLINE" \
-	-p "$PKGS" -S "$SV" -x "$AQUI/pos-mklive.sh" -o "$SAIDA"
+	-p "$PKGS" -S "$SV" -x "$AQUI/pos-mklive.sh" -o "$SAIDA" >"$TRABALHO/mklive.log" 2>&1 || rc=$?
+if [ $rc != 0 ]; then
+	tail -40 "$TRABALHO/mklive.log" >&2
+	echo "ERRO: mklive falhou (rc=$rc), log inteiro em $TRABALHO/mklive.log" >&2
+	exit $rc
+fi
 
 # 6. garante o boot UEFI (o mklive novo já faz; o build-uefi.sh é o plano B)
 if ! xorriso -indev "$SAIDA" -find / -name 'efiboot.img' 2>/dev/null | grep -q efiboot; then
