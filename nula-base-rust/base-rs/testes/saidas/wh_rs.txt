@@ -1,0 +1,31 @@
+== x
+D/b1/x
+rc=0/0
+== -a x
+D/b1/x
+D/b2/x
+rc=0/0
+== ls
+/usr/bin/ls
+rc=0/0
+== naoexec
+rc=0/1
+== dir
+/usr/bin/dir
+rc=0/0
+== nada
+rc=0/1
+== x nada ls
+D/b1/x
+/usr/bin/ls
+rc=0/1
+== -a nada
+rc=0/1
+== /tmp/tmp.dvPGw6cMgy/b1/x
+D/b1/x
+rc=0/0
+== ./x
+rc=0/1
+== ./x
+D/b1/x
+rc=0/0

@@ -1,0 +1,8 @@
+# ping sem setuid: só a capacidade de abrir socket raw (como o iputils do Void)
+case "${ACTION}" in
+post)
+	if [ -x usr/bin/setcap ]; then
+		usr/bin/setcap cap_net_raw+ep usr/bin/nula-ping || :
+	fi
+	;;
+esac

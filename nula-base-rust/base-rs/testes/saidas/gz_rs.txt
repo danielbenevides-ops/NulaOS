@@ -1,0 +1,115 @@
+-- comprimir -k -v
+== /home/user/w/base-rs/target/release/gzip -kv a1
+rc=0
+a1:	 54.4% -- created a1.gz
+a1
+a1.gz
+ 1f 8b 08 08
+-- nome no cabeçalho
+   a   1  \0
+-- -n
+ 1f 8b 08 00 00 00 00 00 00 03
+-- -9 xfl
+ 02 03
+-- -1 xfl
+ 04 03
+-- pipe mtime
+ 1f 8b 08 00 00 00 00 00 00 03
+-- stdin -v
+ 54.4%
+-- ida e volta
+ok a
+ok n3
+ok rnd
+ok vazio
+-- -d -v
+== /home/user/w/base-rs/target/release/gzip -dv a1.gz
+rc=2
+gzip: a1 already exists;	not overwritten
+a1
+a1.gz
+-- já existe
+== /home/user/w/base-rs/target/release/gzip b
+rc=2
+gzip: b.gz already exists;	not overwritten
+-- sem arquivo
+== /home/user/w/base-rs/target/release/gzip -d nada.txt
+rc=1
+gzip: nada.txt.gz: No such file or directory
+-- sufixo desconhecido
+== /home/user/w/base-rs/target/release/gzip -d p.txt
+rc=2
+gzip: p.txt: unknown suffix -- ignored
+-- -t ok
+== /home/user/w/base-rs/target/release/gzip -tv t.gz
+rc=0
+t.gz:	 OK
+-- lixo no fim
+== /home/user/w/base-rs/target/release/gzip -t q.gz
+rc=2
+
+gzip: q.gz: decompression OK, trailing garbage ignored
+-- truncado
+== /home/user/w/base-rs/target/release/gzip -t s.gz
+rc=1
+
+gzip: s.gz: unexpected end of file
+-- não gzip
+== /home/user/w/base-rs/target/release/gzip -t u.gz
+rc=1
+
+gzip: u.gz: not in gzip format
+-- zeros no fim
+== /home/user/w/base-rs/target/release/gzip -t z.gz
+rc=0
+-- multi membro
+b71cb1623e295b4f1406f37fa84c92ca  -
+b71cb1623e295b4f1406f37fa84c92ca  -
+-- -dcf passa direto
+== /home/user/w/base-rs/target/release/gzip -dcf p.txt
+x
+rc=0
+-- stdin não gzip
+rc=1
+
+gzip: stdin: not in gzip format
+-- diretório
+== /home/user/w/base-rs/target/release/gzip dd
+rc=2
+gzip: dd is a directory -- ignored
+-- link
+== /home/user/w/base-rs/target/release/gzip p2
+rc=2
+gzip: p2 has 1 other link -- file ignored
+-- -l
+== /home/user/w/base-rs/target/release/gzip -l la.gz lb.gz
+         compressed        uncompressed  ratio uncompressed_name
+               4076                8893  54.4% la
+                 26                   3 -66.7% lb
+               4102                8896  54.1% (totals)
+rc=0
+-- -lv
+method  crc     date  time           compressed        uncompressed  ratio uncompressed_name
+defla 5af99da9 DATA                4076                8893  54.4% la
+-- -l sem nome
+== /home/user/w/base-rs/target/release/gzip -l ln.gz
+         compressed        uncompressed  ratio uncompressed_name
+                 23                   3 -66.7% ln
+rc=0
+-- -dN restaura nome
+== /home/user/w/base-rs/target/release/gzip -dN y.gz
+rc=0
+ls: cannot access 'y*': No such file or directory
+ax
+-- mtime preservado
+1577934245
+-- -r
+== /home/user/w/base-rs/target/release/gzip -r r
+rc=0
+x.gz
+y.gz
+-- crc ruim
+== /home/user/w/base-rs/target/release/gzip -t cr.gz
+rc=1
+
+gzip: cr.gz: invalid compressed data--crc error

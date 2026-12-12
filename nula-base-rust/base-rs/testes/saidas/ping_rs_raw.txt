@@ -1,0 +1,193 @@
+== -c3 -i0.2 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -q -c3 -i0.2 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -c2 -i0.2 -s 0 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 0(28) bytes of data.
+8 bytes from 127.0.0.1: icmp_seq=1 ttl=64
+8 bytes from 127.0.0.1: icmp_seq=2 ttl=64
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+
+== -c2 -i0.2 -s 8 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 8(36) bytes of data.
+16 bytes from 127.0.0.1: icmp_seq=1 ttl=64
+16 bytes from 127.0.0.1: icmp_seq=2 ttl=64
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+
+== -c2 -i0.2 -s 1000 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 1000(1028) bytes of data.
+1008 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+1008 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -c2 -i0.2 -p ff00 127.0.0.1
+rc=0
+PATTERN: 0xff00
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -c2 -i0.2 -t 5 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -w 1 -i 0.3 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=4 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+4 packets transmitted, 4 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -c2 -i0.2 localhost
+rc=0
+PING localhost (127.0.0.1) 56(84) bytes of data.
+64 bytes from localhost (127.0.0.1): icmp_seq=1 ttl=64 time=T ms
+64 bytes from localhost (127.0.0.1): icmp_seq=2 ttl=64 time=T ms
+
+--- localhost ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -n -c2 -i0.2 localhost
+rc=0
+PING localhost (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- localhost ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -D -c2 -i0.2 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+[TS] 64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+[TS] 64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -O -c2 -i0.2 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms
+== -c 0 127.0.0.1
+rc=1
+ping: invalid argument: '0': out of range: 1 <= value <= 9223372036854775807
+== -c1 -s 70000 127.0.0.1
+rc=1
+PING 127.0.0.1 (127.0.0.1) 70000(70028) bytes of data.
+
+--- 127.0.0.1 ping statistics ---
+1 packets transmitted, 0 received, +1 errors, 100% packet loss, time Nms
+
+ping: sendmsg: Message too long
+== -t 300 127.0.0.1
+rc=1
+ping: invalid argument: '300': out of range: 0 <= value <= 255
+== -c1 10.1.1.1
+rc=2
+ping: connect: Network is unreachable
+== -c1 nada.invalid
+rc=2
+ping: nada.invalid: Temporary failure in name resolution
+== -c3 -l 3 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms, pipe 3
+== -f -c 50 127.0.0.1
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 
+--- 127.0.0.1 ping statistics ---
+50 packets transmitted, 50 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms, ipg/ewma X ms
+== -X 127.0.0.1
+rc=2
+ping: invalid option -- 'X'
+
+Usage
+  ping [options] <destination>
+
+Options:
+  <destination>      DNS name or IP address
+  -a                 use audible ping
+  -b                 allow pinging broadcast
+  -c <count>         stop after <count> replies
+  -D                 print timestamps
+  -f                 flood ping
+  -h                 print help and exit
+  -I <interface>     either interface name or address
+  -i <interval>      seconds between sending each packet
+  -l <preload>       send <preload> number of packages while waiting replies
+  -n                 no reverse DNS name resolution
+  -O                 report outstanding replies
+  -p <pattern>       contents of padding byte
+  -q                 quiet output
+  -s <size>          use <size> as number of data bytes to be sent
+  -t <ttl>           define time to live
+  -v                 verbose output
+  -V                 print version and exit
+  -w <deadline>      reply wait <deadline> in seconds
+  -W <timeout>       time to wait for response
+
+IPv4 options:
+  -4                 use IPv4
+
+IPv6 options:
+  -6                 use IPv6
+
+For more details see ping(8).
+== SIGINT
+rc=0
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=T ms
+64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=T ms
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time Nms
+rtt min/avg/max/mdev = R ms

@@ -1,0 +1,31 @@
+# Template file for 'nula-gzip'
+#
+# OPT-IN: não troca o gzip do sistema (zgrep, zless etc. continuam do GNU). Ative com NULA_GZIP=1.
+# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+pkgname=nula-gzip
+version=0.1.0
+revision=1
+build_style=cargo
+make_build_args="-p nula-gzip"
+short_desc="NulaOS: gzip/gunzip/zcat em Rust (deflate do zlib-rs)"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+
+
+# O código fica em base-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma
+# cópia de base-rs/ em srcpkgs/PKG/files/base-rs. Os crates de fora (flate2/zlib-rs,
+# crc32fast, regex-lite, libc) vêm pelo cargo, como em qualquer build_style=cargo.
+do_fetch() {
+	local r=${FILESDIR}/base-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-which $r/nula-gzip $r/nula-ping $r/nula-acpid ${wrksrc}/
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/gzip 755 usr/lib/nula/gzip/bin
+	ln -s gzip ${DESTDIR}/usr/lib/nula/gzip/bin/gunzip
+	ln -s gzip ${DESTDIR}/usr/lib/nula/gzip/bin/zcat
+	vinstall ${FILESDIR}/nula-gzip.sh 644 etc/profile.d
+}

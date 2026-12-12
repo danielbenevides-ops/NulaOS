@@ -1,0 +1,3 @@
+#!/bin/sh
+# Não rode junto com o serviço acpid (os dois querem /run/acpid.socket).
+exec /usr/lib/nula/acpid/bin/acpid -f -s /run/acpid.socket 2>&1

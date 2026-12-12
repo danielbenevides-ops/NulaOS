@@ -1,0 +1,101 @@
+listen rc=0
+--- log (ordenado: ordem do readdir pode variar)
+1 client rule loaded
+1 total rule matched
+1 total rule matched
+1 total rule matched
+1 total rule matched
+2 total rules matched
+2 total rules matched
+4 rules loaded
+5 rules loaded
+action exited with status 0
+action exited with status 0
+action exited with status 0
+action exited with status 3
+can't load file ev/opt
+can't load file ev/opt
+client P[0:0] has disconnected
+client connected from P[0:0]
+event dropped
+executing action "/bin/echo "POWER button/power PBTN 00000080 00000001" >> D/out"
+executing action "/bin/sh -c 'echo LID "$1" >> D/out; exit 3' x button/lid LID close"
+executing action "echo BAT >> D/out"
+executing action "kill -TERM $PPID; sleep 0.2; echo sobreviveu >> D/out"
+exiting
+expanded "/bin/echo "POWER %e" >> D/out" -> "/bin/echo "POWER button/power PBTN 00000080 00000001" >> D/out"
+expanded "/bin/sh -c 'echo LID "$1" >> D/out; exit 3' x %e" -> "/bin/sh -c 'echo LID "$1" >> D/out; exit 3' x button/lid LID close"
+expanded "echo BAT >> D/out" -> "echo BAT >> D/out"
+expanded "kill -TERM $PPID; sleep 0.2; echo sobreviveu >> D/out" -> "kill -TERM $PPID; sleep 0.2; echo sobreviveu >> D/out"
+invalid escape "%q"
+invalid escape "%q"
+lockfile present, not processing event "button/power X 1 2"
+notifying client P[0:0]
+notifying client P[0:0]
+notifying client P[0:0]
+notifying client P[0:0]
+parsing conf file ev/drop
+parsing conf file ev/drop
+parsing conf file ev/incompleto
+parsing conf file ev/incompleto
+parsing conf file ev/lid
+parsing conf file ev/lid
+parsing conf file ev/novo
+parsing conf file ev/opt
+parsing conf file ev/opt
+parsing conf file ev/power
+parsing conf file ev/power
+parsing conf file ev/sinal
+parsing conf file ev/sinal
+proc fs opened successfully
+procfs completed event "ac_adapter ACPI0003:00 00000080 00000001"
+procfs completed event "battery PNP0C0A:00 00000080 00000001"
+procfs completed event "button/lid LID close"
+procfs completed event "button/power PBTN 00000080 00000001"
+procfs completed event "jack/headphone HEADPHONE plug"
+procfs completed event "video/brightnessup BRTUP 00000086 00000000"
+procfs received event "ac_adapter ACPI0003:00 00000080 00000001"
+procfs received event "battery PNP0C0A:00 00000080 00000001"
+procfs received event "button/lid LID close"
+procfs received event "button/power PBTN 00000080 00000001"
+procfs received event "fim agora"
+procfs received event "jack/headphone HEADPHONE plug"
+procfs received event "video/brightnessup BRTUP 00000086 00000000"
+reloading configuration
+rule from 3269[0:0] matched
+rule from 3269[0:0] matched
+rule from 3269[0:0] matched
+rule from 3269[0:0] matched
+rule from ev/drop matched
+rule from ev/lid matched
+rule from ev/novo matched
+rule from ev/power matched
+rule from ev/sinal matched
+skipping conf file ev/bad.name
+skipping conf file ev/bad.name
+skipping incomplete file ev/incompleto
+skipping incomplete file ev/incompleto
+starting up with proc fs
+unknown option 'foo' in ev/opt at line 1
+unknown option 'foo' in ev/opt at line 1
+waiting for events: event logging is on
+--- out
+POWER button/power PBTN 00000080 00000001
+LID button/lid
+BAT
+sobreviveu
+--- acpi_listen
+button/power PBTN 00000080 00000001
+button/lid LID close
+jack/headphone HEADPHONE plug
+ac_adapter ACPI0003:00 00000080 00000001
+--- socket
+srw-rw-rw-
+--- opções
+acpid-2.0.34
+acpid-2.0.34
+rc=1
+acpid: invalid option -- 'x'
+Usage: acpid [OPTIONS]
+rc=1
+acpi_listen: can't open socket D/nada: No such file or directory
