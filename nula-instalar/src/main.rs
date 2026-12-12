@@ -20,6 +20,10 @@ uso:
   sudo nula-instalar               pergunta tudo no terminal (disco, usuário, senha, fuso...)
   sudo nula-instalar --auto ARQ    lê as respostas de ARQ (teste em VM, serviço nula-auto)
   nula-instalar --plano ARQ        mostra o que faria com essas respostas, sem mexer em nada
+  sudo nula-instalar --initramfs generico|pc
+                                   no sistema já instalado: refaz o initramfs genérico
+                                   (boota em qualquer PC; use antes de mudar o disco de
+                                   PC ou trocar placa-mãe) ou volta pro só-deste-PC
   nula-instalar --versao
 
 O que faz: apaga o disco, cria GPT com BIOS boot (1 MiB), EFI (512 MiB) e
@@ -31,6 +35,7 @@ Arquivo --auto (KEY=valor; obrigatórios DISCO, USUARIO e SENHA):
   DISCO=/dev/vda  MAQUINA=nula  USUARIO=dani  SENHA=...  NOME=\"Dani\"
   FUSO=America/Fortaleza  TECLADO=br-abnt2  XKB=br  IDIOMA=pt_BR.UTF-8
   ENTRAR_SOZINHO=0|1  RELOGIO=localtime|utc  PONTO_VOLTA=1|0  TESTE=0|1
+  INITRAMFS=pc|generico   (pc = padrão: só o que este PC usa, instala e boota mais rápido)
   DEPOIS=desligar|reiniciar|nada   (quem usa é o serviço nula-auto)
 Log: /var/log/nula-instalar.log (copiado pro sistema instalado)
 ";
@@ -51,7 +56,7 @@ fn plano(c: &conf::Conf) {
     println!("  subvolumes: {}", gerar::SUBVOLUMES.iter().map(|(s, p)| format!("{s} em {p}")).collect::<Vec<_>>().join(", "));
     println!("  copiar a live pra /mnt/nula (tar), máquina {}, usuário {} ({}), fuso {}", c.maquina, c.usuario, if c.nome.is_empty() { &c.usuario } else { &c.nome }, c.fuso);
     println!("  teclado {} / {}, idioma {}, relógio {:?}, login {}", c.teclado, c.xkb, c.idioma, c.relogio, if c.entrar_sozinho { "automático" } else { "com senha" });
-    println!("  initramfs (dracut), GRUB UEFI + BIOS com rootflags=subvol=@, serviços");
+    println!("  initramfs {} (dracut), GRUB UEFI + BIOS com rootflags=subvol=@, serviços", if c.so_este_pc { "só deste PC (--hostonly)" } else { "genérico" });
     println!("  ponto de volta 1: {}", if c.ponto_volta { "sim" } else { "não" });
     println!("Nada foi mexido.");
 }
@@ -97,6 +102,7 @@ fn principal() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut auto: Option<PathBuf> = None;
     let mut so_plano = false;
+    let mut initramfs: Option<bool> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -107,6 +113,14 @@ fn principal() -> Result<(), String> {
             "--plano" => {
                 so_plano = true;
                 auto = Some(PathBuf::from(args.get(i + 1).ok_or("falta o arquivo de respostas")?));
+                i += 1;
+            }
+            "--initramfs" => {
+                initramfs = Some(match args.get(i + 1).map(String::as_str) {
+                    Some("pc") => true,
+                    Some("generico" | "genérico") => false,
+                    _ => return Err("use --initramfs generico ou --initramfs pc".into()),
+                });
                 i += 1;
             }
             "-h" | "--help" | "ajuda" => {
@@ -134,6 +148,10 @@ fn principal() -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let st = std::process::Command::new("sudo").arg(exe).args(&args).status().map_err(|_| "rode como root: sudo nula-instalar".to_string())?;
         std::process::exit(st.code().unwrap_or(1));
+    }
+
+    if let Some(pc) = initramfs {
+        return trocar_initramfs(pc);
     }
 
     sistema::abrir_log(sistema::LOG);
@@ -165,6 +183,28 @@ fn principal() -> Result<(), String> {
     println!("Pronto! Tire o pendrive e reinicie. Login: {}", inst.c.usuario);
     if inst.c.ponto_volta {
         println!("Se um dia quebrar algo: `volta listar` e `volta voltar 1` volta pra instalação limpa (o /home fica).");
+    }
+    Ok(())
+}
+
+/// `--initramfs generico|pc` no sistema instalado (não na live).
+fn trocar_initramfs(pc: bool) -> Result<(), String> {
+    if Path::new("/run/rootfsbase").exists() {
+        return Err("isso é pro sistema instalado, não pra ISO live".into());
+    }
+    sistema::abrir_log("/var/log/nula-instalar.log");
+    let ini = std::time::Instant::now();
+    let ks = passos::refazer_initramfs("/", pc, true)?;
+    println!(
+        "Initramfs {} pra {} ({:.0} s).",
+        if pc { "só deste PC" } else { "genérico" },
+        ks.join(", "),
+        ini.elapsed().as_secs_f64()
+    );
+    if pc {
+        println!("Menor e mais rápido, mas o disco não boota fácil em outro PC. Pra voltar: sudo nula-instalar --initramfs generico");
+    } else {
+        println!("Agora o disco boota em qualquer PC. Pra voltar pro só-deste-PC: sudo nula-instalar --initramfs pc");
     }
     Ok(())
 }

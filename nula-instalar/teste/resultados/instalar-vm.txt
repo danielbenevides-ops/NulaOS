@@ -36,8 +36,10 @@ SAIU 0
 === modo tui (perguntas pelo terminal, com 'Dani' e '?' de propósito)
 == montando a imagem da live (496M), modo tui
 == fase 1: instalar (acel=tcg) 23:29:38
-      487 MiB em 59 s (8 MB/s)
-      ponto 1 criado pelo volta em 95 ms
+      487 MiB em 59 s (8 MB/s)
+
+      ponto 1 criado pelo volta em 95 ms
+
 NULA-INSTALAR ok em 169 s
 tempo [1] particionando: 2.6 s
 tempo [2] formatando (FAT32 na EFI, btrfs com zstd na raiz): 3.0 s
@@ -67,3 +69,45 @@ SAIU 0
 shell: 21,3 s -> 181,2 s = 160 s
 rust:  19,0 s -> 182,0 s = 163 s (inclui o ponto de volta, ~0,6 s)
 Mesma velocidade: o tempo é do dracut (~77 s) e da cópia (~60-68 s) no TCG.
+
+
+=== 0.2.1: initramfs só deste PC (dracut --hostonly), auto, mesma live e VM
+== montando a imagem da live (496M), modo auto
+Creating regular file /srv/vm-pc/live.img
+== fase 1: instalar (acel=tcg) 23:45:17
+      487 MiB em 63 s (8 MB/s)
+      ponto 1 criado pelo volta em 96 ms
+NULA-INSTALAR ok em 158 s
+tempo [1] particionando: 2.6 s
+tempo [2] formatando (FAT32 na EFI, btrfs com zstd na raiz): 1.9 s
+tempo [3] copiando o sistema: 63.5 s
+tempo [4] configurando (fstab, idioma, fuso, teclado, usuário): 2.2 s
+tempo [5] gerando o initramfs: 69.6 s
+tempo [6] instalando o GRUB: 16.3 s
+tempo [7] ligando os serviços: 0.0 s
+tempo [8] ponto de volta da instalação limpa: 0.4 s
+subvolumes no topo: @ @cache @home @log @volta 
+ponto 1: data=1797119294 tipo=manual desc=instalação limpa (nula-instalar 0.2.0) kernel=6.8.0-31-generic pacotes=0 
+ponto 1 só leitura: ro=true
+fstab: 4 linhas com subvol
+grub: 3 entradas com rootflags=subvol=@, 3 com root=UUID
+usuario: dani:x:1000:1000:Teste:/home/dani:/bin/bash
+fuso: /usr/share/zoneinfo/America/Fortaleza
+initramfs: 14M só deste PC
+   1  12/12/2026 23:48  manual      0 pacotes  instalação limpa (nula-instalar 0.2.0)
+pronto: reinicie pra entrar no ponto 1.
+VOLTA ok: voltar 1 levou 182 ms
+depois de voltar: @ @.antes-1797119297 @cache @home @log @volta 
+TROCA generico: ok em 78 s, initramfs 22M
+TROCA pc: ok em 66 s, initramfs 14M
+fase 1 ok
+== fase 2: boot do disco instalado (só UEFI, sem a live) 23:50:45
+qemu-system-x86_64: terminating on signal 15 from pid 19312 (timeout)
+fase 2 ok: chegou no login em ~85 s
+nulateste login:
+SAIU 0
+
+antes (genérico, rodada auto acima): initramfs 76,9 s, total 167 s, initramfs 22 MB
+depois (só deste PC):                initramfs 69,6 s, total 158 s, initramfs 14 MB
+Na mesma VM, refazendo pelo comando: genérico 78 s, só deste PC 66 s.
+Boot (fase 2) igual dentro do ruído do TCG (~80-85 s até o login).

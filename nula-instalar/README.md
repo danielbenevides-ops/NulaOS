@@ -17,7 +17,7 @@ nula-instalar --plano ARQ        # mostra o que faria, sem mexer em nada
 3. **copia** a live pro disco (tar | tar, com o Rust no meio mostrando GiB e MB/s)
 4. **configura**: fstab por UUID, hostname, fuso, teclado, idioma, usuário no
    grupo wheel, root travado, sudo e polkit pro wheel, login (tuigreet)
-5. **initramfs** (dracut, sem hostonly)
+5. **initramfs** (dracut): por padrão **só deste PC** (`--hostonly`), menor e mais rápido; `INITRAMFS=generico` ou "n" na pergunta gera o que boota em qualquer PC
 6. **GRUB** UEFI + BIOS, `rootflags=subvol=@`, raiz por UUID (confere no fim)
 7. **serviços** do runit (nula-oom no lugar do earlyoom quando os dois existem)
 8. **ponto de volta 1**: snapshot só leitura da instalação limpa em `@volta/1`
@@ -55,3 +55,23 @@ formatar sem eles seria reescrever o gptfdisk e o mkfs.btrfs.
   propósito.
 
 Resultados em `teste/resultados/`.
+
+## Initramfs só deste PC
+
+Padrão desde a 0.2.1 (escolha do Dani). O instalador gera o initramfs com
+`dracut --hostonly` e deixa `/etc/dracut.conf.d/10-nula-este-pc.conf`, pra
+continuar assim quando o kernel atualizar. O root vem da linha do GRUB
+(`hostonly_cmdline=no`), então o `volta voltar` continua funcionando.
+
+O preço: o disco não sobe fácil em outro PC (outra controladora de disco, outra
+placa). Antes de mover o disco ou trocar a placa-mãe:
+
+    sudo nula-instalar --initramfs generico   # boota em qualquer PC
+    sudo nula-instalar --initramfs pc         # volta pro só deste PC
+
+Se esqueceu e o disco não boota no PC novo: boota a ISO, monta o @ e roda o
+mesmo comando no chroot (é o que o teste em VM faz).
+
+Na VM (QEMU sem KVM, kernel 6.8): initramfs 22 MB → 14 MB, passo do initramfs
+77 s → 70 s, instalação 167 s → 158 s. Num PC de verdade o dracut leva poucos
+segundos de qualquer jeito, então o ganho maior é o initramfs menor no boot.

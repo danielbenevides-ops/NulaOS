@@ -187,6 +187,9 @@ pub fn perguntar_tudo(zoneinfo: &Path) -> Result<Conf, String> {
     c.entrar_sozinho = t.sim_nao("Entrar sem pedir senha ao ligar?", false)?;
     c.relogio = if t.sim_nao("Tem Windows nesse PC? (deixa o relógio em hora local)", true)? { Relogio::Local } else { Relogio::Utc };
     c.ponto_volta = t.sim_nao("Guardar um ponto de volta da instalação limpa?", true)?;
+    t.dizer("  O initramfs só deste PC instala e liga mais rápido, mas o disco não boota fácil em outro PC");
+    t.dizer("  (dá pra voltar depois com: sudo nula-instalar --initramfs generico).");
+    c.so_este_pc = t.sim_nao("Initramfs só pra este PC?", true)?;
 
     let d = discos.iter().find(|d| d.nome == c.disco);
     t.dizer("");
@@ -201,6 +204,7 @@ pub fn perguntar_tudo(zoneinfo: &Path) -> Result<Conf, String> {
         if c.relogio == Relogio::Local { "hora local" } else { "UTC" },
         if c.ponto_volta { "sim" } else { "não" }
     ));
+    t.dizer(&format!("  initramfs  {}", if c.so_este_pc { "só deste PC" } else { "genérico (qualquer PC)" }));
     t.dizer("");
     t.dizer(&format!("{AVISO}{NEGRITO}Vou APAGAR TUDO em {} e instalar o NulaOS.{FIM}", c.disco));
     let r = t.perguntar("Digite APAGAR pra continuar", "não")?;

@@ -98,6 +98,17 @@ pub fn greetd(greeter: &str, usuario: &str, entrar_sozinho: bool) -> String {
     s
 }
 
+/// Config do dracut pro initramfs só deste PC. Fica no sistema instalado pra
+/// valer também nas atualizações de kernel. O root vem da linha do GRUB
+/// (hostonly_cmdline=no), então o `volta voltar` continua funcionando.
+pub const DRACUT_SO_ESTE_PC_ARQ: &str = "etc/dracut.conf.d/10-nula-este-pc.conf";
+pub const DRACUT_SO_ESTE_PC: &str = "# NulaOS: initramfs só com o que este PC usa (menor, instala e boota mais rápido).
+# Trocou de PC ou de placa? Antes de mover o disco rode:
+#   sudo nula-instalar --initramfs generico
+hostonly=\"yes\"
+hostonly_cmdline=\"no\"
+";
+
 pub const POLKIT_WHEEL: &str = "polkit.addAdminRule(function(action, subject) {\n    return [\"unix-group:wheel\"];\n});\n";
 pub const SUDOERS_WHEEL: &str = "%wheel ALL=(ALL:ALL) ALL\n";
 pub const ISSUE: &str = "\n  ∅  NulaOS  \\r  (\\l)\n\n";

@@ -1,6 +1,6 @@
 [package]
 name = "nula-instalar"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "NulaOS: instalador no terminal (btrfs com @, @home, @log, @cache; primeiro ponto de volta)"
 license = "MIT"

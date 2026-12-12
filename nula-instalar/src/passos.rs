@@ -296,17 +296,9 @@ impl Instalacao {
     }
 
     fn initramfs(&mut self) -> Result<(), String> {
-        let mut kvers: Vec<String> = std::fs::read_dir(alvo("usr/lib/modules"))
-            .map_err(|_| "não achei o kernel em /usr/lib/modules".to_string())?
-            .flatten()
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
-        kvers.sort_by(|a, b| versao(a).cmp(&versao(b)));
-        let k = kvers.pop().ok_or("não achei o kernel em /usr/lib/modules")?;
-        if !alvo(&format!("boot/vmlinuz-{k}")).exists() {
-            return Err(format!("não achei /boot/vmlinuz-{k}"));
-        }
-        no_alvo(ALVO, &["dracut", "--no-hostonly", "--force", &format!("/boot/initramfs-{k}.img"), &k])
+        let feitos = refazer_initramfs(ALVO, self.c.so_este_pc, false)?;
+        no_log(&format!("initramfs {} pra {}", if self.c.so_este_pc { "só deste PC" } else { "genérico" }, feitos.join(", ")));
+        Ok(())
     }
 
     fn grub(&mut self) -> Result<(), String> {
@@ -427,6 +419,48 @@ impl Instalacao {
         dizer(&format!("      ponto 1 criado (btrfs-progs) em {:.0} ms", ini.elapsed().as_secs_f64() * 1000.0));
         Ok(())
     }
+}
+
+/// Kernels instalados em `raiz` que têm /boot/vmlinuz-K, do mais novo pro mais velho.
+fn kernels(raiz: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(raiz.join("usr/lib/modules"))
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    v.retain(|k| raiz.join(format!("boot/vmlinuz-{k}")).exists());
+    v.sort_by(|a, b| versao(b).cmp(&versao(a)));
+    v
+}
+
+/// Gera o initramfs em `raiz` (a instalação em /mnt/nula, ou "/" no sistema já
+/// instalado). `so_este_pc` liga o dracut --hostonly e deixa a config em
+/// /etc/dracut.conf.d pra valer também quando o kernel atualizar; o contrário
+/// apaga essa config e gera o genérico, que boota em qualquer PC.
+/// `todos` refaz todos os kernels; senão só o mais novo (a instalação só tem um).
+pub fn refazer_initramfs(raiz: &str, so_este_pc: bool, todos: bool) -> Result<Vec<String>, String> {
+    let r = Path::new(raiz);
+    let mut ks = kernels(r);
+    if ks.is_empty() {
+        return Err(format!("não achei kernel em {raiz}/usr/lib/modules com /boot/vmlinuz"));
+    }
+    if !todos {
+        ks.truncate(1);
+    }
+    let conf = r.join(gerar::DRACUT_SO_ESTE_PC_ARQ);
+    if so_este_pc {
+        escrever(&conf, gerar::DRACUT_SO_ESTE_PC)?;
+    } else if conf.exists() {
+        std::fs::remove_file(&conf).map_err(|e| format!("não apaguei {}: {e}", conf.display()))?;
+    }
+    let modo = if so_este_pc { "--hostonly" } else { "--no-hostonly" };
+    for k in &ks {
+        let img = format!("/boot/initramfs-{k}.img");
+        if raiz == "/" {
+            rodar(&["dracut", modo, "--force", &img, k])?;
+        } else {
+            no_alvo(raiz, &["dracut", modo, "--force", &img, k])?;
+        }
+    }
+    Ok(ks)
 }
 
 fn efivars_gravavel() -> bool {
