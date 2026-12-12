@@ -1,0 +1,19 @@
+# Template file for 'nula-ascii'
+pkgname=nula-ascii
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: desktop em modo texto (~3 MB), com modo jogo direto do tty"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+# Ainda não testado num xbps-src de verdade. Fonte local em ../../nula-ascii.
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-ascii/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vdoc ${FILESDIR}/../../../README.md
+}
