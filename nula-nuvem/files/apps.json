@@ -1,0 +1,12 @@
+{
+  "env": {},
+  "apps": [
+    { "name": "Área de trabalho", "image-path": "desktop.png" },
+    {
+      "name": "Steam Big Picture",
+      "detached": ["steam steam://open/bigpicture"],
+      "prep-cmd": [{ "do": "", "undo": "steam steam://close/bigpicture" }],
+      "image-path": "steam.png"
+    }
+  ]
+}

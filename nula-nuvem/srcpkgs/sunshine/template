@@ -1,0 +1,69 @@
+# Template file for 'sunshine'
+# O Void não tem Sunshine no repositório oficial; este template é do NulaOS.
+# A compilação offline (sem rede depois do fetch) foi validada no Ubuntu 24.04
+# com os mesmos flags; no xbps-src de verdade ainda falta rodar.
+pkgname=sunshine
+version=2026.914.233613
+revision=1
+# FFmpeg estático que o Sunshine usa, fixado no commit do submódulo build-deps
+_builddeps=v2026.910.121303
+# o Sunshine exige Boost 1.89 exato; o Void tem outro, então vem junto
+_boost=1.89.0
+build_style=cmake
+configure_args="-DCMAKE_BUILD_TYPE=Release
+ -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF -DBUILD_WERROR=OFF
+ -DSUNSHINE_EXECUTABLE_PATH=/usr/bin/sunshine -DSUNSHINE_ASSETS_DIR=share/sunshine
+ -DSUNSHINE_ENABLE_CUDA=OFF -DCUDA_FAIL_ON_MISSING=OFF
+ -DSUNSHINE_ENABLE_TRAY=OFF
+ -DSUNSHINE_PUBLISHER_NAME=NulaOS
+ -DNPM_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+ -DFETCHCONTENT_SOURCE_DIR_BOOST=/builddir/sunshine-${version}/_nula/boost-${_boost}
+ -DFFMPEG_PREPARED_BINARIES=/builddir/sunshine-${version}/_nula/ffmpeg"
+hostmakedepends="pkg-config git nodejs python3-Jinja2 glslang wayland-devel"
+makedepends="libcap-devel libcurl-devel libdrm-devel libevdev-devel libgbm-devel
+ miniupnpc-devel libnuma-devel opus-devel pipewire-devel pulseaudio-devel
+ openssl-devel eudev-libudev-devel wayland-devel wayland-protocols
+ libX11-devel libxcb-devel libXfixes-devel libXrandr-devel libXtst-devel
+ vulkan-loader-devel Vulkan-Headers libva-devel json-c++ glib-devel"
+depends="libcap-progs mesa-vaapi"
+short_desc="Servidor de streaming de jogos (GameStream) pro Moonlight"
+maintainer="dani"
+license="GPL-3.0-only"
+homepage="https://app.lizardbyte.dev/Sunshine"
+
+_sha_ffmpeg=496d2bbb674d01e6033e31b9dfc15cbc9dc1494e882a4505f6ab1e03f75b385c
+_sha_boost=67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74
+
+# O código tem submódulos git e a interface web precisa do npm, então tudo que
+# usa rede acontece aqui. Depois disso a compilação roda sem internet.
+do_fetch() {
+	git clone -q --depth 1 --branch "v${version}" --recurse-submodules \
+		--shallow-submodules https://github.com/LizardByte/Sunshine "${wrksrc}"
+	mkdir -p "${wrksrc}/_nula"
+	cd "${wrksrc}/_nula"
+	xbps-fetch -o ffmpeg.tar.gz \
+		"https://github.com/LizardByte/build-deps/releases/download/${_builddeps}/Linux-x86_64-ffmpeg.tar.gz"
+	xbps-fetch -o boost.tar.xz \
+		"https://github.com/boostorg/boost/releases/download/boost-${_boost}/boost-${_boost}-cmake.tar.xz"
+	printf '%s  %s\n' "${_sha_ffmpeg}" ffmpeg.tar.gz "${_sha_boost}" boost.tar.xz | sha256sum -c -
+	tar xzf ffmpeg.tar.gz
+	tar xJf boost.tar.xz
+	rm -f ffmpeg.tar.gz boost.tar.xz
+	cd "${wrksrc}"
+	npm_config_cache="${wrksrc}/_nula/npm" npm ci --ignore-scripts
+	rm -rf node_modules
+}
+
+do_extract() {
+	:
+}
+
+do_build() {
+	export npm_config_cache="${wrksrc}/_nula/npm" npm_config_offline=true
+	ninja -C build ${makejobs}
+}
+
+post_install() {
+	# o Nula usa runit, não systemd
+	rm -rf "${DESTDIR}/usr/lib/systemd"
+}

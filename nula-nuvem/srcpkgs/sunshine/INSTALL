@@ -1,0 +1,9 @@
+# a captura KMS (tela direto do kernel) precisa de cap_sys_admin;
+# cap_sys_nice deixa o Sunshine subir a prioridade da própria thread de vídeo.
+case "${ACTION}" in
+post)
+	setcap cap_sys_admin,cap_sys_nice+p "$(readlink -f usr/bin/sunshine)" || true
+	modprobe uinput 2>/dev/null || true
+	modprobe uhid 2>/dev/null || true
+	;;
+esac
