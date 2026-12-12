@@ -64,6 +64,23 @@ pub struct Config {
     pub comportamento_gpu: f32,
     pub ignorar_gpu: Vec<String>,
     pub aprender: bool,
+
+    // --- rodada 2: núcleo do barulho, folga de timer, memória fria ---
+    /// "auto" (só quando tem CPU de fundo), "sempre" ou "nao"
+    pub nucleo_ruido: String,
+    /// CPU de fundo (% da CPU toda) que liga a separação, e abaixo de quanto ela desliga
+    pub nucleo_ruido_liga: f32,
+    pub nucleo_ruido_desliga: f32,
+    /// processos do usuário que nunca vão pro núcleo do barulho
+    pub nucleo_ruido_isentos: Vec<String>,
+    /// timerslack_ns das threads do jogo (0 = não mexe)
+    pub timerslack_jogo: u64,
+    /// serviços que ganham folga de timer grande fora do jogo e pageout no ausente
+    pub servicos_fundo: Vec<String>,
+    pub folga_fundo_ns: u64,
+    /// MADV_COLD em processo sem usar CPU há N minutos (0 = desliga)
+    pub memoria_fria_min: f64,
+    pub pageout_ausente: bool,
 }
 
 /// O que aplicar em um modo.
@@ -144,6 +161,24 @@ impl Default for Config {
                 .map(|s| s.to_string())
                 .collect(),
             aprender: true,
+            nucleo_ruido: "auto".into(),
+            nucleo_ruido_liga: 5.0,
+            nucleo_ruido_desliga: 3.0,
+            nucleo_ruido_isentos: [
+                "niri", "pipewire", "pipewire-pulse", "wireplumber", "Xwayland", "xwayland-satellite",
+                "gamescope", "gamescope-wl", "wineserver", "nula-gamer",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+            timerslack_jogo: 1,
+            servicos_fundo: ["syncthing", "crond", "cupsd", "bluetoothd", "udisksd", "upowerd", "colord"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            folga_fundo_ns: 10_000_000,
+            memoria_fria_min: 10.0,
+            pageout_ausente: true,
         }
     }
 }
@@ -295,6 +330,15 @@ impl Config {
                 "ativo_calmo" => v.parse().map(|x: f64| c.lim.ativo_calmo_s = x).is_ok(),
                 "nivel_desce_apos" => v.parse().map(|x: f64| c.lim.nivel_desce_apos_s = x).is_ok(),
                 "nivel_minimo" => v.parse().map(|x: u8| c.lim.nivel_minimo = x.min(3)).is_ok(),
+                "nucleo_ruido" => matches!(v.as_str(), "auto" | "sempre" | "nao").then(|| c.nucleo_ruido = v.clone()).is_some(),
+                "nucleo_ruido_liga" => v.parse().map(|x: f32| c.nucleo_ruido_liga = x).is_ok(),
+                "nucleo_ruido_desliga" => v.parse().map(|x: f32| c.nucleo_ruido_desliga = x).is_ok(),
+                "nucleo_ruido_isentos_extra" => { c.nucleo_ruido_isentos.extend(lista(&v)); true }
+                "timerslack_jogo" => num(&v).map(|x| c.timerslack_jogo = x).is_some(),
+                "servicos_fundo" => { c.servicos_fundo = lista(&v); true }
+                "folga_fundo_ns" => num(&v).map(|x| c.folga_fundo_ns = x).is_some(),
+                "memoria_fria_min" => v.parse().map(|x: f64| c.memoria_fria_min = x.max(0.0)).is_ok(),
+                "pageout_ausente" => sim(&v).map(|x| c.pageout_ausente = x).is_some(),
                 "detectar_comportamento" => sim(&v).map(|x| c.detectar_comportamento = x).is_some(),
                 "comportamento_gatilho" => v.parse().map(|x: f32| c.comportamento_gatilho = x).is_ok(),
                 "comportamento_gpu" => v.parse().map(|x: f32| c.comportamento_gpu = x).is_ok(),

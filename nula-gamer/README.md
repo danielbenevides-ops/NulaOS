@@ -1,5 +1,5 @@
-> **Protótipo `nula-gamer-leve`** (cópia do nula-gamer 0.1 com estados contínuos). O que mudou e os
-> números medidos estão em `../frente-auto.md`. Testes: `CARGO_TARGET_DIR=/tmp/t cargo build --release && bash teste/teste.sh`.
+> **Branch `nula-gamer-leve`, versão 0.3.0.** O que mudou e os números medidos estão em
+> `pesquisa/README.md`. Testes: `CARGO_TARGET_DIR=/tmp/t cargo build --release && bash teste/teste.sh && bash teste/teste-rodada2.sh`.
 > O texto abaixo é o README do nula-gamer original.
 
 # nula-gamer 0.1.0

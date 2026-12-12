@@ -167,6 +167,9 @@ pub struct Ajustes {
     originais: BTreeMap<PathBuf, String>,
     servicos: Vec<String>,
     erros_vistos: std::collections::HashSet<PathBuf>,
+    /// núcleo do barulho: arquivos que mudam quando o jogo e o sistema ficam separados
+    pub separacao: Vec<(PathBuf, String)>,
+    pub separado: bool,
 }
 
 fn arq_diario() -> PathBuf {
@@ -180,6 +183,8 @@ impl Ajustes {
             originais: BTreeMap::new(),
             servicos: vec![],
             erros_vistos: Default::default(),
+            separacao: vec![],
+            separado: false,
         }
     }
 
@@ -327,11 +332,17 @@ impl Ajustes {
             .map(|(k, x)| (r(&format!("/proc/sys/{}", k.replace('.', "/"))), x.clone()))
             .collect();
         extra.extend(c.arquivos_jogo.iter().map(|(p, x)| (r(p), x.clone())));
-        for (p, x) in extra {
+        let sep = jogo && self.separado;
+        for (p, x) in extra
+            .into_iter()
+            .map(|(p, x)| (p, x, jogo))
+            .chain(self.separacao.iter().map(|(p, x)| (p.clone(), x.clone(), sep)))
+            .map(|(p, x, liga)| (p, if liga { x } else { String::new() }))
+        {
             if !p.exists() {
                 continue;
             }
-            let q = if jogo { x } else { String::new() };
+            let q = x;
             if let Some(x) = self.alvo(&p, &q) {
                 v.push(Passo::Escrever(p, x));
             }
