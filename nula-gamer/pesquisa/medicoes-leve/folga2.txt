@@ -1,0 +1,12 @@
+rep=1 folga_ns=50000 base=1458 com=4421 extra=2963 acordadas_total=50039
+rep=1 folga_ns=1000000 base=987 com=2481 extra=1494 acordadas_total=49003
+rep=1 folga_ns=5000000 base=1788 com=2021 extra=233 acordadas_total=45623
+rep=1 folga_ns=20000000 base=854 com=1947 extra=1093 acordadas_total=36243
+rep=2 folga_ns=50000 base=1940 com=3312 extra=1372 acordadas_total=50044
+rep=2 folga_ns=1000000 base=922 com=3089 extra=2167 acordadas_total=49002
+rep=2 folga_ns=5000000 base=1413 com=1184 extra=-229 acordadas_total=45665
+rep=2 folga_ns=20000000 base=526 com=2002 extra=1476 acordadas_total=36236
+rep=3 folga_ns=50000 base=1855 com=3307 extra=1452 acordadas_total=50046
+rep=3 folga_ns=1000000 base=1261 com=3391 extra=2130 acordadas_total=48992
+rep=3 folga_ns=5000000 base=1002 com=1568 extra=566 acordadas_total=45590
+rep=3 folga_ns=20000000 base=1821 com=1853 extra=32 acordadas_total=36202

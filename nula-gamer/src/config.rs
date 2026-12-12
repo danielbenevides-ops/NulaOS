@@ -39,6 +39,58 @@ pub struct Config {
     pub arquivos_jogo: Vec<(String, String)>,
 
     pub travar_memoria: bool,
+
+    // --- estados novos (ausente/ativo) e níveis do jogo ---
+    pub cpu_epp_ausente: String,
+    pub cpu_epp_ativo: String,
+    pub cpu_governor_ausente: String,
+    pub cpu_governor_ativo: String,
+    pub cpu_boost_ausente: Option<bool>,
+    pub gpu_perfil_ausente: String,
+    pub gpu_perfil_ativo: String,
+    pub gpu_perfil_leve: String,
+    pub gpu_limite_ausente: u32,
+    pub gpu_limite_ativo: u32,
+    /// % do limite de fábrica em cada nível do jogo (0 = fábrica)
+    pub gpu_limite_niveis: [u32; 4],
+
+    // --- sinais ---
+    pub amostra_s: f64,
+    pub lim: crate::estado::Limiares,
+    pub detectar_comportamento: bool,
+    /// GPU geral acima disso (%) => procura qual processo está usando
+    pub comportamento_gatilho: f32,
+    /// fatia da GPU (%) de um processo pra contar como jogo
+    pub comportamento_gpu: f32,
+    pub ignorar_gpu: Vec<String>,
+    pub aprender: bool,
+
+    // --- rodada 2: núcleo do barulho, folga de timer, memória fria ---
+    /// "auto" (só quando tem CPU de fundo), "sempre" ou "nao"
+    pub nucleo_ruido: String,
+    /// CPU de fundo (% da CPU toda) que liga a separação, e abaixo de quanto ela desliga
+    pub nucleo_ruido_liga: f32,
+    pub nucleo_ruido_desliga: f32,
+    /// processos do usuário que nunca vão pro núcleo do barulho
+    pub nucleo_ruido_isentos: Vec<String>,
+    /// timerslack_ns das threads do jogo (0 = não mexe)
+    pub timerslack_jogo: u64,
+    /// serviços que ganham folga de timer grande fora do jogo e pageout no ausente
+    pub servicos_fundo: Vec<String>,
+    pub folga_fundo_ns: u64,
+    /// MADV_COLD em processo sem usar CPU há N minutos (0 = desliga)
+    pub memoria_fria_min: f64,
+    pub pageout_ausente: bool,
+}
+
+/// O que aplicar em um modo.
+pub struct Perfil<'a> {
+    pub epp: &'a str,
+    pub governor: &'a str,
+    pub boost: Option<bool>,
+    pub gpu_nivel: &'a str,
+    pub gpu_perfil: &'a str,
+    pub gpu_limite: u32,
 }
 
 const IGNORAR_PADRAO: &[&str] = &[
@@ -81,9 +133,52 @@ impl Default for Config {
             scx_eco: String::new(),
             scx_jogo: "scx_lavd --performance".into(),
             pausar_servicos: vec![],
-            sysctl_jogo: vec![("vm.compaction_proactiveness".into(), "0".into())],
-            arquivos_jogo: vec![],
+            sysctl_jogo: vec![
+                ("vm.compaction_proactiveness".into(), "0".into()),
+                ("vm.watermark_scale_factor".into(), "200".into()),
+                ("vm.stat_interval".into(), "10".into()),
+            ],
+            arquivos_jogo: vec![("/sys/kernel/mm/lru_gen/min_ttl_ms".into(), "1000".into())],
             travar_memoria: true,
+            cpu_epp_ausente: "power".into(),
+            cpu_epp_ativo: "balance_performance".into(),
+            cpu_governor_ausente: "powersave".into(),
+            cpu_governor_ativo: "schedutil".into(),
+            cpu_boost_ausente: Some(false),
+            gpu_perfil_ausente: "POWER_SAVING".into(),
+            gpu_perfil_ativo: "BOOTUP_DEFAULT".into(),
+            gpu_perfil_leve: "BOOTUP_DEFAULT".into(),
+            gpu_limite_ausente: 60,
+            gpu_limite_ativo: 0,
+            gpu_limite_niveis: [55, 70, 85, 0],
+            amostra_s: 2.0,
+            lim: Default::default(),
+            detectar_comportamento: true,
+            comportamento_gatilho: 20.0,
+            comportamento_gpu: 25.0,
+            ignorar_gpu: ["niri", "Xwayland", "kwin_wayland", "gnome-shell", "sway", "Hyprland", "labwc", "weston", "cosmic-comp"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            aprender: true,
+            nucleo_ruido: "auto".into(),
+            nucleo_ruido_liga: 5.0,
+            nucleo_ruido_desliga: 3.0,
+            nucleo_ruido_isentos: [
+                "niri", "pipewire", "pipewire-pulse", "wireplumber", "Xwayland", "xwayland-satellite",
+                "gamescope", "gamescope-wl", "wineserver", "nula-gamer",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+            timerslack_jogo: 1,
+            servicos_fundo: ["syncthing", "crond", "cupsd", "bluetoothd", "udisksd", "upowerd", "colord"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            folga_fundo_ns: 10_000_000,
+            memoria_fria_min: 10.0,
+            pageout_ausente: true,
         }
     }
 }
@@ -108,6 +203,45 @@ fn pares(v: &str) -> Vec<(String, String)> {
 }
 
 impl Config {
+    pub fn perfil(&self, m: crate::ajustes::Modo) -> Perfil<'_> {
+        use crate::ajustes::Modo;
+        match m {
+            Modo::Ausente => Perfil {
+                epp: &self.cpu_epp_ausente,
+                governor: &self.cpu_governor_ausente,
+                boost: self.cpu_boost_ausente,
+                gpu_nivel: &self.gpu_nivel_eco,
+                gpu_perfil: &self.gpu_perfil_ausente,
+                gpu_limite: self.gpu_limite_ausente,
+            },
+            Modo::Eco => Perfil {
+                epp: &self.cpu_epp_eco,
+                governor: &self.cpu_governor_eco,
+                boost: self.cpu_boost_eco,
+                gpu_nivel: &self.gpu_nivel_eco,
+                gpu_perfil: &self.gpu_perfil_eco,
+                gpu_limite: self.gpu_limite_eco,
+            },
+            Modo::Ativo => Perfil {
+                epp: &self.cpu_epp_ativo,
+                governor: &self.cpu_governor_ativo,
+                boost: self.cpu_boost_jogo,
+                gpu_nivel: &self.gpu_nivel_eco,
+                gpu_perfil: &self.gpu_perfil_ativo,
+                gpu_limite: self.gpu_limite_ativo,
+            },
+            // CPU sempre cheia no jogo (picos de frametime vêm da CPU); a economia vem da GPU
+            Modo::Jogo(n) => Perfil {
+                epp: &self.cpu_epp_jogo,
+                governor: &self.cpu_governor_jogo,
+                boost: self.cpu_boost_jogo,
+                gpu_nivel: &self.gpu_nivel_jogo,
+                gpu_perfil: if n >= 2 { &self.gpu_perfil_jogo } else { &self.gpu_perfil_leve },
+                gpu_limite: self.gpu_limite_niveis[(n as usize).min(3)],
+            },
+        }
+    }
+
     pub fn carregar(caminho: &Path) -> (Config, Vec<String>) {
         let mut c = Config::default();
         let mut avisos = vec![];
@@ -168,6 +302,48 @@ impl Config {
                 "sysctl_jogo" => { c.sysctl_jogo = pares(&v); true }
                 "arquivos_jogo" => { c.arquivos_jogo = pares(&v); true }
                 "travar_memoria" => sim(&v).map(|x| c.travar_memoria = x).is_some(),
+                "cpu_epp_ausente" => { c.cpu_epp_ausente = v; true }
+                "cpu_epp_ativo" => { c.cpu_epp_ativo = v; true }
+                "cpu_governor_ausente" => { c.cpu_governor_ausente = v; true }
+                "cpu_governor_ativo" => { c.cpu_governor_ativo = v; true }
+                "cpu_boost_ausente" => { c.cpu_boost_ausente = sim(&v); true }
+                "gpu_perfil_ausente" => { c.gpu_perfil_ausente = v; true }
+                "gpu_perfil_ativo" => { c.gpu_perfil_ativo = v; true }
+                "gpu_perfil_leve" => { c.gpu_perfil_leve = v; true }
+                "gpu_limite_ausente" => v.parse().map(|x: u32| c.gpu_limite_ausente = x.min(100)).is_ok(),
+                "gpu_limite_ativo" => v.parse().map(|x: u32| c.gpu_limite_ativo = x.min(100)).is_ok(),
+                "gpu_limite_niveis" => {
+                    let n: Vec<u32> = lista(&v).iter().filter_map(|x| x.parse().ok()).collect();
+                    if n.len() == 4 {
+                        for (i, x) in n.into_iter().enumerate() {
+                            c.gpu_limite_niveis[i] = x.min(100);
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                "amostra" => v.parse().map(|x: f64| c.amostra_s = x.clamp(0.25, 30.0)).is_ok(),
+                "ausente_apos" => v.parse().map(|x: f64| c.lim.ausente_apos_s = x).is_ok(),
+                "jogo_ausente_apos" => v.parse().map(|x: f64| c.lim.jogo_ausente_apos_s = x).is_ok(),
+                "ativo_psi" => v.parse().map(|x: f32| c.lim.ativo_psi_entra = x).is_ok(),
+                "ativo_calmo" => v.parse().map(|x: f64| c.lim.ativo_calmo_s = x).is_ok(),
+                "nivel_desce_apos" => v.parse().map(|x: f64| c.lim.nivel_desce_apos_s = x).is_ok(),
+                "nivel_minimo" => v.parse().map(|x: u8| c.lim.nivel_minimo = x.min(3)).is_ok(),
+                "nucleo_ruido" => matches!(v.as_str(), "auto" | "sempre" | "nao").then(|| c.nucleo_ruido = v.clone()).is_some(),
+                "nucleo_ruido_liga" => v.parse().map(|x: f32| c.nucleo_ruido_liga = x).is_ok(),
+                "nucleo_ruido_desliga" => v.parse().map(|x: f32| c.nucleo_ruido_desliga = x).is_ok(),
+                "nucleo_ruido_isentos_extra" => { c.nucleo_ruido_isentos.extend(lista(&v)); true }
+                "timerslack_jogo" => num(&v).map(|x| c.timerslack_jogo = x).is_some(),
+                "servicos_fundo" => { c.servicos_fundo = lista(&v); true }
+                "folga_fundo_ns" => num(&v).map(|x| c.folga_fundo_ns = x).is_some(),
+                "memoria_fria_min" => v.parse().map(|x: f64| c.memoria_fria_min = x.max(0.0)).is_ok(),
+                "pageout_ausente" => sim(&v).map(|x| c.pageout_ausente = x).is_some(),
+                "detectar_comportamento" => sim(&v).map(|x| c.detectar_comportamento = x).is_some(),
+                "comportamento_gatilho" => v.parse().map(|x: f32| c.comportamento_gatilho = x).is_ok(),
+                "comportamento_gpu" => v.parse().map(|x: f32| c.comportamento_gpu = x).is_ok(),
+                "ignorar_gpu_extra" => { c.ignorar_gpu.extend(lista(&v)); true }
+                "aprender" => sim(&v).map(|x| c.aprender = x).is_some(),
                 _ => {
                     avisos.push(format!("chave desconhecida: {}", k));
                     true

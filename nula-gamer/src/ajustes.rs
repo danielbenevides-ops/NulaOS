@@ -9,16 +9,26 @@ use std::process::Command;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Modo {
+    /// ninguém no PC: economia funda
+    Ausente,
     Eco,
-    Jogo,
+    /// usuário usando e a CPU/GPU com fila: resposta rápida
+    Ativo,
+    /// jogo aberto; o número é o nível de potência da GPU (0 leve .. 3 cheio)
+    Jogo(u8),
 }
 
 impl Modo {
     pub fn nome(self) -> &'static str {
         match self {
+            Modo::Ausente => "ausente",
             Modo::Eco => "eco",
-            Modo::Jogo => "jogo",
+            Modo::Ativo => "ativo",
+            Modo::Jogo(_) => "jogo",
         }
+    }
+    pub fn eh_jogo(self) -> bool {
+        matches!(self, Modo::Jogo(_))
     }
 }
 
@@ -157,6 +167,9 @@ pub struct Ajustes {
     originais: BTreeMap<PathBuf, String>,
     servicos: Vec<String>,
     erros_vistos: std::collections::HashSet<PathBuf>,
+    /// núcleo do barulho: arquivos que mudam quando o jogo e o sistema ficam separados
+    pub separacao: Vec<(PathBuf, String)>,
+    pub separado: bool,
 }
 
 fn arq_diario() -> PathBuf {
@@ -170,6 +183,8 @@ impl Ajustes {
             originais: BTreeMap::new(),
             servicos: vec![],
             erros_vistos: Default::default(),
+            separacao: vec![],
+            separado: false,
         }
     }
 
@@ -248,28 +263,27 @@ impl Ajustes {
 
     fn plano(&self, m: Modo, c: &Config) -> Vec<Passo> {
         let mut v = vec![];
-        let jogo = m == Modo::Jogo;
+        let jogo = m.eh_jogo();
+        let pf = c.perfil(m);
         // CPU: com amd-pstate ativo mexe no EPP; senão no governor
         for f in &self.hw.cpufreq {
             let epp = f.join("energy_performance_preference");
             if epp.exists() {
-                let q = if jogo { &c.cpu_epp_jogo } else { &c.cpu_epp_eco };
-                if let Some(x) = self.alvo(&epp, q) {
+                if let Some(x) = self.alvo(&epp, pf.epp) {
                     v.push(Passo::Escrever(epp, x));
                 }
             } else {
                 let g = f.join("scaling_governor");
-                let q = if jogo { &c.cpu_governor_jogo } else { &c.cpu_governor_eco };
+                let q = pf.governor;
                 let disp = ler(&f.join("scaling_available_governors")).unwrap_or_default();
-                let q = if q.is_empty() || disp.split_whitespace().any(|x| x == q) { q.as_str() } else { "" };
+                let q = if q.is_empty() || disp.split_whitespace().any(|x| x == q) { q } else { "" };
                 if let Some(x) = self.alvo(&g, q) {
                     v.push(Passo::Escrever(g, x));
                 }
             }
         }
-        let boost = if jogo { c.cpu_boost_jogo } else { c.cpu_boost_eco };
         for b in &self.hw.boost {
-            let q = boost.map(|x| if x { "1" } else { "0" }).unwrap_or("");
+            let q = pf.boost.map(|x| if x { "1" } else { "0" }).unwrap_or("");
             if let Some(x) = self.alvo(b, q) {
                 v.push(Passo::Escrever(b.clone(), x));
             }
@@ -278,7 +292,7 @@ impl Ajustes {
         for g in &self.hw.gpus {
             let nivel = g.join(NIVEL);
             let perfil = g.join(PERFIL);
-            let qp = if jogo { &c.gpu_perfil_jogo } else { &c.gpu_perfil_eco };
+            let qp = pf.gpu_perfil;
             if perfil.exists() {
                 let idx = if qp.is_empty() {
                     self.originais.get(&perfil).cloned()
@@ -290,14 +304,14 @@ impl Ajustes {
                     v.push(Passo::Perfil { nivel: nivel.clone(), perfil, idx });
                 }
             }
-            let qn = if jogo { &c.gpu_nivel_jogo } else { &c.gpu_nivel_eco };
+            let qn = pf.gpu_nivel;
             if let Some(x) = self.alvo(&nivel, qn) {
                 v.push(Passo::Escrever(nivel, x));
             }
         }
         for hw in &self.hw.limites {
             let cap = hw.join("power1_cap");
-            let pct = if jogo { c.gpu_limite_jogo } else { c.gpu_limite_eco };
+            let pct = pf.gpu_limite;
             let q = if pct == 0 {
                 String::new()
             } else {
@@ -318,11 +332,17 @@ impl Ajustes {
             .map(|(k, x)| (r(&format!("/proc/sys/{}", k.replace('.', "/"))), x.clone()))
             .collect();
         extra.extend(c.arquivos_jogo.iter().map(|(p, x)| (r(p), x.clone())));
-        for (p, x) in extra {
+        let sep = jogo && self.separado;
+        for (p, x) in extra
+            .into_iter()
+            .map(|(p, x)| (p, x, jogo))
+            .chain(self.separacao.iter().map(|(p, x)| (p.clone(), x.clone(), sep)))
+            .map(|(p, x, liga)| (p, if liga { x } else { String::new() }))
+        {
             if !p.exists() {
                 continue;
             }
-            let q = if jogo { x } else { String::new() };
+            let q = x;
             if let Some(x) = self.alvo(&p, &q) {
                 v.push(Passo::Escrever(p, x));
             }
@@ -348,7 +368,7 @@ impl Ajustes {
             }
         }
         // serviços de fundo
-        if m == Modo::Jogo {
+        if m.eh_jogo() {
             for s in c.pausar_servicos.clone() {
                 if self.servicos.contains(&s) {
                     continue;

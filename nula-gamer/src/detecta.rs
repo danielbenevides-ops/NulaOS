@@ -6,6 +6,7 @@ use std::fs;
 pub struct Proc {
     pub comm: String,
     pub args: Vec<String>,
+    pub exe: String,
 }
 
 pub fn ler(pid: i32) -> Option<Proc> {
@@ -16,7 +17,42 @@ pub fn ler(pid: i32) -> Option<Proc> {
         .filter(|s| !s.is_empty())
         .map(|s| String::from_utf8_lossy(s).into_owned())
         .collect();
-    Some(Proc { comm: comm.trim_end().to_string(), args })
+    let exe = fs::read_link(format!("/proc/{}/exe", pid)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    Some(Proc { comm: comm.trim_end().to_string(), args, exe })
+}
+
+const INTERPRETES: &[&str] = &["java", "python", "python3", "mono", "node", "love", "ruby", "perl", "bash", "sh", "lua", "luajit"];
+
+/// Identidade estável do jogo pra memória. None = não dá pra saber qual programa é
+/// (ex.: `python3` sem script), aí não aprende pra não marcar todo python como jogo.
+pub fn chave(p: &Proc) -> Option<String> {
+    if p.comm == "reaper" {
+        return p.args.iter().find(|a| a.starts_with("AppId=")).map(|a| format!("steam:{}", a));
+    }
+    let a0 = p.args.first().map(|s| base(s).to_ascii_lowercase()).unwrap_or_default();
+    if a0.ends_with(".exe") {
+        return Some(format!("exe:{}", a0));
+    }
+    if p.exe.is_empty() {
+        return None;
+    }
+    let b = base(&p.exe);
+    let b = b.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    if INTERPRETES.contains(&b) {
+        // o programa de verdade é o .jar/.py/script: o primeiro argumento que não é opção
+        let mut it = p.args.iter().skip(1);
+        while let Some(a) = it.next() {
+            if a == "-jar" || a == "-cp" || a == "-classpath" {
+                if let Some(x) = it.next() {
+                    return Some(format!("bin:{} {}", p.exe, base(x)));
+                }
+            } else if !a.starts_with('-') {
+                return Some(format!("bin:{} {}", p.exe, base(a)));
+            }
+        }
+        return None;
+    }
+    Some(format!("bin:{}", p.exe))
 }
 
 /// Último pedaço de um caminho Unix ou Windows (C:\x\jogo.exe -> jogo.exe).
@@ -73,7 +109,7 @@ mod testes {
     use super::*;
 
     fn p(comm: &str, args: &[&str]) -> Proc {
-        Proc { comm: comm.into(), args: args.iter().map(|s| s.to_string()).collect() }
+        Proc { comm: comm.into(), args: args.iter().map(|s| s.to_string()).collect(), exe: String::new() }
     }
 
     #[test]
@@ -90,5 +126,20 @@ mod testes {
         let mut c2 = Config::default();
         c2.jogos = vec!["java".into()];
         assert!(eh_jogo(&p("java", &["java", "-jar", "mc.jar"]), &c2).is_some());
+    }
+
+    #[test]
+    fn chaves() {
+        let mut j = p("java", &["java", "-Xmx4G", "-cp", "/x/minecraft.jar", "net.Main"]);
+        j.exe = "/usr/lib/jvm/bin/java".into();
+        assert_eq!(chave(&j).as_deref(), Some("bin:/usr/lib/jvm/bin/java minecraft.jar"));
+        let mut py = p("python3", &["python3"]);
+        py.exe = "/usr/bin/python3.13".into();
+        assert_eq!(chave(&py), None);
+        let mut n = p("supertux2", &["supertux2"]);
+        n.exe = "/usr/bin/supertux2".into();
+        assert_eq!(chave(&n).as_deref(), Some("bin:/usr/bin/supertux2"));
+        assert_eq!(chave(&p("x.exe", &["C:\\G\\Hades.exe"])).as_deref(), Some("exe:hades.exe"));
+        assert_eq!(chave(&p("reaper", &["r", "SteamLaunch", "AppId=570"])).as_deref(), Some("steam:AppId=570"));
     }
 }
