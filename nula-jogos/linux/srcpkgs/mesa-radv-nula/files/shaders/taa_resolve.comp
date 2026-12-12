@@ -1,0 +1,18 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=0) uniform sampler2D curColor; layout(set=0,binding=1) uniform sampler2D history; layout(set=0,binding=2) uniform sampler2D velocity; layout(set=0,binding=3) uniform sampler2D depth;
+layout(set=0,binding=4,rgba16f) uniform writeonly image2D outImg;
+layout(push_constant) uniform PC { vec2 invSize; float blend; float sharp; } pc;
+vec3 rgb2ycocg(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0,-.5)),dot(c,vec3(-.25,.5,-.25)));}
+vec3 ycocg2rgb(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}
+vec4 catmull(sampler2D t,vec2 uv,vec2 sz){vec2 p=uv*sz;vec2 tc=floor(p-.5)+.5;vec2 f=p-tc;vec2 w0=f*(-.5+f*(1-.5*f));vec2 w1=1+f*f*(-2.5+1.5*f);vec2 w2=f*(.5+f*(2-1.5*f));vec2 w3=f*f*(-.5+.5*f);
+ vec2 w12=w1+w2;vec2 o12=w2/w12;vec2 t0=(tc-1)/sz;vec2 t3=(tc+2)/sz;vec2 t12=(tc+o12)/sz;vec4 r=vec4(0);
+ r+=texture(t,vec2(t12.x,t0.y))*w12.x*w0.y; r+=texture(t,vec2(t0.x,t12.y))*w0.x*w12.y; r+=texture(t,vec2(t12.x,t12.y))*w12.x*w12.y; r+=texture(t,vec2(t3.x,t12.y))*w3.x*w12.y; r+=texture(t,vec2(t12.x,t3.y))*w12.x*w3.y; return r;}
+void main(){ ivec2 p=ivec2(gl_GlobalInvocationID.xy); vec2 uv=(vec2(p)+.5)*pc.invSize; float best=1; vec2 bo=vec2(0);
+ vec3 m1=vec3(0),m2=vec3(0); vec3 mn=vec3(1e9),mx=vec3(-1e9);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y)*pc.invSize; float d=texture(depth,uv+o).r; if(d<best){best=d;bo=o;} vec3 c=rgb2ycocg(texture(curColor,uv+o).rgb); m1+=c;m2+=c*c;mn=min(mn,c);mx=max(mx,c);}
+ vec2 vel=texture(velocity,uv+bo).xy; vec2 huv=uv-vel; vec3 cur=rgb2ycocg(texture(curColor,uv).rgb);
+ vec3 mu=m1/9; vec3 sig=sqrt(abs(m2/9-mu*mu)); vec3 cmin=max(mn,mu-sig*1.25), cmax=min(mx,mu+sig*1.25);
+ vec3 h=rgb2ycocg(catmull(history,huv,1/pc.invSize).rgb); vec3 cc=0.5*(cmax+cmin); vec3 e=0.5*(cmax-cmin)+1e-5; vec3 v=h-cc; vec3 a=abs(v/e); float ma=max(a.x,max(a.y,a.z)); if(ma>1) h=cc+v/ma;
+ float bl=any(lessThan(huv,vec2(0)))||any(greaterThan(huv,vec2(1)))?1:pc.blend; vec3 r=mix(h,cur,bl);
+ imageStore(outImg,p,vec4(ycocg2rgb(r),1)); }

@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x=64) in;
+struct P { vec4 pos; vec4 vel; vec4 color; };
+layout(set=0,binding=0) buffer Ps { P p[]; } ps; layout(set=0,binding=1) uniform sampler3D curlNoise; layout(set=0,binding=2) uniform sampler2D depthTex;
+layout(set=0,binding=3) buffer Counter { uint alive; uint dead[]; } ctr;
+layout(push_constant) uniform PC { mat4 viewProj; vec4 gravityDt; vec4 wind; } pc;
+void main(){ uint i=gl_GlobalInvocationID.x; if(i>=ps.p.length()) return; P q=ps.p[i]; if(q.pos.w<=0) return; float dt=pc.gravityDt.w;
+ vec3 n=textureLod(curlNoise,q.pos.xyz*0.05,0).xyz*2-1; q.vel.xyz+=(pc.gravityDt.xyz+n*4+pc.wind.xyz)*dt; q.vel.xyz*=exp(-0.5*dt); vec3 np=q.pos.xyz+q.vel.xyz*dt;
+ vec4 cp=pc.viewProj*vec4(np,1); vec3 nd=cp.xyz/cp.w; if(all(lessThan(abs(nd.xy),vec2(1)))){ float sd=textureLod(depthTex,nd.xy*.5+.5,0).r; if(nd.z>sd+0.0005){ q.vel.xyz=reflect(q.vel.xyz,vec3(0,1,0))*0.4; np=q.pos.xyz; } }
+ q.pos.xyz=np; q.pos.w-=dt; q.color.a=smoothstep(0,1,q.pos.w); if(q.pos.w<=0){ uint d=atomicAdd(ctr.alive,uint(-1)); ctr.dead[d]=i; } ps.p[i]=q; }

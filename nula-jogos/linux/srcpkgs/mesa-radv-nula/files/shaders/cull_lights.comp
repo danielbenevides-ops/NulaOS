@@ -1,0 +1,17 @@
+#version 450
+layout(local_size_x=16,local_size_y=16) in;
+struct Light { vec4 posRadius; vec4 colorInt; vec4 dirAngle; };
+layout(set=0,binding=0) readonly buffer Lights { uint count; Light l[]; } lights;
+layout(set=0,binding=1) uniform sampler2D depthTex;
+layout(set=0,binding=2) writeonly buffer TileLights { uint idx[]; } tiles;
+layout(set=0,binding=3) uniform Cam { mat4 invProj; mat4 view; vec2 screen; float near; float far; } cam;
+shared uint minZ, maxZ, tileCount; shared uint tileIdx[256];
+void main(){ uint li=gl_LocalInvocationIndex; if(li==0){minZ=0x7f7fffff;maxZ=0;tileCount=0;} barrier();
+ float d=texelFetch(depthTex,ivec2(gl_GlobalInvocationID.xy),0).r; atomicMin(minZ,floatBitsToUint(d)); atomicMax(maxZ,floatBitsToUint(d)); barrier();
+ float zn=uintBitsToFloat(minZ), zf=uintBitsToFloat(maxZ); vec2 t=vec2(gl_WorkGroupID.xy)*16.0/cam.screen*2-1; vec2 t1=t+32.0/cam.screen;
+ vec4 c[4]; c[0]=cam.invProj*vec4(t,1,1); c[1]=cam.invProj*vec4(t1.x,t.y,1,1); c[2]=cam.invProj*vec4(t1,1,1); c[3]=cam.invProj*vec4(t.x,t1.y,1,1);
+ vec4 pl[4]; for(int i=0;i<4;i++){ vec3 a=c[i].xyz/c[i].w, b=c[(i+1)%4].xyz/c[(i+1)%4].w; vec3 n=normalize(cross(a,b)); pl[i]=vec4(n,0);}
+ for(uint i=li;i<lights.count;i+=256){ vec4 pr=lights.l[i].posRadius; vec3 vp=(cam.view*vec4(pr.xyz,1)).xyz; bool in_=true;
+  for(int k=0;k<4;k++) if(dot(pl[k].xyz,vp)<-pr.w) in_=false; float z=-vp.z; float lz=mix(cam.near,cam.far,zn), hz=mix(cam.near,cam.far,zf);
+  if(z+pr.w<lz||z-pr.w>hz) in_=false; if(in_){ uint s=atomicAdd(tileCount,1); if(s<256) tileIdx[s]=i; } }
+ barrier(); uint tid=gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x; for(uint i=li;i<257;i+=256) tiles.idx[tid*257+i]= i==0?min(tileCount,256u):tileIdx[i-1]; }

@@ -1,0 +1,85 @@
+# Template file for 'mesa-radv-nula'
+# RADV (driver Vulkan das placas AMD) sozinho, compilado com o perfil Nula e PGO treinado
+# compilando shaders pra Polaris (RX 580) num dispositivo nulo do próprio RADV.
+# Instala fora do caminho do sistema: não substitui o mesa-vulkan-radeon. Usa-se por jogo com `nula-radv %command%`.
+# AINDA NÃO RODOU NUM xbps-src DE VERDADE (mirror do Void bloqueado na nuvem). O mesmo processo foi
+# feito à mão com o Mesa 25.2.8 no Ubuntu: ver ../../README.md.
+pkgname=mesa-radv-nula
+version=26.3.2
+revision=1
+build_style=meson
+configure_args="-Dvulkan-drivers=amd -Dgallium-drivers= -Dplatforms=x11,wayland
+ -Dllvm=disabled -Damd-use-llvm=false -Dvideo-codecs= -Dglx=disabled -Degl=disabled
+ -Dgbm=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dvulkan-layers=
+ -Dtools= -Dbuild-tests=false -Dshader-cache=enabled -Dexpat=enabled -Dzstd=enabled
+ -Db_ndebug=true"
+hostmakedepends="pkg-config bison flex python3-Mako python3-yaml python3-packaging glslang wayland-devel"
+makedepends="libdrm-devel expat-devel zlib-devel libzstd-devel wayland-devel wayland-protocols
+ libX11-devel libxcb-devel libxshmfence-devel libXrandr-devel elfutils-devel eudev-libudev-devel
+ Vulkan-Headers vulkan-loader-devel"
+short_desc="NulaOS: RADV compilado com perfil Nula e PGO, opt-in por jogo"
+maintainer="dani"
+license="MIT"
+homepage="https://www.mesa3d.org/"
+distfiles="https://archive.mesa3d.org/mesa-${version}.tar.xz"
+# rode `xgensum -i srcpkgs/mesa-radv-nula` no NulaOS pra preencher (não deu pra baixar daqui)
+checksum=0000000000000000000000000000000000000000000000000000000000000000
+nostrip_files=""
+
+# perfil Nula (nula-rust/perfil/nula-env.sh): x86-64-v3 + LTO. O ganho medido veio do PGO, não disso.
+CFLAGS="-march=x86-64-v3 -flto=auto"
+CXXFLAGS="-march=x86-64-v3 -flto=auto"
+LDFLAGS="-flto=auto"
+
+_pgodir="${wrksrc}/nula-pgo"
+
+# o do_build faz o configure duas vezes (instrumentado e final)
+do_configure() { :; }
+
+do_build() {
+	local cc_dir="${FILESDIR}"
+	# 1) compilação instrumentada
+	CFLAGS="${CFLAGS} -fprofile-generate -fprofile-update=atomic -fprofile-dir=${_pgodir}" \
+	CXXFLAGS="${CXXFLAGS} -fprofile-generate -fprofile-update=atomic -fprofile-dir=${_pgodir}" \
+	LDFLAGS="${LDFLAGS} -fprofile-generate" \
+		meson setup ${configure_args} --prefix=/usr build-pgo
+	ninja -C build-pgo ${makejobs}
+
+	# 2) treino: compila shaders pra Polaris no dispositivo nulo do RADV (não precisa de placa)
+	${CC} -O2 -o radv-compila ${cc_dir}/radv-compila.c -lvulkan
+	mkdir -p corpus
+	: > corpus/treino.lst
+	for f in $(find src -name '*.comp' | sort); do
+		n=$(echo "$f" | tr / _)
+		glslangValidator -V --target-env vulkan1.2 -I"$(dirname "$f")" -Isrc -o corpus/$n.spv "$f" >/dev/null 2>&1 \
+			&& echo "comp corpus/$n.spv" >> corpus/treino.lst
+	done
+	P=${cc_dir}/shaders
+	glslangValidator -V -o corpus/fs.spv $P/fullscreen.vert >/dev/null
+	for f in $P/*.comp; do b=$(basename $f .comp); glslangValidator -V -o corpus/$b.spv $f >/dev/null && echo "comp corpus/$b.spv" >> corpus/treino.lst; done
+	glslangValidator -V -o corpus/pbr-v.spv $P/pbr_forward.vert >/dev/null; glslangValidator -V -o corpus/pbr-f.spv $P/pbr_forward.frag >/dev/null
+	glslangValidator -V -o corpus/skin-v.spv $P/skinned.vert >/dev/null; glslangValidator -V -o corpus/gbuf-f.spv $P/gbuffer.frag >/dev/null
+	glslangValidator -V -o corpus/ssao-f.spv $P/ssao.frag >/dev/null
+	echo "gfx corpus/pbr-v.spv corpus/pbr-f.spv" >> corpus/treino.lst
+	echo "gfx corpus/skin-v.spv corpus/gbuf-f.spv" >> corpus/treino.lst
+	echo "gfx corpus/fs.spv corpus/ssao-f.spv" >> corpus/treino.lst
+	VK_DRIVER_FILES=$PWD/build-pgo/src/amd/vulkan/radeon_devenv_icd.x86_64.json \
+	RADV_FORCE_FAMILY=polaris10 MESA_SHADER_CACHE_DISABLE=true RADV_DEBUG=nocache \
+		./radv-compila corpus/treino.lst 20
+
+	# 3) compilação final usando o perfil (mesmo diretório de build, pros nomes dos perfis baterem)
+	CFLAGS="${CFLAGS} -fprofile-use -fprofile-partial-training -fprofile-dir=${_pgodir} -Wno-missing-profile" \
+	CXXFLAGS="${CXXFLAGS} -fprofile-use -fprofile-partial-training -fprofile-dir=${_pgodir} -Wno-missing-profile" \
+	LDFLAGS="${LDFLAGS} -fprofile-use -fprofile-partial-training" \
+		meson setup --wipe ${configure_args} --prefix=/usr build-pgo
+	ninja -C build-pgo ${makejobs}
+}
+
+do_install() {
+	vinstall build-pgo/src/amd/vulkan/libvulkan_radeon.so 755 usr/lib/nula-radv
+	vmkdir usr/share/nula-radv
+	sed 's|"library_path": "[^"]*"|"library_path": "/usr/lib/nula-radv/libvulkan_radeon.so"|' \
+		build-pgo/src/amd/vulkan/radeon_icd.x86_64.json > ${DESTDIR}/usr/share/nula-radv/nula_radeon_icd.x86_64.json
+	vbin ${FILESDIR}/nula-radv
+	vlicense docs/license.rst
+}
