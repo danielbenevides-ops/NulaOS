@@ -15,7 +15,7 @@
 # Passa quando a fase 1 imprime NULA-INSTALAR ok (e, no auto, VOLTA ok) e a
 # fase 2 boota só do disco e chega no login.
 set -eu
-RAIZ=${1:?uso: $0 <raiz-live> [pasta] [auto|tui]}
+RAIZ=${1:?uso: $0 <raiz-live> [pasta] [auto|tui] [pc|generico]}
 W=${2:-/tmp/nula-inst-rust}
 MODO=${3:-auto}
 case "$W" in ""|/) exit 1 ;; esac
@@ -37,7 +37,7 @@ MODO=$(cat /etc/nula-teste-modo)
 ini=$(date +%s)
 if [ "$MODO" = tui ]; then
 	# respostas, uma por linha (vazio = aceita o padrão)
-	printf '%s\n' "" nulatui Dani dani "Dani Teste" teste123 teste123 "?" America/Araguaina "" "" n n "" APAGAR >/run/respostas
+	printf '%s\n' "" nulatui Dani dani "Dani Teste" teste123 teste123 "?" America/Araguaina "" "" n n "" "" APAGAR >/run/respostas
 	# o script não sai sozinho enquanto o stdin está aberto: espera o
 	# nula-instalar terminar e fecha
 	( sleep 2; cat /run/respostas; sleep 3600 ) | NULA_TESTE=1 script -qfec nula-instalar /dev/null &
@@ -53,6 +53,7 @@ USUARIO=dani
 SENHA=teste123
 NOME="Teste"
 TESTE=1
+INITRAMFS=$(cat /etc/nula-teste-initramfs)
 C
 	ok=0; nula-instalar --auto /run/instalar.conf && ok=1
 fi
@@ -70,6 +71,7 @@ mount -o subvolid=5 /dev/vdb3 /t && {
 	echo "grub: $(grep -c 'rootflags=subvol=@' /t/@/boot/grub/grub.cfg) entradas com rootflags=subvol=@, $(grep -c 'root=UUID=' /t/@/boot/grub/grub.cfg) com root=UUID"
 	echo "usuario: $(grep '^dani:' /t/@/etc/passwd)"
 	echo "fuso: $(readlink /t/@/etc/localtime)"
+	echo "initramfs: $(du -h /t/@/boot/initramfs-*.img | cut -f1 | tr '\n' ' ')$( [ -e /t/@/etc/dracut.conf.d/10-nula-este-pc.conf ] && echo 'só deste PC' || echo 'genérico')"
 	umount /t
 }
 volta --dispositivo /dev/vdb3 --subvol @ listar
@@ -85,11 +87,24 @@ if [ "$MODO" = auto ] && [ $ok = 1 ]; then
 	if [ ! -e /m/etc/ESTRAGADO ] && [ -d /m/usr/share/doc ]; then echo "VOLTA ok: voltar 1 levou $(( (t1-t0)/1000000 )) ms"; else echo "VOLTA falha"; fi
 	umount /m
 	mount -o subvolid=5 /dev/vdb3 /t && { echo "depois de voltar: $(ls /t | tr '\n' ' ')"; umount /t; }
+	# troca pro initramfs genérico e de volta, como o Dani faria no sistema instalado
+	mount -o subvol=@ /dev/vdb3 /m && mount /dev/vdb2 /m/boot/efi
+	for d in proc sys dev; do mount --rbind /$d /m/$d; done
+	for m in generico pc; do
+		t0=$(date +%s)
+		if chroot /m /usr/bin/nula-instalar --initramfs $m >/run/troca.txt 2>&1; then
+			c=$( [ -e /m/etc/dracut.conf.d/10-nula-este-pc.conf ] && echo pc || echo generico)
+			echo "TROCA $m: $( [ $c = $m ] && echo ok || echo falha) em $(( $(date +%s)-t0 )) s, initramfs $(du -h /m/boot/initramfs-*.img | cut -f1)"
+		else echo "TROCA $m: falha"; cat /run/troca.txt; fi
+	done
+	for d in proc sys dev; do umount -R /m/$d; done
+	umount /m/boot/efi; umount /m
 fi
 sync; echo o >/proc/sysrq-trigger; sleep 5
 I
 chmod +x "$RAIZ/usr/local/sbin/nula-teste-init"
 echo "$MODO" >"$RAIZ/etc/nula-teste-modo"
+echo "${4:-pc}" >"$RAIZ/etc/nula-teste-initramfs"
 
 KVER=$(ls "$RAIZ/usr/lib/modules" | sort -V | tail -1)
 cp "$RAIZ/boot/vmlinuz-$KVER" "$W/vmlinuz"
@@ -112,8 +127,8 @@ timeout 3600 qemu-system-x86_64 -machine q35,accel=$ACEL -cpu max -smp 4 -m 3072
 	-drive file="$W/disco.qcow2",format=qcow2,if=virtio \
 	-display none -serial file:"$W/fase1.log" -no-reboot || true
 grep -a -q "NULA-INSTALAR ok" "$W/fase1.log" || { echo "FASE 1 FALHOU"; tail -40 "$W/fase1.log"; exit 1; }
-grep -a -E "NULA-INSTALAR|^tempo|subvolumes|ponto 1|fstab:|grub:|usuario:|fuso:|VOLTA|depois de voltar|^ +[0-9]+ " "$W/fase1.log"
-if [ "$MODO" = auto ]; then grep -a -q "VOLTA ok" "$W/fase1.log" || { echo "VOLTA FALHOU"; exit 1; }; fi
+grep -a -E "NULA-INSTALAR|^tempo|subvolumes|ponto 1|fstab:|grub:|usuario:|fuso:|initramfs:|TROCA|VOLTA|depois de voltar|^ +[0-9]+ " "$W/fase1.log"
+if [ "$MODO" = auto ]; then grep -a -q "VOLTA ok" "$W/fase1.log" && [ "$(grep -a -c 'TROCA .*: ok' "$W/fase1.log")" = 2 ] || { echo "VOLTA/TROCA FALHOU"; exit 1; }; fi
 echo "fase 1 ok"
 
 echo "== fase 2: boot do disco instalado (só UEFI, sem a live) $(date +%T)"

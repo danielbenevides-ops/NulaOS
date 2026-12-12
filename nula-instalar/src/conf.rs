@@ -26,6 +26,10 @@ pub struct Conf {
     pub teste: bool,
     /// tira o ponto de volta 1 ("instalação limpa") no fim
     pub ponto_volta: bool,
+    /// initramfs só com o que este PC usa (dracut --hostonly): instala mais
+    /// rápido e boota mais rápido, mas o disco não sobe fácil em outro PC.
+    /// Volta pro genérico com `nula-instalar --initramfs generico`.
+    pub so_este_pc: bool,
 }
 
 impl Default for Conf {
@@ -44,6 +48,7 @@ impl Default for Conf {
             relogio: Relogio::Local,
             teste: false,
             ponto_volta: true,
+            so_este_pc: true,
         }
     }
 }
@@ -116,6 +121,9 @@ impl Conf {
         }
         if let Some(v) = m.get("PONTO_VOLTA") {
             c.ponto_volta = sim(v);
+        }
+        if let Some(v) = m.get("INITRAMFS") {
+            c.so_este_pc = !matches!(v.trim().to_lowercase().as_str(), "generico" | "genérico" | "todos");
         }
         c
     }
@@ -200,7 +208,10 @@ mod testes {
         assert!(!c.entrar_sozinho);
         assert_eq!(c.relogio, Relogio::Utc);
         assert!(c.ponto_volta);
+        assert!(c.so_este_pc);
         assert_eq!(c.fuso, "America/Fortaleza");
+        assert!(!Conf::de_texto("INITRAMFS=generico\n").so_este_pc);
+        assert!(Conf::de_texto("INITRAMFS=pc\n").so_este_pc);
     }
 
     #[test]

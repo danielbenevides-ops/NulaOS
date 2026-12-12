@@ -1,6 +1,6 @@
 # Template file for 'nula-instalar'
 pkgname=nula-instalar
-version=0.2.0
+version=0.2.1
 revision=1
 build_style=cargo
 depends="gptfdisk dosfstools btrfs-progs util-linux tar dracut grub grub-x86_64-efi"
