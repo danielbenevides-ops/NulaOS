@@ -1,0 +1,66 @@
+# NulaOS: monta a ISO no GitHub Actions do repo (privado) e guarda como artefato.
+# Fica DESLIGADO aqui. Pra ligar, o dono do repo copia este arquivo pra
+# .github/workflows/nula-iso.yml. Roda só quando alguém aperta "Run workflow"
+# na aba Actions; a ISO sai como artefato do run (só quem tem acesso ao repo baixa).
+name: nula-iso
+on:
+  workflow_dispatch:
+    inputs:
+      testar:
+        description: "Testar a ISO numa VM (instala e roda o autoteste)"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/void-linux/void-glibc-full:latest
+      options: --privileged
+    steps:
+      - name: ferramentas
+        run: |
+          xbps-install -Syu xbps
+          xbps-install -Syu
+          xbps-install -y bash git mtools dosfstools xorriso squashfs-tools coreutils tar gzip
+      - uses: actions/checkout@v4
+      - name: construir
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./nula-iso/construir.sh "$GITHUB_WORKSPACE/NulaOS.iso"
+          cp /tmp/nula-iso/faltando.txt /tmp/nula-iso/segundo-estagio.txt . 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NulaOS-iso
+          path: |
+            NulaOS.iso
+            NulaOS.iso.sha256
+            faltando.txt
+            segundo-estagio.txt
+          compression-level: 0
+          retention-days: 30
+  testar:
+    if: ${{ inputs.testar }}
+    needs: construir
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NulaOS-iso
+      - name: qemu com kvm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf mtools dosfstools python3
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: testar
+        run: sudo ./nula-iso/teste/testar-vm.sh "$PWD/NulaOS.iso" "$PWD/teste"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NulaOS-teste
+          path: |
+            teste/resultado.txt
+            teste/tela.png
