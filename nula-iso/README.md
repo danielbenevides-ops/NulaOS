@@ -50,7 +50,7 @@ no setor de boot BIOS. O os-prober põe o Windows no menu se estiver em outro di
 
 Decisões tomadas por padrão (dá pra mudar depois):
 - root sem senha de login; administração com `sudo` (usuário no grupo wheel);
-- relógio em hora local quando há Windows no PC (evita a hora pular);
+- relógio em hora local por padrão (no modo interativo ele pergunta se tem Windows; com Windows a hora não pula);
 - xbps em C do Void (o xbps em Rust do NulaOS segue opcional); por isso o
   ponto de volta antes de atualizar vem do `nula-atualizar`, não do gancho;
 - runit como init (o Nulit segue opcional, e o runit em Rust fica fora).
