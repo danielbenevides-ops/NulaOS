@@ -1,0 +1,35 @@
+acelerador: tcg, OVMF: /usr/share/edk2/x64/OVMF_CODE.4m.fd
+== fase 1: instalar pela ISO (23:33:38)
+fase 1 ok (23:41:28)
+== fase 2: primeiro boot do disco instalado
+print da tela: /opt/teste-nula/tela.png
+NULA-TESTE inicio 6.18.67_1
+NULA-TESTE ok uefi 
+NULA-TESTE ok raiz-btrfs-@ 
+NULA-TESTE ok home-@home 
+NULA-TESTE ok servico-dbus 
+NULA-TESTE ok servico-elogind 
+NULA-TESTE ok servico-NetworkManager 
+NULA-TESTE ok servico-nula-greetd 
+NULA-TESTE ok servico-nula-gamer 
+NULA-TESTE ok rede 
+NULA-TESTE ok atualizacao 
+NULA-TESTE ok niri-processo 
+NULA-TESTE ok niri-responde 
+NULA-TESTE falha barra 
+NULA-TESTE tela
+NULA-TESTE ok niri-config 
+NULA-TESTE ok som-wireplumber 
+NULA-TESTE ok som-pulse 
+NULA-TESTE ok som-saida 
+NULA-TESTE ok steam 
+NULA-TESTE ok vulkan-amd-32 
+NULA-TESTE ok xwayland-satellite 
+NULA-TESTE ok nula-gamer-roda 
+NULA-TESTE ok volta-criar 
+NULA-TESTE ok volta-listar 
+NULA-TESTE ok acervo 
+NULA-TESTE ok nula-atualizar 
+NULA-TESTE fim 24/25
+ALGUNS TESTES FALHARAM
+TESTAR_RC=2

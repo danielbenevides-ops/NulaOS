@@ -1,18 +1,18 @@
-CONSTRUIR (commit 68308b1): FALHOU no passo do mklive — ISO não gerada
-Ambiente: chroot Void, SERIAL=1, MIRROR=http://127.0.0.1:8080 (relay local -> repo-default)
+ISO: NulaOS-teste.iso — 1691189248 bytes (~1.6 GiB), construída com SERIAL=1 e MIRROR=http://127.0.0.1:8080 no chroot do Void
+(commit nula-iso 069d276, mklive-nula.patch aplicado). construir.sh: rc 0.
+Caminho na máquina de teste: /opt/NulaOS-teste.iso (chroot). SHA256 não gerado pelo script neste ambiente.
 
-OK:
-- nula-base/acervo/nula-gamer/nula-tune/nula-volta empacotados e indexados
-- checagem de pacotes passou (só waybar fora, e os 32 bits/steam como segundo estágio)
-- multilib/nonfree/nonfree sem sync: avisados e seguidos, como previsto
+TESTE NA VM (testar-vm.sh, QEMU TCG, qemu64+sse4):
+  fase 1 (instalar pela ISO): ok (NULA-INSTALAR ok, ~8 min)
+  fase 2 (primeiro boot do disco instalado): fim 24/25
+  ok:    uefi, raiz-btrfs-@, home-@home, servico-dbus, servico-elogind, servico-NetworkManager,
+         servico-nula-greetd, servico-nula-gamer, rede, atualizacao, niri-processo, niri-responde,
+         niri-config, som-wireplumber, som-pulse, som-saida, steam, vulkan-amd-32, xwayland-satellite,
+         nula-gamer-roda, volta-criar, volta-listar, acervo, nula-atualizar
+  falha: barra — waybar não está no repositório deste mirror (construir avisou "não estão no repositório: waybar"),
+         então nenhum processo waybar sobe. Não é bug do script; é pacote faltando no mirror.
+  tela.png: niri sobe (log do niri na tela), sem barra, como esperado com waybar fora.
 
-FALHA:
-- [1/12] sync: repo-default https falha com "Certificate verification failed ... Egress Gateway CA"
-  (mklive usa os repos https padrão além dos meus); só avisa, não para.
-- [install] mklive parou em: memtest86+-9.10_1: configuring ... -> "Failed to install required software"
-  Causa não confirmada. O post-install do memtest86+ roda grub-mkconfig em ROOTDIR se /boot/grub existe;
-  suspeito de grub-probe/grub-mkconfig falhando no ambiente do chroot (sem log do mklive: a pasta de build foi removida).
-Não testado: testar-vm.sh (depende da ISO).
-
-Próximo passo: rodar com o mklive em -K (manter builddir) pra pegar o erro do grub-mkconfig,
-ou gerar no Void real (sem chroot) onde grub-probe enxerga os dispositivos.
+Segundo estágio (fica pro primeiro boot com internet): steam, libgcc-32bit, libstdc++-32bit, libdrm-32bit,
+  libglvnd-32bit, mesa-dri-32bit, mesa-vulkan-radeon-32bit, vulkan-loader-32bit (ver segundo-estagio.txt).
+  Nota: na VM steam e vulkan-amd-32 passaram; o teste não distingue se vieram na ISO ou no segundo estágio.
