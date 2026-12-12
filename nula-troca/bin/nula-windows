@@ -1,0 +1,159 @@
+#!/bin/sh
+# nula-windows — sai do NulaOS pro Windows sem fechar nada.
+#
+# Hiberna o Nula (tudo aberto fica salvo no disco), manda o firmware ligar
+# a entrada "Windows Boot Manager" UMA vez (BootNext) e reinicia. O Windows
+# liga direto pelo firmware, sem passar por nenhum carregador do Nula, então
+# ele enxerga a máquina igual a um PC só com Windows. Quando você volta
+# (voltar-pro-nula no Windows), o Nula acorda de onde parou.
+#
+# Não mexe em anticheat nenhum: os jogos rodam num Windows de verdade.
+set -eu
+
+PROG=${0##*/}
+EFIVARS=/sys/firmware/efi/efivars
+GUID_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+erro() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+aviso() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+
+uso() {
+	cat <<FIM
+uso: $PROG [opção]
+  (nada)          hiberna o Nula e liga no Windows; volta de onde parou
+  -r, --reiniciar liga no Windows sem hibernar (fecha tudo)
+  -c, --checar    mostra se a máquina está pronta pra troca
+  -n, --simular   diz o que faria, sem fazer
+  -h, --ajuda     esta ajuda
+Variáveis: NULA_WIN_ENTRADA=0003 força a entrada do firmware.
+FIM
+}
+
+achar_windows() {
+	if [ -n "${NULA_WIN_ENTRADA:-}" ]; then
+		printf '%s\n' "$NULA_WIN_ENTRADA"; return
+	fi
+	efibootmgr 2>/dev/null |
+		sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\}[[:space:]]\{1,\}Windows Boot Manager.*/\1/p' |
+		head -n 1
+}
+
+# Lê um byte de uma variável UEFI booleana (4 bytes de atributo + valor).
+efi_bool() {
+	f="$EFIVARS/$1-$GUID_GLOBAL"
+	[ -r "$f" ] || { echo "?"; return; }
+	od -An -t u1 "$f" | awk 'NR==1{print $5}'
+}
+
+swap_em_disco_kb() {
+	# Soma só swap em disco: zram não serve pra hibernar.
+	awk 'NR>1 && $1 !~ /zram/ { s += $3 } END { print s+0 }' /proc/swaps
+}
+
+ram_usada_kb() {
+	awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t-a}' /proc/meminfo
+}
+
+pode_hibernar() {
+	grep -qw disk /sys/power/state 2>/dev/null || return 1
+	lk=$(cat /sys/kernel/security/lockdown 2>/dev/null || echo "[none]")
+	case "$lk" in *"[none]"*) ;; *) return 1;; esac
+	[ "$(swap_em_disco_kb)" -gt 0 ] || return 1
+	grep -q 'resume=' /proc/cmdline || return 1
+	return 0
+}
+
+checar() {
+	ok=0
+	linha() { printf '  %-28s %s\n' "$1" "$2"; }
+	echo "Troca Nula ⇄ Windows:"
+	if [ -d /sys/firmware/efi ]; then linha "Boot UEFI" "sim"; else linha "Boot UEFI" "NÃO (precisa UEFI)"; ok=1; fi
+	w=$(achar_windows || true)
+	if [ -n "$w" ]; then linha "Entrada do Windows" "Boot$w"; else linha "Entrada do Windows" "não achei (instale o Windows em UEFI)"; ok=1; fi
+	sb=$(efi_bool SecureBoot)
+	case "$sb" in
+		1) linha "Secure Boot" "ligado" ;;
+		0) linha "Secure Boot" "desligado (Valorant e CoD exigem ligado no Windows)" ;;
+		*) linha "Secure Boot" "não sei ler" ;;
+	esac
+	sm=$(efi_bool SetupMode)
+	[ "$sm" = 1 ] && linha "Chaves do firmware" "em Setup Mode: volte pras chaves de fábrica"
+	lk=$(cat /sys/kernel/security/lockdown 2>/dev/null || echo "sem lockdown")
+	linha "Lockdown do kernel" "$lk"
+	s=$(swap_em_disco_kb); r=$(ram_usada_kb)
+	if [ "$s" -ge "$r" ] && [ "$s" -gt 0 ]; then
+		linha "Swap em disco" "$((s/1024)) MiB (RAM em uso: $((r/1024)) MiB)"
+	else
+		linha "Swap em disco" "$((s/1024)) MiB, pouco pra $((r/1024)) MiB em uso: rode 'nula-sb hibernacao'"; ok=1
+	fi
+	if grep -q 'resume=' /proc/cmdline; then linha "resume= no boot" "sim"; else linha "resume= no boot" "não: rode 'nula-sb hibernacao'"; ok=1; fi
+	if pode_hibernar; then linha "Hibernar" "pronto"; else linha "Hibernar" "ainda não (use -r por enquanto)"; fi
+	return $ok
+}
+
+# Partições que o Windows pode escrever enquanto o Nula dorme. Se ficarem
+# montadas, o Nula acorda com uma visão velha delas e pode estragar dados.
+desmontar_compartilhadas() {
+	awk '$3 ~ /^(vfat|msdos|exfat|ntfs|ntfs3|fuseblk)$/ { print $2 }' /proc/mounts |
+		sort -r | while read -r m; do
+			m=$(printf '%b' "$m")
+			if ! umount "$m" 2>/dev/null; then
+				echo "$m"
+			fi
+		done
+}
+
+remontar() {
+	mount -a 2>/dev/null || aviso "não consegui remontar tudo do fstab; rode 'mount -a'"
+}
+
+MODO=hibernar
+case "${1:-}" in
+	"") ;;
+	-r|--reiniciar) MODO=reiniciar ;;
+	-c|--checar) checar; exit $? ;;
+	-n|--simular) MODO=simular ;;
+	-h|--ajuda) uso; exit 0 ;;
+	*) uso >&2; exit 2 ;;
+esac
+
+[ -d /sys/firmware/efi ] || erro "o PC não ligou em UEFI; a troca precisa de UEFI"
+[ "$(id -u)" = 0 ] || erro "precisa de root (use: sudo $PROG)"
+command -v efibootmgr >/dev/null || erro "falta o efibootmgr (xbps-install efibootmgr)"
+
+W=$(achar_windows || true)
+[ -n "$W" ] || erro "não achei a entrada 'Windows Boot Manager' no firmware"
+
+if [ "$MODO" = hibernar ] && ! pode_hibernar; then
+	erro "hibernação não está pronta ($PROG --checar mostra o que falta); use -r pra só reiniciar"
+fi
+
+if [ "$MODO" = simular ]; then
+	echo "faria: desmontar FAT/NTFS, efibootmgr -n $W, $( [ -n "${NULA_SEM_HIBERNAR:-}" ] && echo reboot || echo 'zzz -R (hibernar e reiniciar)')"
+	exit 0
+fi
+
+presas=$(desmontar_compartilhadas)
+if [ -n "$presas" ]; then
+	remontar
+	erro "não consegui desmontar: $presas (feche o que estiver usando)"
+fi
+
+efibootmgr -q -n "$W" || { remontar; erro "o firmware recusou o BootNext"; }
+
+if [ "$MODO" = reiniciar ]; then
+	sync
+	exec reboot
+fi
+
+echo "Hibernando e indo pro Windows..."
+if ! zzz -R; then
+	efibootmgr -q -N || true
+	remontar
+	erro "a hibernação falhou; o BootNext foi desfeito e nada mudou"
+fi
+
+# Daqui pra baixo é a volta: o Nula acordou do disco.
+remontar
+efibootmgr -q -N 2>/dev/null || true
+echo "De volta ao Nula."

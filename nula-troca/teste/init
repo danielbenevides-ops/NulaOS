@@ -1,0 +1,51 @@
+#!/bin/sh
+# init do teste: faz o papel do NulaOS (role=nula) ou do Windows (role=win).
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+mount -t securityfs sec /sys/kernel/security
+mount -t tmpfs run /run
+: > /etc/fstab
+papel=$(sed -n 's/.*papel=\([a-z]*\).*/\1/p' /proc/cmdline)
+sb=$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | awk 'NR==1{print $5}')
+atual=$(efibootmgr | sed -n 's/^BootCurrent: //p')
+echo "TESTE: papel=$papel secureboot=$sb lockdown=$(cat /sys/kernel/security/lockdown) BootCurrent=$atual"
+
+if [ "$papel" = win ]; then
+	echo "TESTE: WINDOWS (falso) ligou direto pelo firmware"
+	nula=$(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\{0,1\}[[:space:]]*NulaOS.*/\1/p')
+	efibootmgr -q -n "$nula"
+	echo "TESTE: voltar-pro-nula -> BootNext=$nula, reiniciando"
+	sync; reboot -f
+fi
+
+# Papel Nula. Se havia imagem de hibernação, o kernel já acordou dela
+# antes de chegar aqui (resume= na linha de boot) e este trecho não roda.
+if efibootmgr | grep -q 'NulaOS'; then
+	echo "TESTE: FALHOU: o Nula ligou do zero em vez de acordar da hibernação"
+	poweroff -f
+fi
+echo "TESTE: primeiro boot, preparando entradas e swap"
+mkswap /dev/vda2 >/dev/null && swapon /dev/vda2
+efibootmgr -q -c -d /dev/vda -p 1 -L "Windows Boot Manager" -l '\EFI\FakeWin\shimx64.efi'
+efibootmgr -q -c -d /dev/vda -p 1 -L "NulaOS" -l '\EFI\NulaOS\shimx64.efi'
+efibootmgr | grep -E '^Boot'
+( i=0; while :; do i=$((i+1)); echo $i > /run/contador; sleep 1; done ) &
+marca=$(cat /proc/sys/kernel/random/uuid)
+echo "$marca" > /run/marca
+t0=$(date +%s)
+nula-windows --checar
+nula-windows
+rc=$?
+t1=$(date +%s)
+lida=$(cat /run/marca)
+echo "TESTE: nula-windows saiu com $rc depois de $((t1-t0))s; marca=$lida (antes $marca); contador=$(cat /run/contador)"
+if [ "$rc" = 0 ] && [ "$lida" = "$marca" ]; then
+	echo "TESTE: OK: o Nula acordou com a mesma memória"
+else
+	echo "TESTE: FALHOU"
+fi
+efibootmgr | grep -E '^Boot(Current|Next|Order)'
+poweroff -f

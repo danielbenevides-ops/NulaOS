@@ -1,0 +1,7 @@
+#!/bin/sh
+# Remonta e reassina o UKI do Nula sempre que um kernel novo é instalado.
+# Só age se a chave MOK já existe (quem não usa Secure Boot não é afetado).
+PKGNAME="$1"
+VERSION="$2"
+[ -e /etc/nula/sb/MOK.key ] || exit 0
+exec nula-sb montar "$VERSION"

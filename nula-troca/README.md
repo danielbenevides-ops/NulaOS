@@ -1,0 +1,79 @@
+# nula-troca — Valorant, Siege e Warzone a partir do NulaOS
+
+## O que roda direto no Linux hoje (dez/2026)
+
+| Jogo | Anticheat | No Linux | Por quê |
+|---|---|---|---|
+| Valorant | Vanguard (kernel do Windows) | não | A Riot não tem versão pra Linux; GamingOnLinux marca como "Broken" |
+| Call of Duty: Warzone | Ricochet (kernel do Windows) | não | Sem modo Linux; no Windows ainda exige TPM 2.0 + Secure Boot |
+| Rainbow Six Siege X | BattlEye | não | O BattlEye tem suporte a Proton, mas a Ubisoft nunca ligou |
+| Apex, Fortnite, PUBG | EAC / BattlEye | não | Estúdios desligaram ou nunca ligaram o modo Linux |
+| CS2, Marvel Rivals, ARC Raiders, Naraka | VAC / outros | sim | O estúdio liberou o anticheat no Proton |
+
+Ninguém roda os três primeiros no Linux sem burlar o anticheat, e burlar dá
+ban. O NulaOS não faz isso.
+
+## O caminho: Windows de verdade, troca em um comando
+
+```
+Nula ──nula-windows──► hiberna (tudo aberto fica salvo) ──► Windows liga direto pelo firmware
+Windows ──Voltar-pro-Nula──► Nula acorda exatamente de onde parou
+```
+
+- `nula-windows`: desmonta partições FAT/NTFS, marca o Windows como próximo
+  boot (BootNext, só uma vez) e roda `zzz -R` (hibernar e reiniciar, do Void).
+  `--checar` diz o que falta, `-r` só reinicia sem hibernar.
+- `windows/Voltar-pro-Nula.cmd`: no Windows, marca o NulaOS como próximo boot
+  com o `bcdedit` e reinicia. Pede confirmação de administrador.
+- `nula-sb`: Secure Boot no Nula sem trocar as chaves de fábrica.
+
+### Por que sem trocar as chaves
+
+Valorant e CoD exigem Secure Boot ligado no Windows. Relatos de 2026 mostram o
+Vanguard recusando PCs com chaves próprias do sbctl (erro STATUS_SB_POLICY) e
+o FACEIT recusando Windows que passa por outro carregador. Então:
+
+- o firmware fica com as chaves de fábrica (Microsoft);
+- o Nula liga pelo shim assinado pela Microsoft, que carrega o UKI do Nula
+  assinado com a sua chave MOK;
+- o Windows liga direto pelo firmware, nunca pelo shim nem pelo Nula.
+
+Pro Windows, a máquina é igual a um PC só com Windows.
+
+## Como ligar no PC (uma vez)
+
+1. Windows instalado em UEFI/GPT, no outro SSD ou em outra partição.
+2. No Nula: `sudo nula-sb chave && sudo nula-sb inscrever` (escolha uma senha).
+3. `sudo nula-sb hibernacao` (swapfile do tamanho da RAM, prioridade abaixo do zram).
+4. `sudo nula-sb montar && sudo nula-sb entrada`.
+5. Reinicie. Na tela azul do MokManager: Enroll MOK → Continue → Yes → senha.
+6. Na BIOS: Secure Boot ligado, modo padrão/chaves de fábrica, TPM (fTPM) ligado.
+7. `sudo nula-windows --checar` e depois `sudo nula-windows`.
+8. No Windows: copie `/usr/share/nula/windows/` e use `Voltar-pro-Nula.cmd`.
+
+O gancho `/etc/kernel.d/post-install/60-nula-sb` reassina o UKI quando o kernel
+atualiza.
+
+## Cuidados
+
+- O Windows não pode escrever na partição do Nula enquanto ele dorme. Não
+  instale WinBtrfs. O `nula-windows` já desmonta FAT/NTFS antes de hibernar.
+- O kernel do Void não tranca hibernação com Secure Boot (config:
+  `LOCK_DOWN_KERNEL_FORCE_NONE`, sem o patch das distros). Se um dia trocar
+  de kernel, confira com `nula-windows --checar`.
+
+## Testado
+
+`teste/qemu-troca.sh` (log em `teste/log-qemu-2026-12-12.txt`): QEMU + OVMF com
+Secure Boot ligado e SÓ chaves da Microsoft, shim do Ubuntu 15.8, kernel 6.8
+sem a trava de lockdown (como o do Void).
+
+- Nula liga assinado (shim → UKI com MOK); um UKI sem assinatura é barrado
+  com "Security Violation".
+- `nula-windows` hiberna (55 MB em 0,9 s), o firmware liga a entrada
+  "Windows Boot Manager", ela volta pro NulaOS por BootNext, e o Nula acorda
+  com a mesma memória. Ida e volta: 27 s no QEMU sem aceleração.
+- `nula-sb chave` e `montar` rodaram (UKI com .sbat, assinatura confere).
+
+Não testado: PC real, Windows de verdade, Vanguard/Ricochet no Windows com
+MOK inscrita, `nula-sb hibernacao` num btrfs real, o script do Windows.

@@ -1,0 +1,36 @@
+# Template file for 'nula-troca'
+pkgname=nula-troca
+version=0.1.0
+revision=1
+short_desc="NulaOS: troca rápida Nula ⇄ Windows (hiberna e liga direto no Windows) com Secure Boot de fábrica"
+maintainer="dani"
+license="MIT"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+depends="efibootmgr mokutil sbsigntool ukify systemd-boot-efistub openssl btrfs-progs"
+# shim assinado pela Microsoft (CA UEFI 2011), tirado do pacote do Ubuntu.
+# Não é refeito aqui: só a assinatura da Microsoft deixa o firmware de fábrica
+# aceitar o Nula sem trocar chaves.
+distfiles="http://archive.ubuntu.com/ubuntu/pool/main/s/shim-signed/shim-signed_1.58+15.8-0ubuntu1_amd64.deb"
+checksum=ba9b5d80e5d886c30664f2bebfb5c2fcce3b9b40f16fc46cba49c19a91c8059c
+hostmakedepends="binutils"
+archs="x86_64"
+nostrip=yes
+
+do_extract() {
+	mkdir -p shim
+	cd shim
+	ar x ${XBPS_SRCDISTDIR}/${pkgname}-${version}/shim-signed_1.58+15.8-0ubuntu1_amd64.deb
+	tar xf data.tar.*
+}
+
+do_install() {
+	local r=${FILESDIR}/../../..
+	vbin ${r}/bin/nula-windows
+	vbin ${r}/bin/nula-sb
+	vinstall shim/usr/lib/shim/shimx64.efi.signed.latest 644 usr/share/nula/shim shimx64.efi
+	vinstall shim/usr/lib/shim/mmx64.efi 644 usr/share/nula/shim
+	vinstall ${FILESDIR}/60-nula-sb 755 etc/kernel.d/post-install
+	vmkdir usr/share/nula/windows
+	vcopy "${r}/windows/*" usr/share/nula/windows
+	vdoc ${r}/README.md
+}
