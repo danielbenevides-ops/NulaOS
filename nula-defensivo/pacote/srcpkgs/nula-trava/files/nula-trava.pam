@@ -1,0 +1,3 @@
+#%PAM-1.0
+# Mesma regra do swaylock no Void: autentica como no login (pam_unix etc.).
+auth	include	login

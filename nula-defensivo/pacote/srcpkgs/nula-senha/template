@@ -1,0 +1,23 @@
+# Template file for 'nula-senha'
+#
+# Agente de senha do polkit (a janelinha do "digite a senha pra continuar").
+# Fala D-Bus e Wayland direto, sem GTK/Qt. Quem confere a senha continua sendo
+# o polkit-agent-helper-1 do próprio polkit (PAM padrão); o agente nunca guarda
+# a senha. Iniciar junto com o compositor (ex.: spawn-at-startup "nula-senha" no niri).
+pkgname=nula-senha
+version=0.1.0
+revision=1
+build_style=cargo
+make_build_args="-p nula-senha"
+makedepends="libxkbcommon-devel"
+depends="polkit libxkbcommon"
+short_desc="NulaOS: agente de senha do polkit leve, sem GTK, com arquitetura defensiva"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-2-Clause"
+homepage="https://localhost/nulaos"
+do_fetch() {
+	cp -a ${FILESDIR}/src/. ${wrksrc}/
+}
+do_install() {
+	vbin target/${RUST_TARGET}/release/nula-senha
+}

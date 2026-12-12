@@ -1,0 +1,10 @@
+[package]
+name = "nula-atalhos"
+description = "Atalhos globais do NulaOS lidos direto do evdev (funcionam com o compositor travado)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true
+nula-defensivo = { path = "../nula-defensivo" }

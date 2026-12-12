@@ -1,0 +1,9 @@
+[package]
+name = "nula-tela"
+description = "Cliente Wayland mínimo feito à mão (sem libwayland) + desenho e fonte embutida, pros diálogos do NulaOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true

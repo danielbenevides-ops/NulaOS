@@ -1,0 +1,11 @@
+[package]
+name = "nula-trava"
+description = "Tela de bloqueio do NulaOS (ext-session-lock, PAM, RAM travada)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true
+nula-defensivo = { path = "../nula-defensivo" }
+nula-tela = { path = "../nula-tela" }

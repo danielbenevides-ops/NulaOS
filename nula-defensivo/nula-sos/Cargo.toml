@@ -1,0 +1,9 @@
+[package]
+name = "nula-sos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true
+nula-defensivo = { path = "../nula-defensivo" }

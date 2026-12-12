@@ -1,0 +1,2 @@
+#!/bin/sh
+exec vlogger -t nula-oom -p daemon
