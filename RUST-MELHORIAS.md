@@ -1,4 +1,4 @@
-# NulaOS: 263 melhorias, do Rust ao kernel
+# NulaOS: 333 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -2062,7 +2062,7 @@ Rodar cargo audit em todo PR do repositório, contra a base RustSec.
 
 **Nota:** Complementa o cargo-vet da lista.
 
-## 201 a 263: medido aqui (ISO, memória, scripts, backup, Python, JS)
+## 201 a 300: medido aqui, boot, kernel, rede, segurança e disco
 
 #### 201. SWC no lugar do terser pra minificar JS
 **Categoria:** ferramentas · **Componente:** terser · **Esforço:** baixo · **Risco:** baixo
@@ -2430,9 +2430,280 @@ No etc/conf do xbps-src do Nula, pôr XBPS_MAKEJOBS=12 (as 12 threads do 4600G).
 
 **Nota:** Hoje só o script de teste do perfil usa 4; o padrão do xbps-src é um job só.
 
-### Ganhos pequenos (235 em diante)
+#### 235. booster no lugar do dracut
+**Categoria:** boot · **Componente:** gerador de initramfs · **Esforço:** médio · **Risco:** médio
 
-#### 235. rtoml pra ler TOML grande
+Trocar o dracut pelo booster (gerador em Go que monta a imagem só com o que a máquina usa) e ligar o gancho de kernel do xbps nele.
+
+**Ganho:** Gerador em Go do mesmo tipo (minitrd): imagem pronta em ~400 ms contra 31 s do dracut (~20x) e senha do disco na tela em 195 ms contra 588 ms. Relato de uso do booster: imagem em ~1 s contra vários segundos do mkinitcpio.
+
+**Fonte:** [Stapelberg: initramfs em Go](https://michael.stapelberg.ch/posts/2020-01-21-initramfs-from-scratch-golang/); [Lemmy: relato do booster](https://p.lemmy.world/post/lemmy.world/11404021)
+
+**Nota:** Conferir se há pacote no Void; senão empacotar. Substitui o item do dracut com zstd, não soma com ele.
+
+#### 236. Kernel sem initramfs
+**Categoria:** boot · **Componente:** kernel próprio do Nula · **Esforço:** médio · **Risco:** médio
+
+Compilar NVMe, o sistema de arquivos da raiz e o microcode AMD dentro do kernel (=y, CONFIG_EXTRA_FIRMWARE) e bootar com root=PARTUUID=... direto pelo EFISTUB, sem initramfs.
+
+**Ganho:** openSUSE: tirar o initrd cortou o boot de 6,08 s para 4,50 s (−1,58 s); noutra base, de 6,08 s para 4,14 s (−1,94 s).
+
+**Fonte:** [openSUSE Kubic: login em 2,5 s](https://kubic.opensuse.org/blog/2020-02-04-quickboot)
+
+**Nota:** Alternativa ao booster e ao hostonly. Sem disco criptografado. Guardar um kernel de reserva com initramfs.
+
+#### 237. Tirar o teste de velocidade do RAID6 no boot
+**Categoria:** kernel · **Componente:** kernel (raid6_pq) · **Esforço:** baixo · **Risco:** baixo
+
+No kernel próprio, CONFIG_RAID6_PQ_BENCHMARK=n. O módulo raid6_pq é puxado pelo Btrfs e mede vários algoritmos toda vez que carrega.
+
+**Ganho:** openSUSE: só essa opção levou o boot de 3,41 s para 2,44 s (−0,97 s).
+
+**Fonte:** [openSUSE Kubic: login em 2,5 s](https://kubic.opensuse.org/blog/2020-02-04-quickboot)
+
+**Nota:** Só pesa com Btrfs na raiz. Com ext4 ou XFS o módulo nem carrega.
+
+#### 238. Kernel só com os módulos que você usa (localmodconfig)
+**Categoria:** kernel · **Componente:** configuração do kernel · **Esforço:** médio · **Risco:** médio
+
+Juntar os módulos usados com modprobed-db durante uns dias (jogos, controle, pendrive, VM) e gerar o .config com make localmodconfig.
+
+**Ganho:** Gentoo, Linux 6.18: /lib/modules caiu de 832 MiB para 164 MiB e a compilação do kernel de 13 min 09 s para 5 min 44 s.
+
+**Fonte:** [leo3418: enxugar a config](https://leo3418.github.io/2026/05/22/trim-linux-config.html)
+
+**Nota:** Hardware novo pode ficar sem driver. Guardar o kernel genérico do Void como reserva.
+
+#### 239. RCU preguiçoso (CONFIG_RCU_LAZY)
+**Categoria:** energia · **Componente:** RCU do kernel · **Esforço:** médio · **Risco:** baixo
+
+No kernel próprio, CONFIG_RCU_NOCB_CPU=y e CONFIG_RCU_LAZY=y, com rcu_nocbs=all na linha do kernel, pra juntar os callbacks do RCU e acordar menos a CPU parada.
+
+**Ganho:** Phoronix sobre a série do Linux 6.2: 5 a 10% de economia de energia com o sistema parado ou pouco usado.
+
+**Fonte:** [Phoronix: Lazy RCU](https://www.phoronix.com/news/Lazy-RCU-Likely-For-Linux-6.2)
+
+**Nota:** Número medido em ChromeOS. Conferir com turbostat no 4600G.
+
+#### 240. Módulos do kernel comprimidos com zstd
+**Categoria:** armazenamento · **Componente:** /lib/modules · **Esforço:** baixo · **Risco:** baixo
+
+No kernel próprio, CONFIG_MODULE_COMPRESS_ZSTD=y, e no initramfs não comprimir de novo o que já vem comprimido.
+
+**Ganho:** Ubuntu: módulos instalados de 99,1 MB para 27,1 MB (−73%); pacote extra de 206 MB para 103 MB.
+
+**Fonte:** [Launchpad: teste de módulos zstd](https://bugs.launchpad.net/ubuntu/+source/initramfs-tools/+bug/1932329/comments/1); [Launchpad bug 1932329](https://bugs.launchpad.net/ubuntu/+source/initramfs-tools/+bug/1932329/comments/0)
+
+**Nota:** No mesmo teste o initramfs cresceu de 41 para 50 MB porque comprimia em cima do zstd. Boot igual dentro do erro.
+
+#### 241. Btrfs com block-group-tree
+**Categoria:** armazenamento · **Componente:** Btrfs · **Esforço:** baixo · **Risco:** médio
+
+Criar o Btrfs com mkfs.btrfs -O block-group-tree ou converter com btrfstune --convert-to-block-group-tree (desmontado).
+
+**Ganho:** Relato na lista do Btrfs: montagem de ~250 s para 5 s num volume com 51 TB usados. Noutro teste, a parte da montagem que lê a árvore caiu de 0,91 s pra 0,19 s.
+
+**Fonte:** [lista linux-btrfs](https://lore.kernel.org/linux-btrfs/e338e8df-b0f4-f25d-0bd7-650d37bd1664@bllue.org/); [LWN: árvore de grupos de blocos](https://lwn.net/Articles/801990/)
+
+**Nota:** Num NVMe de 1 TB o ganho na montagem é bem menor. Precisa de kernel 6.1 ou mais novo.
+
+#### 242. ErP ligado na BIOS
+**Categoria:** energia · **Componente:** firmware da placa-mãe · **Esforço:** baixo · **Risco:** baixo
+
+Ligar ErP/EuP na BIOS pra placa não ficar alimentando USB e rede com o PC desligado.
+
+**Ganho:** Guru3D: sem EuP a placa puxa 3 a 4 W o tempo todo com o PC desligado; com EuP, 0,0 a 0,1 W.
+
+**Fonte:** [Guru3D: EuP 2013](https://www.guru3d.com/review/asus-z170-rog-maximus-viii-formula-review/page-25/); [CGDirector: ErP](https://www.cgdirector.com/what-is-erp-mode-erp-ready-in-bios/)
+
+**Nota:** Perde o Wake-on-LAN e a carga pela USB com o PC desligado.
+
+#### 243. CAKE na saída de rede pra jogo online
+**Categoria:** rede · **Componente:** fila de rede (tc) · **Esforço:** médio · **Risco:** baixo
+
+Pôr tc qdisc add dev <placa> root cake bandwidth <95% do upload> no boot, e de preferência o mesmo no roteador.
+
+**Ganho:** Guia do Ubuntu: sem controle de fila a latência sobe pra centenas de ms durante um teste de velocidade; com CAKE bem ajustado, fica abaixo de 30 ms de aumento.
+
+**Fonte:** [Ubuntu: tc e CAKE](https://ubuntu.com/server/docs/how-to/networking/traffic-shaping-tc-cake/)
+
+**Nota:** No PC só controla o que ele mesmo envia. Pra download, o lugar certo é o roteador.
+
+#### 244. Wi-Fi sem economia de energia no jogo
+**Categoria:** rede · **Componente:** Wi-Fi (iwd) · **Esforço:** baixo · **Risco:** baixo
+
+No modo jogo, o nula-gamer roda iw dev <wlan> set power_save off e volta ao sair.
+
+**Ganho:** ctrl.blog: ping até o notebook em ~280 ms com economia ligada e menos de 1 ms com ela desligada.
+
+**Fonte:** [ctrl.blog: latência do Wi-Fi](https://www.ctrl.blog/entry/linux-wifi-dpm-latency)
+
+**Nota:** Só se o PC usar Wi-Fi. Com cabo não muda nada.
+
+#### 245. WireGuard no lugar do OpenVPN
+**Categoria:** rede · **Componente:** VPN · **Esforço:** baixo · **Risco:** baixo
+
+Se usar VPN, preferir WireGuard (já vem no kernel) com wg-quick num serviço do runit.
+
+**Ganho:** iperf3 num link de 1 Gbit/s: WireGuard ~960 Mbit/s com ~12% de CPU e +18 ms; OpenVPN UDP ~730 Mbit/s com ~68% de CPU e +32 ms.
+
+**Fonte:** [dev.to: 100 testes iperf3](https://dev.to/ricco020/i-ran-100-iperf3-benchmarks-of-wireguard-vs-openvpn-on-contabo-vps-heres-the-raw-data-b52)
+
+**Nota:** Só vale pra quem usa VPN. O próprio autor diz que os números variam com a rota.
+
+#### 246. Firewall em nftables puro, sem daemon
+**Categoria:** segurança · **Componente:** firewall · **Esforço:** baixo · **Risco:** baixo
+
+Um /etc/nftables.conf que só aceita o que voltou de conexões abertas por você, carregado uma vez no boot pelo serviço nftables do Void.
+
+**Ganho:** firewalld, a alternativa com daemon: 43 MB de RSS no CentOS 7 e 774 MB depois de atualizar pro Alma 8.4. O nftables puro não deixa processo rodando.
+
+**Fonte:** [AlmaLinux: firewalld com muita memória](https://almalinux.discourse.group/t/firewalld-using-too-much-memory-alma-8-4/276)
+
+**Nota:** Liberar as portas do Steam Remote Play e do jogo online se precisar.
+
+#### 247. Desligar o io_uring pra quem não precisa
+**Categoria:** segurança · **Componente:** kernel io_uring · **Esforço:** baixo · **Risco:** médio
+
+kernel.io_uring_disabled=2 no sysctl (ou =1 e liberar só um grupo), se nenhum programa usado depender dele.
+
+**Ganho:** Google: 60% das falhas exploradas no kCTF num ano usavam io_uring, e ~1 milhão de dólares em prêmios foram só disso; o Google desligou nos servidores e no ChromeOS.
+
+**Fonte:** [Google Security Blog: kCTF](https://security.googleblog.com/2023/06/learnings-from-kctf-vrps-42-linux.html)
+
+**Nota:** Precisa de kernel 6.6 ou mais novo. Testar jogos, QEMU e banco de dados antes.
+
+#### 248. ASLR com mais entropia (mmap_rnd_bits)
+**Categoria:** segurança · **Componente:** sysctl vm · **Esforço:** baixo · **Risco:** médio
+
+vm.mmap_rnd_bits=32 e vm.mmap_rnd_compat_bits=16 no sysctl.
+
+**Ganho:** O Ubuntu subiu o padrão no amd64 de 28 para 32 bits (16x mais posições) e o de 32 bits de 8 para 16 bits (256x).
+
+**Fonte:** [Ubuntu kernel-team: ARCH_MMAP_RND_BITS](https://lists.ubuntu.com/archives/kernel-team/2023-October/146337.html)
+
+**Nota:** Jogo antigo de 32 bits com pouco espaço de endereço pode quebrar; se acontecer, voltar só o compat.
+
+#### 249. Podman sem daemon no lugar do Docker
+**Categoria:** sistema · **Componente:** contêineres · **Esforço:** baixo · **Risco:** baixo
+
+Usar Podman pra contêineres; não deixar dockerd e containerd ligados no runit.
+
+**Ganho:** Medição: dockerd + containerd parados ocupam 144 MB; o Podman não tem daemon (0 MB). Início a quente igual (~350 ms).
+
+**Fonte:** [botmonster: Podman x Docker](https://botmonster.com/self-hosting/podman-vs-docker-for-self-hosting-measured-on-my-machine/)
+
+#### 250. Firefox salvando a sessão a cada 5 a 30 minutos
+**Categoria:** armazenamento · **Componente:** Firefox (browser.sessionstore.interval) · **Esforço:** baixo · **Risco:** baixo
+
+No user.js padrão do Nula, subir browser.sessionstore.interval de 15000 ms pra algo entre 300000 e 1800000 ms.
+
+**Ganho:** Com o padrão de 15 s o Firefox gravou de 10 a 12 GB por dia no SSD com a máquina parada; com 30 min caiu pra uns 2 GB, 5 vezes menos.
+
+**Fonte:** [ServeTheHome](https://servethehome.com/firefox-is-eating-your-ssd-here-is-how-to-fix-it/); [feldspaten.org](https://feldspaten.org/2016/09/25/firefox-and-chrome-is-eating-your-ssd/)
+
+**Nota:** Medição antiga; o Firefox já gravou menos desde então. Se o PC travar, perde até o intervalo de abas novas.
+
+#### 251. Firefox com no máximo 4 processos de conteúdo
+**Categoria:** memória · **Componente:** Firefox (dom.ipc.processCount) · **Esforço:** baixo · **Risco:** baixo
+
+Fixar dom.ipc.processCount em 4 no user.js do Nula em vez de 8. O isolamento de sites continua criando processos por site.
+
+**Ganho:** A Mozilla mediu uns 40 MB a mais por processo de conteúdo; com 12 abas, 8 processos usaram 16% mais memória do sistema e 12% mais memória de vídeo que 4.
+
+**Fonte:** [gHacks: mais processos no Firefox](https://www.ghacks.net/2018/10/12/mozilla-tests-more-content-processes-in-firefox-nightly/); [Paul Bone: MemShrink](https://paul.bone.id.au/blog/2020/09/25/memshrink/)
+
+**Nota:** Hoje o processo vazio pesa menos (11,5 MB em 2020). Uma aba pesada trava mais as outras do mesmo processo.
+
+#### 252. Preferir pacote nativo do xbps a Flatpak
+**Categoria:** armazenamento · **Componente:** fonte dos apps · **Esforço:** baixo · **Risco:** baixo
+
+Na loja ou no assistente do Nula, mostrar o pacote do xbps primeiro e usar Flatpak só quando não existir.
+
+**Ganho:** Kdenlive: o app tem uns 40 MB, mas o primeiro download via Flatpak chega a 3 GB por causa do runtime; o GIMP em Flatpak ocupa uns 2 GB contra 500 MB em AppImage.
+
+**Fonte:** [OSTechNix: espaço do Flatpak](https://ostechnix.com/why-flatpak-apps-use-so-much-disk-space/)
+
+**Nota:** O custo cai quando vários Flatpak dividem o mesmo runtime.
+
+#### 253. DAMON_RECLAIM: devolver memória fria sozinho
+**Categoria:** memória · **Componente:** kernel DAMON · **Esforço:** médio · **Risco:** médio
+
+Com CONFIG_DAMON_RECLAIM=y, ligar damon_reclaim.enabled=Y fora do modo jogo, pra mandar páginas paradas pro zram cedo; o nula-gamer desliga ao abrir jogo.
+
+**Ganho:** Nos testes do autor, a reciclagem proativa por DAMON reduziu 19,9% da memória residente no total, com 5,5% de custo de tempo; no melhor caso, 22% da memória do sistema com 2,4% de custo.
+
+**Fonte:** [LWN: DAMON](https://lwn.net/Articles/820765); [Kernel: DAMON reclaim](https://kernel.org/doc/html/latest/admin-guide/mm/damon/reclaim.html)
+
+**Nota:** Números de 2020 em benchmarks de servidor. Custo de CPU ruim pra jogo, por isso só fora dele.
+
+#### 254. SATA em med_power_with_dipm
+**Categoria:** energia · **Componente:** libata (link_power_management_policy) · **Esforço:** baixo · **Risco:** baixo
+
+Regra udev pondo med_power_with_dipm em todo host SATA, mesmo sem disco ligado.
+
+**Ganho:** No teste do autor do patch, med_power_with_dipm poupou 1,2 W parado, o mesmo que min_power, sem o risco de perder dados; o Fedora estima cerca de 1 W por porta parada.
+
+**Fonte:** [LKML: patch med_power_with_dipm](https://lore.kernel.org/lkml/20170914103536.7650-1-hdegoede@redhat.com/T/); [Fedora: medições de ajustes](https://fedoraproject.org/wiki/SIGs/PowerManagement/TunablesMeasurement)
+
+**Nota:** Medido em notebook. No PC só com NVMe o ganho vem das portas do chipset paradas.
+
+#### 255. Pasta de VMs sem copy-on-write no Btrfs
+**Categoria:** armazenamento · **Componente:** Btrfs (chattr +C) · **Esforço:** baixo · **Risco:** baixo
+
+Criar a pasta de imagens de VM com chattr +C antes de criar os arquivos, ou num subvolume próprio.
+
+**Ganho:** Com COW, uma VM no Btrfs levou 2 min pra dar boot contra 30 s no ext4 e escreveu a 6 MB/s contra 16 MB/s; com +C ficou perto de LVM puro.
+
+**Fonte:** [Red Hat bug 689127](https://bugzilla.redhat.com/show_bug.cgi?id=689127)
+
+**Nota:** Perde checksum e compressão nesses arquivos. Medição antiga.
+
+#### 256. Manter 20% do NVMe livre
+**Categoria:** armazenamento · **Componente:** aviso do sistema · **Esforço:** baixo · **Risco:** baixo
+
+Um aviso do Nula quando a partição de jogos passar de 80% cheia.
+
+**Ganho:** Num Corsair MP600 de 1 TB, a escrita média caiu de 2978 MB/s com o disco vazio pra 998 MB/s com 80% cheio; o tempo de carregamento de jogo piorou menos de 10%.
+
+**Fonte:** [LTT Labs: SSD cheio](https://www.lttlabs.com/articles/2026/10/01/full-ssds)
+
+**Nota:** Varia muito entre modelos; jogo sente pouco.
+
+#### 257. Firmware do kernel comprimido em zstd
+**Categoria:** armazenamento · **Componente:** linux-firmware · **Esforço:** médio · **Risco:** baixo
+
+No pacote do firmware do Nula, comprimir os arquivos com zstd (o kernel lê desde a 5.19).
+
+**Ganho:** Num teste do Arch, 324 MB de firmware viraram 60 MB em zstd; o Fedora estima que comprimir corta quase metade dos mais de 900 MB do repositório.
+
+**Fonte:** [Arch FS#78892](https://bugs.archlinux.org/task/78892.html); [Fedora: comprimir firmware](https://fedoraproject.org/wiki/Changes/CompressKernelFirmware)
+
+#### 258. Só o firmware da própria máquina
+**Categoria:** armazenamento · **Componente:** pacotes linux-firmware do Void · **Esforço:** baixo · **Risco:** médio
+
+Instalar só o firmware AMD e o de rede e deixar fora os de NVIDIA, Intel e Broadcom (conferir os nomes dos subpacotes no xbps).
+
+**Ganho:** O repositório inteiro do linux-firmware passa de 900 MB; a máquina alvo usa só uma parte pequena dele.
+
+**Fonte:** [Fedora: comprimir firmware](https://fedoraproject.org/wiki/Changes/CompressKernelFirmware)
+
+**Nota:** Quem trocar de placa de rede ou vídeo precisa instalar o firmware novo.
+
+#### 259. initramfs só com os módulos e firmware usados
+**Categoria:** armazenamento · **Componente:** dracut · **Esforço:** baixo · **Risco:** médio
+
+Garantir hostonly=yes no dracut do Nula, deixando fora módulos e firmware que a máquina não usa.
+
+**Ganho:** No Ubuntu, tirar módulos e firmware desnecessários da imagem levou o initramfs de 133,1 MiB pra 80,7 MiB (39% menos) e a geração de 8,7 s pra 3,5 s num Ryzen 7 5700G.
+
+**Fonte:** [ubuntu-devel: initramfs menor](https://lists.ubuntu.com/archives/ubuntu-devel/2023-July/042653.html); [Stapelberg: initramfs em Go](https://michael.stapelberg.ch/posts/2020-01-21-initramfs-from-scratch-golang/)
+
+**Nota:** Trocar de hardware pede gerar de novo; manter um initramfs genérico de reserva no boot.
+
+### Ganhos pequenos (260 em diante)
+
+#### 260. rtoml pra ler TOML grande
 **Categoria:** ferramentas · **Componente:** tomllib da biblioteca padrão · **Esforço:** baixo · **Risco:** baixo
 
 Onde um script lê muitos arquivos TOML (configs, manifestos de pacote), usar rtoml.
@@ -2443,7 +2714,7 @@ Onde um script lê muitos arquivos TOML (configs, manifestos de pacote), usar rt
 
 **Nota:** Pra um config pequeno a diferença some.
 
-#### 236. ouch pra compactar e descompactar qualquer formato
+#### 261. ouch pra compactar e descompactar qualquer formato
 **Categoria:** ferramentas · **Componente:** tar + gzip/xz/zip · **Esforço:** baixo · **Risco:** baixo
 
 Usar ouch com um comando só pra tar.gz, zip, zst e outros.
@@ -2454,7 +2725,7 @@ Usar ouch com um comando só pra tar.gz, zip, zst e outros.
 
 **Nota:** O ganho vem da compressão em paralelo, a mesma ideia do crabz.
 
-#### 237. fastmod pra trocar texto em muitos arquivos
+#### 262. fastmod pra trocar texto em muitos arquivos
 **Categoria:** ferramentas · **Componente:** find + sed -i · **Esforço:** baixo · **Risco:** baixo
 
 Pra renomear algo no repositório inteiro, usar fastmod.
@@ -2463,7 +2734,7 @@ Pra renomear algo no repositório inteiro, usar fastmod.
 
 **Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
 
-#### 238. hexyl pra ver binário
+#### 263. hexyl pra ver binário
 **Categoria:** ferramentas · **Componente:** od / hexdump · **Esforço:** baixo · **Risco:** baixo
 
 Usar hexyl pra olhar arquivos binários no terminal.
@@ -2474,7 +2745,7 @@ Usar hexyl pra olhar arquivos binários no terminal.
 
 **Nota:** Só uso interativo.
 
-#### 239. lbzip2 no lugar do bzip2
+#### 264. lbzip2 no lugar do bzip2
 **Categoria:** armazenamento · **Componente:** bzip2 · **Esforço:** baixo · **Risco:** baixo
 
 Ligar lbzip2 como bzip2 do sistema (mesmo formato, várias threads).
@@ -2485,7 +2756,7 @@ Ligar lbzip2 como bzip2 do sistema (mesmo formato, várias threads).
 
 **Nota:** O bzip2 de uma thread ainda estava rodando no fim do teste; o zstd é melhor pra arquivo novo.
 
-#### 240. exec no fim dos scripts run do runit
+#### 265. exec no fim dos scripts run do runit
 **Categoria:** sistema · **Componente:** serviços runit · **Esforço:** baixo · **Risco:** baixo
 
 Terminar cada script run com exec programa, pra não deixar um shell parado na frente do serviço.
@@ -2496,7 +2767,7 @@ Terminar cada script run com exec programa, pra não deixar um shell parado na f
 
 **Nota:** O runit também só manda sinal certo pro serviço quando há exec.
 
-#### 241. MALLOC_ARENA_MAX=2 nos serviços com muitas threads que ficam ligados
+#### 266. MALLOC_ARENA_MAX=2 nos serviços com muitas threads que ficam ligados
 **Categoria:** memória · **Componente:** glibc malloc · **Esforço:** baixo · **Risco:** médio
 
 Pros daemons em C/C++ com muitas threads e que passam o dia parados, pôr MALLOC_ARENA_MAX=2 no env do runit.
@@ -2507,7 +2778,7 @@ Pros daemons em C/C++ com muitas threads e que passam o dia parados, pôr MALLOC
 
 **Nota:** Não usar em nada que precise de velocidade; nos programas Rust do Nula o alocador já é outro.
 
-#### 242. plocate pra achar arquivo pelo nome
+#### 267. plocate pra achar arquivo pelo nome
 **Categoria:** ferramentas · **Componente:** find / e mlocate · **Esforço:** baixo · **Risco:** baixo
 
 Instalar plocate e rodar o updatedb pelo snooze uma vez por dia.
@@ -2518,7 +2789,7 @@ Instalar plocate e rodar o updatedb pelo snooze uma vez por dia.
 
 **Nota:** Comparado com o find; contra o mlocate a diferença é menor e não foi medida aqui.
 
-#### 243. node --run no lugar do npm run
+#### 268. node --run no lugar do npm run
 **Categoria:** ferramentas · **Componente:** npm run · **Esforço:** baixo · **Risco:** baixo
 
 Chamar scripts do package.json com node --run (Node 22 ou mais novo).
@@ -2529,7 +2800,7 @@ Chamar scripts do package.json com node --run (Node 22 ou mais novo).
 
 **Nota:** Não roda os ganchos pre e post do npm.
 
-#### 244. Bun pra scripts JS curtos
+#### 269. Bun pra scripts JS curtos
 **Categoria:** ferramentas · **Componente:** node · **Esforço:** baixo · **Risco:** médio
 
 Pra script JS que abre e fecha rápido (atalhos, ganchos do niri), rodar com bun.
@@ -2540,7 +2811,7 @@ Pra script JS que abre e fecha rápido (atalhos, ganchos do niri), rodar com bun
 
 **Nota:** Compatibilidade com módulos do node não é total; testar cada script.
 
-#### 245. pngquant nos PNG de interface
+#### 270. pngquant nos PNG de interface
 **Categoria:** desktop · **Componente:** PNG da interface e papéis de parede pequenos · **Esforço:** baixo · **Risco:** baixo
 
 Passar pngquant --quality 70-95 nos PNG de interface do Nula.
@@ -2551,7 +2822,7 @@ Passar pngquant --quality 70-95 nos PNG de interface do Nula.
 
 **Nota:** Tem perda; não usar em captura de tela nem foto.
 
-#### 246. Capturas de tela em WebP sem perda
+#### 271. Capturas de tela em WebP sem perda
 **Categoria:** desktop · **Componente:** PNG · **Esforço:** baixo · **Risco:** baixo
 
 Salvar as capturas do Satty/grim em WebP sem perda (cwebp -lossless).
@@ -2562,7 +2833,7 @@ Salvar as capturas do Satty/grim em WebP sem perda (cwebp -lossless).
 
 **Nota:** Imagem de teste sintética; em capturas com muito texto a diferença costuma crescer.
 
-#### 247. dav1d como decodificador de AV1
+#### 272. dav1d como decodificador de AV1
 **Categoria:** gráficos · **Componente:** libaom · **Esforço:** baixo · **Risco:** baixo
 
 Garantir que mpv e ffmpeg usem o dav1d pra AV1 (vídeo da internet), já que a RX 580 não decodifica AV1 no hardware.
@@ -2573,7 +2844,7 @@ Garantir que mpv e ffmpeg usem o dav1d pra AV1 (vídeo da internet), já que a R
 
 **Nota:** O ffmpeg já prefere o dav1d quando está compilado com ele; é pra conferir no pacote.
 
-#### 248. bash-completion só no bash interativo de quem usa
+#### 273. bash-completion só no bash interativo de quem usa
 **Categoria:** sistema · **Componente:** bash · **Esforço:** baixo · **Risco:** baixo
 
 Se alguém usar bash no terminal, carregar o bash-completion sob demanda e não no /etc/bash.bashrc global.
@@ -2584,7 +2855,7 @@ Se alguém usar bash no terminal, carregar o bash-completion sob demanda e não 
 
 **Nota:** No Nula o shell interativo é o fish; isso vale pra contas que fiquem no bash.
 
-#### 249. rsync pra espelhar pastas
+#### 274. rsync pra espelhar pastas
 **Categoria:** armazenamento · **Componente:** cp -a · **Esforço:** baixo · **Risco:** baixo
 
 Pra manter uma cópia de pasta em dia (biblioteca de jogos no segundo disco, projetos), usar rsync -a em vez de copiar tudo de novo.
@@ -2595,7 +2866,7 @@ Pra manter uma cópia de pasta em dia (biblioteca de jogos no segundo disco, pro
 
 **Nota:** Com --delete apaga o que sumiu da origem; usar com cuidado.
 
-#### 250. Noto só nas línguas usadas
+#### 275. Noto só nas línguas usadas
 **Categoria:** desktop · **Componente:** fontes Noto completas · **Esforço:** baixo · **Risco:** baixo
 
 Instalar só as fontes Noto das línguas que a pessoa usa, sem o pacote CJK inteiro.
@@ -2606,7 +2877,7 @@ Instalar só as fontes Noto das línguas que a pessoa usa, sem o pacote CJK inte
 
 **Nota:** Sem CJK, texto chinês e japonês aparece como quadradinhos.
 
-#### 251. Scripts Python do sistema com python3 -I -S
+#### 276. Scripts Python do sistema com python3 -I -S
 **Categoria:** sistema · **Componente:** python3 · **Esforço:** baixo · **Risco:** baixo
 
 Nos scripts do Nula que só usam a biblioteca padrão, usar #!/usr/bin/python3 -I -S.
@@ -2617,7 +2888,7 @@ Nos scripts do Nula que só usam a biblioteca padrão, usar #!/usr/bin/python3 -
 
 **Nota:** Com -S os pacotes instalados à parte não carregam.
 
-#### 252. Helix como editor no terminal
+#### 277. Helix como editor no terminal
 **Categoria:** desktop · **Componente:** Neovim com muitos plugins · **Esforço:** baixo · **Risco:** baixo
 
 Pra edição rápida, usar o Helix, que já vem com multicursor, tree-sitter e LSP.
@@ -2626,7 +2897,7 @@ Pra edição rápida, usar o Helix, que já vem com multicursor, tree-sitter e L
 
 **Nota:** Ainda sem plugins.
 
-#### 253. Neovide como janela do Neovim
+#### 278. Neovide como janela do Neovim
 **Categoria:** desktop · **Componente:** nvim-qt · **Esforço:** baixo · **Risco:** baixo
 
 Usar o Neovide pra rolagem suave sem mudar a config.
@@ -2635,7 +2906,7 @@ Usar o Neovide pra rolagem suave sem mudar a config.
 
 **Nota:** Gasta mais RAM e GPU que o nvim no terminal.
 
-#### 254. Ringboard como histórico da área de transferência
+#### 279. Ringboard como histórico da área de transferência
 **Categoria:** desktop · **Componente:** cliphist · **Esforço:** médio · **Risco:** médio
 
 Usar o Ringboard como histórico de clipboard.
@@ -2646,7 +2917,7 @@ Usar o Ringboard como histórico de clipboard.
 
 **Nota:** Precisa de serviço runit de usuário.
 
-#### 255. broot pra navegar em árvores grandes
+#### 280. broot pra navegar em árvores grandes
 **Categoria:** ferramentas · **Componente:** tree · **Esforço:** baixo · **Risco:** baixo
 
 Usar broot pra explorar pastas grandes.
@@ -2657,7 +2928,7 @@ Usar broot pra explorar pastas grandes.
 
 **Nota:** Falhou no teste com 100 mil arquivos.
 
-#### 256. kondo pra limpar pastas de build
+#### 281. kondo pra limpar pastas de build
 **Categoria:** ferramentas · **Componente:** target/ e node_modules · **Esforço:** baixo · **Risco:** baixo
 
 Rodar kondo pra apagar artefatos de projetos parados.
@@ -2666,14 +2937,14 @@ Rodar kondo pra apagar artefatos de projetos parados.
 
 **Fonte:** [README kondo](https://github.com/tbillington/kondo/)
 
-#### 257. Jujutsu (jj) por cima do git
+#### 282. Jujutsu (jj) por cima do git
 **Categoria:** ferramentas · **Componente:** fluxo do git · **Esforço:** médio · **Risco:** baixo
 
 Usar jj no mesmo repositório git, com desfazer de qualquer operação.
 
 **Fonte:** [jj: comparação com git](https://github.com/martinvonz/jj/blob/main/docs/git-comparison.md)
 
-#### 258. procs pro uso interativo
+#### 283. procs pro uso interativo
 **Categoria:** ferramentas · **Componente:** ps · **Esforço:** baixo · **Risco:** baixo
 
 Usar procs no dia a dia, mantendo o ps nos scripts.
@@ -2682,7 +2953,7 @@ Usar procs no dia a dia, mantendo o ps nos scripts.
 
 **Fonte:** [It's FOSS](https://itsfoss.com/procs)
 
-#### 259. espanso como expansor de texto
+#### 284. espanso como expansor de texto
 **Categoria:** desktop · **Componente:** autokey (Python) · **Esforço:** baixo · **Risco:** baixo
 
 Usar espanso pros atalhos de texto no sistema todo.
@@ -2691,14 +2962,14 @@ Usar espanso pros atalhos de texto no sistema todo.
 
 **Nota:** No Wayland precisa de permissões específicas.
 
-#### 260. Arti como cliente Tor
+#### 285. Arti como cliente Tor
 **Categoria:** segurança · **Componente:** tor (C) · **Esforço:** baixo · **Risco:** médio
 
 Se usar Tor, preferir o Arti (Tor em Rust).
 
 **Fonte:** [Tor Project: Arti](https://tpo.pages.torproject.net/core/arti/)
 
-#### 261. Escala inteira pros jogos pixelados
+#### 286. Escala inteira pros jogos pixelados
 **Categoria:** gráficos · **Componente:** Proton · **Esforço:** baixo · **Risco:** baixo
 
 WINE_FULLSCREEN_INTEGER_SCALING=1 %command%.
@@ -2707,7 +2978,7 @@ WINE_FULLSCREEN_INTEGER_SCALING=1 %command%.
 
 **Fonte:** [README Proton](https://github.com/ValveSoftware/Proton)
 
-#### 262. Cache de shader do Wine fora da pasta do jogo
+#### 287. Cache de shader do Wine fora da pasta do jogo
 **Categoria:** jogo · **Componente:** DXVK/VKD3D fora da Steam · **Esforço:** baixo · **Risco:** baixo
 
 Apontar DXVK_SHADER_CACHE_PATH e VKD3D_SHADER_CACHE_PATH pra ~/.cache.
@@ -2718,7 +2989,7 @@ Apontar DXVK_SHADER_CACHE_PATH e VKD3D_SHADER_CACHE_PATH pra ~/.cache.
 
 **Nota:** O Proton da Steam já faz isso por jogo.
 
-#### 263. Descarregar abas com pouca memória no Firefox
+#### 288. Descarregar abas com pouca memória no Firefox
 **Categoria:** desktop · **Componente:** Firefox · **Esforço:** baixo · **Risco:** baixo
 
 browser.tabs.unloadOnLowMemory=true.
@@ -2728,6 +2999,505 @@ browser.tabs.unloadOnLowMemory=true.
 **Fonte:** [Mozilla Hacks](https://hacks.mozilla.org/2021/10/tab-unloading-in-firefox-93/)
 
 **Nota:** Suporte no Linux não confirmado.
+
+#### 289. RCU acelerado até o fim do boot
+**Categoria:** boot · **Componente:** RCU do kernel · **Esforço:** baixo · **Risco:** baixo
+
+Se o kernel tiver a opção, usar rcupdate.boot_end_delay (ou CONFIG_RCU_BOOT_END_DELAY) pra manter o RCU no modo rápido até o userspace subir.
+
+**Ganho:** Teste de 10 boots: média de ~8,7 s sem o patch e ~8,3 s com ele (~4,6% mais rápido). Padrão proposto: 15 s.
+
+**Fonte:** [LKML: rcu boot end delay](https://lore.kernel.org/all/20230307185443.GA516865@google.com/)
+
+**Nota:** Conferir se a opção entrou na versão do kernel usada antes de documentar.
+
+#### 290. Boot quieto: quiet e loglevel=3
+**Categoria:** boot · **Componente:** linha do kernel · **Esforço:** baixo · **Risco:** baixo
+
+Pôr quiet loglevel=3 na linha do kernel; quando precisar investigar, tirar na hora pelo menu do firmware.
+
+**Ganho:** Guia de boot da Qualcomm: quiet corta de 200 a 500 ms de escrita no console serial lento.
+
+**Fonte:** [Qualcomm: otimização de boot](https://dragonwingdocs.qualcomm.com/System/Kernel/boot-time-optimization)
+
+**Nota:** No PC sem console serial o ganho é menor; escrever no framebuffer também custa, mas não foi medido.
+
+#### 291. Reiniciar com kexec, pulando a BIOS
+**Categoria:** boot · **Componente:** reboot · **Esforço:** baixo · **Risco:** médio
+
+Criar um comando nula-reboot que faz kexec -l no kernel atual com a mesma linha e depois kexec -e, pulando o POST da placa.
+
+**Ganho:** Oracle: reboot normal em 184 s contra 30 s com kexec (6x), num servidor de 448 GB de RAM.
+
+**Fonte:** [Oracle: reboot com kexec](https://blogs.oracle.com/linux/post/reboot-faster-with-kexec)
+
+**Nota:** No desktop AM4 o POST é bem mais curto que num servidor. Não serve pra trocar firmware nem BIOS.
+
+#### 292. IOMMU em passthrough
+**Categoria:** kernel · **Componente:** amd_iommu · **Esforço:** baixo · **Risco:** médio
+
+Testar iommu=pt (ou amd_iommu=off) e medir o FPS na Vega 7; manter só se ganhar.
+
+**Ganho:** Framework com APU AMD: memtest_vulkan foi de ~215 GB/s para ~229 GB/s com amd_iommu=off, ganho de 5 a 10% de banda de memória.
+
+**Fonte:** [Framework: VRAM da iGPU](https://community.frame.work/t/igpu-vram-how-much-can-be-assigned/73081)
+
+**Nota:** Medido em APU nova, não no 4600G. Tira proteção contra DMA e atrapalha passar placa pra VM.
+
+#### 293. USB em suspensão automática fora dos controles
+**Categoria:** energia · **Componente:** USB · **Esforço:** baixo · **Risco:** médio
+
+Regra udev pondo power/control=auto nos dispositivos USB que não são teclado, mouse ou controle.
+
+**Ganho:** Fedora num notebook: autosuspend USB baixou de 28,65 W para 28,22 W (~0,4 W).
+
+**Fonte:** [Fedora: medição de ajustes](https://fedoraproject.org/wiki/SIGs/PowerManagement/TunablesMeasurement)
+
+**Nota:** Nunca no mouse, teclado, controle e headset: gera atraso ao acordar.
+
+#### 294. Sem irqbalance no desktop
+**Categoria:** energia · **Componente:** serviço irqbalance · **Esforço:** baixo · **Risco:** baixo
+
+Não ativar o serviço irqbalance no Nula; com 6 núcleos o kernel já espalha as interrupções bem.
+
+**Ganho:** Teste num i5-10600K: com irqbalance, +5,4% de energia do processador (87.500 J para 92.252 J) e laço ping-pong 5,6% mais lento.
+
+**Fonte:** [Launchpad: irqbalance padrão](https://bugs.launchpad.net/bugs/1833322)
+
+**Nota:** Teste de uma pessoa só; em parte dos casos a diferença ficou no ruído.
+
+#### 295. tcp_notsent_lowat em 16 KB
+**Categoria:** rede · **Componente:** pilha TCP · **Esforço:** baixo · **Risco:** baixo
+
+net.ipv4.tcp_notsent_lowat=16384 no sysctl, junto do BBR que já está na lista.
+
+**Ganho:** Cloudflare com BBR: página começou a aparecer em 1,8 s contra 10,2 s sem o ajuste (5,6x), pois a fila de envio fica pequena.
+
+**Fonte:** [Cloudflare: HTTP/2 e notsent_lowat](https://blog.cloudflare.com/http-2-prioritization-with-nginx/)
+
+**Nota:** Age em quem envia. No desktop ajuda upload e stream enquanto joga, não o download.
+
+#### 296. Rede por cabo só com dhcpcd, sem NetworkManager
+**Categoria:** rede · **Componente:** gerenciador de rede · **Esforço:** baixo · **Risco:** baixo
+
+No PC de mesa com cabo, manter só o serviço dhcpcd (ou o DHCP do iwd no Wi-Fi) e não instalar NetworkManager.
+
+**Ganho:** Relato num Gentoo: cada processo do NetworkManager ocupava ~13 MB de RAM.
+
+**Fonte:** [Lemmy: memória no boot do Gentoo](https://forum.agnos.is/post/https%3A%2F%2Flemmy.ml%2Fcomment%2F16742577)
+
+**Nota:** Complementa o item do iwd, que cuida do Wi-Fi.
+
+#### 297. crun como runtime de contêiner
+**Categoria:** sistema · **Componente:** runtime OCI · **Esforço:** baixo · **Risco:** baixo
+
+Configurar runtime="crun" em /etc/containers/containers.conf.
+
+**Ganho:** README do crun: 100 contêineres /bin/true em 1,69 s contra 3,34 s no runc (−49%).
+
+**Fonte:** [crun: README](https://raw.githubusercontent.com/containers/crun/main/README.md)
+
+**Nota:** Conferir qual runtime o pacote podman do Void já usa.
+
+#### 298. polkit com motor duktape, não mozjs
+**Categoria:** sistema · **Componente:** polkit · **Esforço:** baixo · **Risco:** baixo
+
+Conferir com ldd /usr/lib/polkit-1/polkitd se ele puxa libmozjs; se sim, empacotar com -Djs_engine=duktape.
+
+**Ganho:** Buildroot: o mozjs aumentava o sistema em 45 MiB (23 MB da libmozjs e 23 MB do js60); o duktape é bem menor.
+
+**Fonte:** [LKML/Buildroot: tamanho do mozjs](https://lore.kernel.org/all/20200210093339.1782bd4d@windsurf/)
+
+**Nota:** O pacote do Void pode já usar duktape; aí não muda nada.
+
+#### 299. Ethernet a 100 Mbit no modo eco noturno
+**Categoria:** energia · **Componente:** ethtool · **Esforço:** baixo · **Risco:** médio
+
+Opcional no modo eco: ethtool -s <placa> advertise 0x008 quando o PC fica parado à noite, voltando pro gigabit ao sair.
+
+**Ganho:** No teste do Fedora, anunciar só 100 Mbit poupou 1,1 W (4%).
+
+**Fonte:** [Fedora: medições de ajustes](https://fedoraproject.org/wiki/SIGs/PowerManagement/TunablesMeasurement)
+
+**Nota:** A conexão cai alguns segundos ao trocar e download fica lento.
+
+#### 300. NVMe formatado em setor de 4 KiB
+**Categoria:** armazenamento · **Componente:** SSD NVMe (LBA format) · **Esforço:** médio · **Risco:** alto
+
+Na instalação, ver nvme id-ns -H; se o SSD tiver formato 4096 como Best, usar nvme format --lbaf=<n> antes de criar as partições.
+
+**Ganho:** Um usuário de WD SN850 mediu 10% mais desempenho em ext4; outros não viram diferença, e um Kingston KC3000 esquentou menos (50 °C contra 72 °C).
+
+**Fonte:** [TechPowerUp: setor 4K no NVMe](https://www.techpowerup.com/forums/threads/setting-4k-sector-size-on-nvme-ssds-does-performance-actually-change.289757); [Guia 512 x 4096](https://tenhishadow.github.io/posts/2024-11-21-4k-format-nvme-guide)
+
+**Nota:** Formatar apaga tudo. Só na instalação.
+
+## 301 a 333: jogos, áudio, gráficos, desktop e energia
+
+#### 301. RetroArch: run-ahead do tamanho do atraso do jogo
+**Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
+
+Medir os quadros de atraso de cada jogo (pausar, segurar a direção e avançar quadro a quadro) e pôr esse número em Latência > Run-Ahead, com segunda instância quando o núcleo aceitar.
+
+**Ganho:** Super Mario World tem 2 quadros de atraso interno e Super Mario Bros tem 1; tirar 2 quadros a 60 Hz corta ~33 ms. O custo é CPU: no Snes9x, de ~1500 fps sem run-ahead para ~440 fps com 2 quadros.
+
+**Fonte:** [libretro: RetroArch 1.7.2 runahead](https://medium.com/@libretro/retroarch-1-7-2-achieving-better-latency-than-original-hardware-through-new-runahead-method-1b80d26bb5d1); [Docs libretro: Run Ahead](https://docs.libretro.com/guides/runahead/); [Wiki Batocera: latência](https://wiki.batocera.org/_export/raw/latency_reduction_and_performance)
+
+**Nota:** Quadros demais dão engasgo e volta no tempo. A segunda instância dobra o uso de CPU.
+
+#### 302. Dolphin: Vulkan com ubershaders em modo híbrido
+**Categoria:** jogo · **Componente:** Dolphin (GameCube/Wii) · **Esforço:** baixo · **Risco:** baixo
+
+No Dolphin, usar o backend Vulkan e Compilação de Shaders em Híbrido (ubershaders só enquanto o shader certo compila).
+
+**Ganho:** Sem isso, a compilação de shaders trava o jogo por alguns quadros e passa de 1 s em cenas pesadas. O modo exclusivo deixa uma GPU integrada a ~50% da velocidade; o híbrido custa bem menos.
+
+**Fonte:** [Dolphin: Ubershaders](https://dolphin-emu.org/blog/2017/07/30/ubershaders/)
+
+**Nota:** O blog diz que o RADV roda bem os dois modos. Na RX 580, o exclusivo também deve aguentar 1x.
+
+#### 303. Framebuffer UMA da iGPU no mínimo
+**Categoria:** gráficos · **Componente:** BIOS + Vega 7 do 4600G · **Esforço:** baixo · **Risco:** baixo
+
+Se os jogos rodam na RX 580 e a iGPU só desenha o desktop, trocar o UMA Frame Buffer de Auto ou 2 GB pra 512 MB na BIOS. Se o kernel criar o arquivo uma/carveout do amdgpu, dá pra trocar por ele, valendo no próximo boot.
+
+**Ganho:** A reserva sai da RAM do sistema: o menor valor da tabela é 512 MB e a AMD sugere 1 a 2 GB pra quem joga na iGPU. Sair de 2 GB pra 512 MB devolve 1,5 GB, ~9% dos 16 GB.
+
+**Fonte:** [Kernel: amdgpu driver-misc](https://docs.kernel.org/gpu/amdgpu/driver-misc.html); [AMD: UMA Frame Buffer (PA-280)](https://www.amd.com/en/resources/support-articles/faqs/PA-280.html); [Framework: VRAM da iGPU](https://community.frame.work/t/igpu-vram-how-much-can-be-assigned/73081)
+
+**Nota:** Desligar a iGPU devolve tudo, mas perde o item do segundo monitor na placa-mãe.
+
+#### 304. Limite de FPS 3 abaixo da taxa do monitor com VRR
+**Categoria:** jogo · **Componente:** MangoHud / DXVK / jogo · **Esforço:** baixo · **Risco:** baixo
+
+Com FreeSync ligado, limitar o FPS na taxa máxima menos 3 (141 num monitor de 144 Hz), pelo limitador do jogo, do DXVK ou do MangoHud.
+
+**Ganho:** Encostar no teto do VRR volta pro comportamento do V-SYNC, que soma 2 a 6 quadros de atraso (14 a 42 ms a 144 Hz). Nos testes, 2 fps abaixo já bastou; 3 é a margem segura.
+
+**Fonte:** [Blur Busters: teto do G-SYNC x limite](https://www.blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/5/); [Blur Busters: G-SYNC x V-SYNC](https://www.blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/4/)
+
+**Nota:** Limitar muito abaixo aumenta um pouco o atraso. O nula-gamer pode calcular o valor pela taxa do monitor.
+
+#### 305. Mailbox nos jogos Vulkan sem VRR
+**Categoria:** jogo · **Componente:** Mesa WSI · **Esforço:** baixo · **Risco:** baixo
+
+Em jogo Vulkan sem FreeSync que precisa de resposta rápida, testar MESA_VK_WSI_PRESENT_MODE=mailbox %command% com um limite de FPS.
+
+**Ganho:** No FIFO a espera pelo vsync é de 0 a 1 quadro (0 a 16,7 ms a 60 Hz); o mailbox corta até um quadro dessa espera sem rasgar a imagem.
+
+**Fonte:** [vstimd: frame timing](https://vstimd.readthedocs.io/en/latest/concepts/frame-timing/); [Samsung: swapchain Vulkan](https://developer.samsung.com/sdp/blog/en/2019/07/26/vulkan-mobile-best-practice-how-to-configure-your-vulkan-swapchain); [Mesa: envvars](https://docs.mesa3d.org/envvars.html)
+
+**Nota:** Gasta mais energia porque a GPU não descansa. Com VRR, prefira FIFO com o limite do item acima.
+
+#### 306. LatencyFleX nos jogos com Reflex
+**Categoria:** jogo · **Componente:** Vulkan layer + dxvk-nvapi · **Esforço:** médio · **Risco:** médio
+
+Instalar a camada Vulkan do LatencyFleX e ligar pelo dxvk-nvapi nos jogos com Reflex (Overwatch, God of War, Ghostrunner) ou pelo hook nos jogos Unity e UE4.
+
+**Ganho:** Até 10 ms a menos de atraso; quando a GPU limita, o uso dela cai pra ~95%.
+
+**Fonte:** [GitHub LatencyFleX](https://www.github.com/ishitatsuyuki/LatencyFleX); [Phoronix: anti-lag no RADV (Mesa 26.3)](https://phoronix.com/news/Mesa-26.3-RADV-VK_AMD_anti_lag)
+
+**Nota:** Não ajuda com VSync ligado e pode dar microengasgos. O VK_AMD_anti_lag nativo entrou no RADV do Mesa 26.3, ainda sem número medido; trocar quando houver.
+
+#### 307. Testar a versão Windows pelo Proton quando o port nativo é velho
+**Categoria:** jogo · **Componente:** Steam Play · **Esforço:** baixo · **Risco:** baixo
+
+Em jogo com port nativo antigo (OpenGL, portado por terceiros), forçar o Proton nas propriedades e comparar com o MangoHud.
+
+**Ganho:** Dying Light rodou até ~2x mais rápido pelo Proton com Vulkan que no port nativo, e o MXGP3 nativo não chegava a 30 fps. O contrário também acontece: Shadow of the Tomb Raider nativo deu 150 fps contra 117 pelo VKD3D-Proton.
+
+**Fonte:** [GamingOnLinux: Steam Play x versão Linux](https://www.gamingonlinux.com/2019/01/steam-play-versus-linux-version-a-little-performance-comparison-and-more-thoughts); [Fórum GamingOnLinux](https://www.gamingonlinux.com/forum/topic/3994/page=1)
+
+**Nota:** Testes de 2019 e de NVIDIA. Decidir jogo por jogo; o nula-gamer pode guardar a escolha.
+
+#### 308. VKD3D_CONFIG=no_upload_hvv nos DX12 que engasgam
+**Categoria:** jogo · **Componente:** VKD3D-Proton · **Esforço:** baixo · **Risco:** baixo
+
+Nos jogos DX12 lentos, testar VKD3D_CONFIG=no_upload_hvv %command%, que tira o envio de dados pela VRAM que a CPU enxerga.
+
+**Ganho:** Forza Horizon 4 numa RX 6700 XT em PCIe 3.0 x4: de ~50 para ~70 fps (+40%).
+
+**Fonte:** [vkd3d-proton #1071](https://github.com/HansKristian-Work/vkd3d-proton/issues/1071)
+
+**Nota:** Teste com placa externa em PCIe x4; num slot x16 o ganho deve ser menor. Usar por jogo, não global.
+
+#### 309. Sodium no Minecraft Java
+**Categoria:** jogo · **Componente:** Minecraft Java · **Esforço:** baixo · **Risco:** baixo
+
+Usar o Sodium (Fabric ou NeoForge) no lugar do OptiFine ou do vanilla.
+
+**Ganho:** O projeto declara ~90% menos custo de CPU na renderização e ~40% menos VRAM. Pede OpenGL 4.5, que o radeonsi da RX 580 tem.
+
+**Fonte:** [Sodium vs OptiFine 2026](https://www.switchbladegaming.com/minecraft/sodium-vs-optifine/); [GitHub Sodium](https://github.com/CaffeineMC/sodium)
+
+**Nota:** Números do próprio projeto, sem teste controlado; numa CPU muito velha o OptiFine foi melhor.
+
+#### 310. gpu-screen-recorder pro replay instantâneo
+**Categoria:** jogo · **Componente:** gravação de jogo · **Esforço:** baixo · **Risco:** baixo
+
+Usar o modo replay do gpu-screen-recorder (guarda os últimos segundos e salva num atalho), codificando HEVC na RX 580.
+
+**Ganho:** Em 4K numa GTX 1080: Zelda BotW ficou em 30 fps gravando contra ~7 com OBS e NVENC; GTA V em ~58 contra 23.
+
+**Fonte:** [Korben: GPU Screen Recorder](https://korben.info/en/gpu-screen-recorder-record-screen-without-losing-fps.html)
+
+**Nota:** Teste em NVIDIA. No Wayland só grava a tela inteira. É o par do wl-screenrec quando precisa de replay.
+
+#### 311. Mouse e controle a 1000 Hz no USB
+**Categoria:** jogo · **Componente:** usbhid / xpad · **Esforço:** baixo · **Risco:** médio
+
+Pôr usbhid.mousepoll=1, usbhid.jspoll=1 e xpad.cpoll=1 na linha do kernel ou em /etc/modprobe.d; conferir com systool -m usbhid -A mousepoll.
+
+**Ganho:** Mouse que pede 10 ms roda a 125 Hz (8 ms entre leituras); com mousepoll=1 vira 1000 Hz (1 ms entre leituras).
+
+**Fonte:** [Arch Wiki: Mouse polling rate](https://wikipedia.jakami.de/content/archlinux_en_all_maxi_2026-04/Mouse_polling_rate); [Wiki Batocera: latência](https://wiki.batocera.org/_export/raw/latency_reduction_and_performance)
+
+**Nota:** Só muda aparelho que aceita a taxa; mouse gamer já costuma vir a 1000 Hz. Recarregar o usbhid pode deixar teclado e mouse mudos.
+
+#### 312. Portais do niri bem configurados
+**Categoria:** desktop · **Componente:** xdg-desktop-portal · **Esforço:** baixo · **Risco:** baixo
+
+Ter um niri-portals.conf explícito (gnome pra captura de tela, gtk pro resto) e não deixar portal de outro desktop instalado à toa.
+
+**Ganho:** Com um backend que não serve pro desktop carregando primeiro, apps que usam portal ficavam de 25 s a 2 min parados até o tempo esgotar.
+
+**Fonte:** [Launchpad #2013116](https://bugs.launchpad.net/ubuntu/+source/xdg-desktop-portal-gnome/+bug/2013116); [Arch FS#78627](https://bugs.archlinux.org/task/78627)
+
+**Nota:** Teste rápido: o seletor de arquivo do Firefox tem que abrir na hora.
+
+#### 313. SBC-XQ forçado nos fones sem LDAC
+**Categoria:** áudio · **Componente:** WirePlumber Bluetooth · **Esforço:** baixo · **Risco:** baixo
+
+Em fones só com SBC ou AAC, pôr bluez5.enable-sbc-xq = true e manter sbc_xq em bluez5.codecs; o padrão depende da lista de quirks de cada aparelho.
+
+**Ganho:** SBC comum vai a 328 kbps (bitpool 53); o SBC-XQ fica em ~452 kbps e chega a 551 kbps, perto do aptX HD (529).
+
+**Fonte:** [Wikipedia: SBC](https://en.wikipedia.org/wiki/SBC_(codec)); [README SBC-XQ do PipeWire](https://git.progress-linux.org/packages/graograman/pipewire/tree/spa/plugins/bluez5/README-SBC-XQ.md); [Docs WirePlumber: Bluetooth](https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/bluetooth.html)
+
+**Nota:** Fone barato pode cortar com bitpool alto; aí desligar.
+
+#### 314. Codec Bluetooth pelo uso: baixa latência no jogo
+**Categoria:** áudio · **Componente:** WirePlumber Bluetooth · **Esforço:** baixo · **Risco:** baixo
+
+No jogo, usar o modo de baixa latência do fone (quando existe) ou SBC; deixar LDAC e AAC pra música. Pro competitivo, fone com fio.
+
+**Ganho:** Medido no PipeWire: SBC em baixa latência 151 ms, SBC normal 275 ms, LDAC 271 ms, AAC 351 ms; com fio, 93 a 117 ms.
+
+**Fonte:** [Gist: latência por codec](https://gist.github.com/mrintrepide/700f7065aba9974ee23aa6e3fe3688c1)
+
+**Nota:** O modo de baixa latência se liga no app do fabricante e desliga o LDAC. O nula-gamer pode trocar o perfil.
+
+#### 315. Economia de memória do Chromium ligada por padrão
+**Categoria:** desktop · **Componente:** Chromium (política do sistema) · **Esforço:** baixo · **Risco:** baixo
+
+Ligar o Memory Saver (descarta abas paradas) e o Energy Saver numa política em /etc/chromium/policies/managed, pra valer pra todo usuário.
+
+**Ganho:** O Google diz que os dois modos juntos fazem o Chrome usar até 40% e 10 GB menos memória.
+
+**Fonte:** [Google: novos recursos do Chrome](https://blog.google/products/chrome/new-chrome-features-to-save-battery-and-make-browsing-smoother/)
+
+**Nota:** Número do próprio Google, sem separar os dois modos. Aba descartada recarrega ao voltar.
+
+#### 316. Brave quando precisar de um Chromium
+**Categoria:** desktop · **Componente:** navegador baseado em Chromium · **Esforço:** baixo · **Risco:** baixo
+
+Se o usuário quiser um navegador Chromium, oferecer o Brave (bloqueio de anúncio embutido) no lugar do Chrome.
+
+**Ganho:** No mesmo roteiro de abas, o Brave usou 860 MB contra 1516 MB do Chrome (43% menos) e 1327 MB do Firefox; o teste credita parte disso ao bloqueio de anúncios.
+
+**Fonte:** [Notebookcheck: RAM dos navegadores](https://www.notebookcheck.net/Checking-how-much-RAM-popular-Web-browsers-use.975889.0.html)
+
+**Nota:** Teste no Windows; no Linux a proporção deve ser parecida, mas não foi medida.
+
+#### 317. Não instalar indexador de arquivos (localsearch/tracker, baloo)
+**Categoria:** desktop · **Componente:** indexador de arquivos · **Esforço:** baixo · **Risco:** baixo
+
+Não puxar localsearch/tracker nem baloo como dependência; se um app exigir, deixar o serviço desligado por padrão.
+
+**Ganho:** Num bug do KDE, o extrator do baloo usou 25 a 40% de CPU e 3 GB de RAM indexando, com pico de 8,3 GB; o tracker-miner-fs-3 deixou a CPU em 100% e derrubou a bateria de 6 a 7 h pra menos de 1 h.
+
+**Fonte:** [KDE bug 500665](https://bugs.kde.org/show_bug.cgi?id=500665); [Fórum Framework](https://community.frame.work/t/tracker-miner-fs-3-consumes-a-lot-of-battery/53468)
+
+**Nota:** A busca de arquivos fica com plocate e busca paralela, que já estão na lista.
+
+#### 318. Apagar o LED RGB do PC
+**Categoria:** energia · **Componente:** OpenRGB · **Esforço:** baixo · **Risco:** baixo
+
+Incluir OpenRGB e um perfil que apaga os LEDs no boot e no modo eco.
+
+**Ganho:** Num desktop Ryzen 2600, apagar o RGB das ventoinhas poupou 7,6 W parado.
+
+**Fonte:** [engineered.at: desktop de 65 W pra 27,6 W](https://engineered.at/articles/reducing-power-consumption-of-a-desktop-pc)
+
+**Nota:** Só vale se o PC tiver RGB; o ganho depende de quantos LEDs.
+
+#### 319. Apagar o monitor quando o PC fica parado
+**Categoria:** energia · **Componente:** niri + swayidle · **Esforço:** baixo · **Risco:** baixo
+
+Usar swayidle pra chamar niri msg action power-off-monitors depois de uns 10 minutos, e consoleblank=600 no TTY.
+
+**Ganho:** No teste do Matt Gadient, apagar a saída de vídeo baixou o PC de 9 a 10 W pra 7 W, sem contar o monitor.
+
+**Fonte:** [Matt Gadient: 7 W parado](https://mattgadient.com/7-watts-idle-on-intel-12th-13th-gen-the-foundation-for-building-a-low-power-server-nas)
+
+**Nota:** O monitor em si poupa ainda mais; vale também o cadeado de tela que já existe.
+
+#### 320. Conferir o sono profundo do monitor no menu dele
+**Categoria:** energia · **Componente:** monitor (OSD) · **Esforço:** baixo · **Risco:** baixo
+
+No guia do Nula, mandar ligar o modo de economia ou desligamento automático no menu do monitor e medir com tomada medidora.
+
+**Ganho:** Num monitor ViewSonic, depois de desligar o PC ele ficou em 38 W por uns 15 minutos antes de entrar em sono profundo.
+
+**Fonte:** [Guru3D: ViewSonic XG240R](https://www.guru3d.com/review/viewsonic-elite-xg240r-monitor-review/page-8/)
+
+**Nota:** Depende do modelo; nada muda no sistema, é instrução no guia.
+
+### Ganhos pequenos (321 em diante)
+
+#### 321. RetroArch: Preemptive Frames nos núcleos pesados
+**Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
+
+Nos núcleos de arcade e 32 bits onde o run-ahead pesa, testar Preemptive Frames com o mesmo número de quadros.
+
+**Ganho:** Num i5-6400 com FBNeo, run-ahead de 2 quadros caía pros 40 fps nas explosões; Preemptive Frames de 1 quadro ficou estável e o de 2 só caiu pra 55 a 58 fps.
+
+**Fonte:** [Fórum libretro: RunAhead x Preemptive](https://forums.libretro.com/t/runahead-vs-preemptive-frames/43130)
+
+**Nota:** Relatos de usuários, sem medição de latência; depende do núcleo.
+
+#### 322. RetroArch: Frame Delay automático
+**Categoria:** jogo · **Componente:** RetroArch · **Esforço:** baixo · **Risco:** baixo
+
+Ligar o Frame Delay automático com Frame Delay em 0, pra ele ler o controle o mais tarde possível e baixar sozinho se o FPS cair.
+
+**Ganho:** Começa esperando metade do quadro (~8 ms a 60 Hz) antes de rodar o quadro, e reduz se houver queda de quadro ou estalo no som.
+
+**Fonte:** [libretro: Automatic Frame Delay](https://www.libretro.com/index.php/category/frame-delay/)
+
+**Nota:** O próprio libretro chama o ganho de pequeno mas mensurável.
+
+#### 323. DXVK com o modo de baixa latência
+**Categoria:** jogo · **Componente:** DXVK (fork low-latency) · **Esforço:** médio · **Risco:** médio
+
+Nos jogos competitivos sem limite de FPS, testar a versão do DXVK com o modo de baixa latência.
+
+**Ganho:** Num teste de 300 cliques medidos na tela, o fork de baixa latência tirou até 0,84 ms; o VRR tirou de 0,26 a 0,45 ms.
+
+**Fonte:** [It's FOSS: X11 x Wayland](https://itsfoss.com/news/x11-vs-wayland-input-latency/)
+
+**Nota:** Ganho pequeno e fork fora do DXVK oficial. Teste feito numa NVIDIA.
+
+#### 324. Jogo com DX11 e DX12: começar pelo DX11
+**Categoria:** jogo · **Componente:** DXVK x VKD3D-Proton · **Esforço:** baixo · **Risco:** baixo
+
+Quando o jogo oferece os dois, testar primeiro o modo DX11 (DXVK) e só usar DX12 (VKD3D-Proton) se for mais rápido.
+
+**Ganho:** Shadow of the Tomb Raider: 123 fps pelo DXVK contra 117 pelo VKD3D-Proton (~5% a mais).
+
+**Fonte:** [Fórum GamingOnLinux](https://www.gamingonlinux.com/forum/topic/3994/page=1)
+
+**Nota:** Medido numa RTX 3080; na Polaris o DX12 costuma ser mais fraco, mas medir.
+
+#### 325. Overlay da Steam desligado no jogo que perde FPS
+**Categoria:** jogo · **Componente:** Steam · **Esforço:** baixo · **Risco:** baixo
+
+Nas propriedades do jogo que cai de FPS, desligar o overlay da Steam só pra ele.
+
+**Ganho:** Num jogo, o FPS foi de ~20 com o overlay ligado para mais de 140 sem ele.
+
+**Fonte:** [SteamDB: dica de desempenho](https://steamdb.info/patchnotes/19125505); [GamingOnLinux: picos com overlay desligado](https://gamingonlinux.com/2025/05/upcoming-steam-update-should-fix-lag-spikes-on-linux-when-the-steam-overlay-is-disabled)
+
+**Nota:** Caso de um jogo só. Em 2025, desligar o overlay no Linux dava picos de lag (a Valve corrigiu); se voltar, LD_PRELOAD="" %command%.
+
+#### 326. Não subir a qualidade do reamostrador nem a taxa do PipeWire
+**Categoria:** áudio · **Componente:** PipeWire · **Esforço:** baixo · **Risco:** baixo
+
+Manter resample.quality no padrão e default.clock.rate em 48000; pra música em 44,1 kHz, usar default.clock.allowed-rates = [ 44100 48000 ] e evitar a reamostragem.
+
+**Ganho:** No PulseAudio, subir o reamostrador de qualidade 1 pra 5 foi de 4,3% pra 13% de CPU (Pentium M). No PipeWire, rodar a 192 kHz deu milhares de xruns e tempos ~4x maiores que a 48 kHz.
+
+**Fonte:** [pulseaudio-discuss: reamostrador](https://lists.freedesktop.org/archives/pulseaudio-discuss/2014-September/021864.html); [PipeWire #1340](https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/1340)
+
+**Nota:** O primeiro número é do reamostrador do PulseAudio, não do PipeWire. Serve pra barrar guias 'audiófilos'.
+
+#### 327. Tirar o áudio HDMI da RX 580 se ninguém usa
+**Categoria:** energia · **Componente:** snd_hda_intel + amdgpu · **Esforço:** médio · **Risco:** médio
+
+Se o som sai pela placa-mãe, remover a função de áudio da RX 580 do barramento PCI (echo 1 no remove do dispositivo .1) num serviço de boot, pra ela não segurar a placa acordada.
+
+**Ganho:** Num notebook com RX 5600M a placa ficava ligada gastando 10 W com a tela desligada, e o suspeito era a função de áudio HDMI; amdgpu.audio=0 não resolveu.
+
+**Fonte:** [Fórum Manjaro: GPU AMD sempre ligada](https://forum.manjaro.org/t/amd-discrete-gpu-always-on-with-prime/53092)
+
+**Nota:** Suspeita, não diagnóstico. Só faz sentido junto do item de deixar a RX 580 dormir sozinha.
+
+#### 328. Cliente de e-mail no terminal (aerc ou neomutt)
+**Categoria:** desktop · **Componente:** cliente de e-mail · **Esforço:** baixo · **Risco:** baixo
+
+Sugerir aerc ou neomutt (ou Claws Mail se quiser janela) no lugar do Thunderbird ou Evolution.
+
+**Ganho:** Trocar Thunderbird, Evolution ou KMail por Claws Mail ou mutt poupa uns 180 MB de RAM, segundo a tabela de economia do autor.
+
+**Fonte:** [A RAM Dietary Program](https://dansimon.tilde.institute/blog/2021/ram_diet.html)
+
+**Nota:** Número do autor, de 2021, sem método detalhado.
+
+#### 329. Visualizador de imagem leve (imv ou swayimg)
+**Categoria:** desktop · **Componente:** visualizador de imagens · **Esforço:** baixo · **Risco:** baixo
+
+Associar imagens a um visualizador leve como imv ou swayimg, e deixar organizadores de foto pesados como opcionais.
+
+**Ganho:** Trocar o DigiKam por um visualizador simples (Geeqie, Ristretto) poupa uns 340 MB de RAM, segundo a mesma tabela.
+
+**Fonte:** [A RAM Dietary Program](https://dansimon.tilde.institute/blog/2021/ram_diet.html)
+
+**Nota:** A comparação é com um organizador de fotos, não com o Loupe.
+
+#### 330. Planilha e texto leves como opção (Gnumeric, AbiWord)
+**Categoria:** desktop · **Componente:** suíte de escritório · **Esforço:** baixo · **Risco:** baixo
+
+Oferecer Gnumeric e AbiWord pra tarefa rápida e deixar o LibreOffice pra arquivo .docx/.pptx complexo.
+
+**Ganho:** A tabela do autor dá de 100 a 130 MB de RAM a menos que o LibreOffice.
+
+**Fonte:** [A RAM Dietary Program](https://dansimon.tilde.institute/blog/2021/ram_diet.html)
+
+**Nota:** Compatibilidade com arquivos do Office é pior.
+
+#### 331. Vídeo local no mpv, não numa aba do navegador
+**Categoria:** desktop · **Componente:** player de vídeo · **Esforço:** baixo · **Risco:** baixo
+
+Associar arquivos de vídeo ao mpv e, pra vídeo da web, abrir com mpv + yt-dlp em vez da aba.
+
+**Ganho:** A tabela do autor dá uns 100 MB de RAM a menos que assistir no navegador.
+
+**Fonte:** [A RAM Dietary Program](https://dansimon.tilde.institute/blog/2021/ram_diet.html)
+
+**Nota:** Complementa o item de decodificação no hardware do mpv.
+
+#### 332. Desligar o Bluetooth quando não usa
+**Categoria:** energia · **Componente:** bluez + rfkill · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o adaptador em rfkill block por padrão e ligar só quando o usuário parear algo.
+
+**Ganho:** Um guia de mini PC estima uns 0,5 W poupados com o Bluetooth desligado.
+
+**Fonte:** [MiniPCLab: guia de energia](https://minipclab.com/blog/mini-pc-power-optimization-guide)
+
+**Nota:** Estimativa, não medição.
+
+#### 333. Fonte do tamanho certo e eficiente em carga baixa
+**Categoria:** energia · **Componente:** fonte de alimentação · **Esforço:** alto · **Risco:** baixo
+
+No guia de hardware, dizer que fonte grande demais perde eficiência com o PC parado e sugerir 80 Plus Gold ou melhor do tamanho certo.
+
+**Ganho:** Um guia cita de 5 a 15 W a menos parado com fonte do tamanho certo; um leitor do Matt Gadient mediu 1 W a menos trocando uma de 300 W.
+
+**Fonte:** [HomeTechOps: consumo parado](https://hometechops.com/guides/home-server-power-budget-idle-watts); [Matt Gadient: 7 W parado](https://mattgadient.com/7-watts-idle-on-intel-12th-13th-gen-the-foundation-for-building-a-low-power-server-nas)
+
+**Nota:** É troca de peça; só quando a fonte atual morrer.
 
 ## O que não vale a pena
 
@@ -2798,6 +3568,12 @@ browser.tabs.unloadOnLowMemory=true.
 - **cache de DNS local:** aqui o resolvedor já responde em 1 ms; fica pra medir na rede de casa
 - **xxhsum no lugar do sha256sum:** o b3sum, que já é item, foi mais rápido: 27 ms contra 58 ms do xxh3 em 313 MB
 - **Shell de login enxuto:** os 8 ms contra 2 ms vieram dos scripts do Ubuntu em /etc/profile.d; o Void quase não tem
+- **Desligar o PSI (psi=0):** ganha ~7% num teste de troca de contexto, mas o nula-oom e o bustd leem a pressão de memória pelo PSI; sem ele a defesa contra falta de memória fica cega
+- **Restringir user namespaces sem privilégio:** fecha muita falha de kernel, mas quebra o sandbox da Steam, do Flatpak e do Chromium, que o NulaOS usa pra jogar
+- **Chromium sem isolamento total de sites:** poupa de 10 a 13% de memória, mas abre a porta pra um site ler dados de outro; não vale num navegador de uso diário
+- **powertop --auto-tune no boot:** mexe em tudo de uma vez e costuma derrubar teclado e mouse USB; o que presta dele já está no item de suspensão USB e no de ASPM
+- **Forçar ASPM na placa Realtek:** o driver desliga o L1 porque algumas placas travam ou perdem pacotes com ele; o item de PCIe ASPM já cobre o resto
+- **Fixar a RX 580 como GPU Vulkan padrão:** repete o item do DRI_PRIME com o niri na iGPU, que já manda os jogos pra RX 580
 
 ## Como medi
 
@@ -2808,4 +3584,5 @@ browser.tabs.unloadOnLowMemory=true.
 - Ferramentas: arquivo de 427 MB (b3sum), texto de 67 MB (sd, crabz), JSON de 37 MB com 400 mil objetos (jaq), 591 arquivos .py (ruff), mediana de 3 a 5.
 - CLI (101 a 200): CSV de 1 milhão de linhas e 30 MB (xsv, csvkit, cut, hck, choose), a coluna dele com 1 milhão de linhas (huniq), 591 .py (typos, tokei), 6 PNG de 800x800 (oxipng, Pillow), arquivo de 6,8 MB com 20 conexões no oha (miniserve), arquivo de 427 MB e árvore de 31 mil arquivos (xcp, cp).
 - 201 em diante: 903 MB de bibliotecas (squashfs, erofs), 600 MB de memória real de processos pandas e node cortada em páginas de 4 KiB (zram), /usr/share de 313 MB (tar, gzip, zstd, xz, bzip2), 5 milhões de linhas (sort, awk), 31 mil arquivos (git, rsync, fcp, ouch), 20 mil commits (commit-graph), 300 arquivos C (ccache, make, ninja), 600 arquivos .ts (TypeScript), 474 arquivos JS (rolldown, swc), CSV de 3 milhões de linhas (DuckDB, Parquet), 20 fotos 4000x3000 (vips), ~2 mil SVG (svgo).
+- Itens vindos da pesquisa (boa parte da 264 em diante): o número é o da fonte citada no item, lida na página original; não foi medido aqui.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
