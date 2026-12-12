@@ -74,6 +74,19 @@ Pra trocar o earlyoom pelo nula-oom:
 
     rm /var/service/earlyoom && ln -s /etc/sv/nula-oom /var/service/
 
+Desde o revision 2 o nula-tune liga o nula-oom no lugar do earlyoom (decidido com o
+nula-bench, ver `nula-bench/MEMORIA.md`). Mudanças no nula-oom que saíram desses testes:
+
+- Depois de matar, espera o processo sumir (pidfd) e a memória voltar antes de olhar de
+  novo. Antes ele matava um segundo processo (o jogo) uns 80 ms depois do primeiro,
+  porque a memória ainda não tinha voltado.
+- Com zram a swap só acaba quando a RAM já acabou, então esperar "RAM e swap no fim"
+  atrasava demais. Agora também mata se a RAM livre está abaixo do limite e a pressão
+  total (PSI full) fica em 25% ou mais por 10 segundos seguidos (`-p`, `--psi-janela`).
+  Encher a memória de uma vez dá picos de 70 a 90% por uns 6 s e não mata ninguém;
+  um vazamento de verdade fica em 35 a 50% sem parar.
+- Padrão do serviço: `-m 15 -s 15`.
+
 O `nula-sos` não vem como serviço no tty12 de propósito: sem pedir senha, seria um
 terminal root pra qualquer um com o teclado. Próximo passo: autenticação PAM dentro dele.
 

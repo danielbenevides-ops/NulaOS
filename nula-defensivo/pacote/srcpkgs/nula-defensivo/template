@@ -6,7 +6,7 @@
 # depender de libc.so nem do ld.so, que podem estar quebrados ou fora da RAM.
 pkgname=nula-defensivo
 version=0.1.0
-revision=1
+revision=2
 build_style=cargo
 short_desc="NulaOS: monitor, matador de OOM e console de emergência com arquitetura defensiva"
 maintainer="DC·ДК <nula@localhost>"

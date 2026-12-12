@@ -9,7 +9,17 @@
 //! (não erra o alvo se o pid for reaproveitado) e libera a memória da vítima na
 //! hora com process_mrelease.
 //!
-//! Uso: nula-oom [-m PCT] [-s PCT] [--evita nome1,nome2] [--sem-defesa] [-q]
+//! Com zram, a RAM acaba antes da swap "encher" (o próprio zram ocupa RAM),
+//! então esperar só pela swap livre deixa o sistema travar. Por isso, com a
+//! RAM abaixo de -m %, também mata se a pressão de memória total (PSI "full")
+//! ficar acima de -p % em cada segundo de uma janela de --psi-janela segundos,
+//! mesmo com swap sobrando. A janela separa vazamento (pressão alta e
+//! contínua) de abrir muita coisa de uma vez (pico curto de uns 6 s, medido
+//! com o nula-bench). Depois de matar, espera a
+//! vítima sair e a memória voltar antes de escolher outra (não mata dois por
+//! um vazamento só).
+//!
+//! Uso: nula-oom [-m PCT] [-s PCT] [-p PCT] [--psi-janela S] [--evita nome1,nome2] [--sem-defesa] [-q]
 
 use nula_defensivo::laco;
 use nula_defensivo::leitor::{self, Fixo};
@@ -25,10 +35,15 @@ const SYS_PROCESS_MRELEASE: libc::c_long = 448;
 const ENCHIMENTO_MIB_S: u64 = 6000;
 const SONO_MIN_MS: u64 = 5;
 const SONO_MAX_MS: u64 = 1000;
+/// Depois de matar: quanto esperar a vítima sair e a memória voltar.
+const ESPERA_SAIDA_MS: u64 = 2000;
+const ESPERA_VOLTA_MS: u64 = 1000;
 
 struct Config {
     mem_pct: f64,
     swap_pct: f64,
+    psi_full: f64,
+    psi_janela: f64,
     evita: Vec<String>,
     sem_defesa: bool,
     quieto: bool,
@@ -38,6 +53,8 @@ fn args() -> Config {
     let mut c = Config {
         mem_pct: 10.0,
         swap_pct: 10.0,
+        psi_full: 25.0,
+        psi_janela: 10.0,
         evita: ["nula-sos", "nula-top", "nula-oom", "runit", "runsvdir", "runsv", "svlogd", "agetty", "Xorg", "niri"]
             .iter()
             .map(|s| s.to_string())
@@ -51,6 +68,8 @@ fn args() -> Config {
         match v[i].as_str() {
             "-m" => c.mem_pct = v.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(c.mem_pct),
             "-s" => c.swap_pct = v.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(c.swap_pct),
+            "--psi-janela" => c.psi_janela = v.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(c.psi_janela),
+            "-p" => c.psi_full = v.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(c.psi_full),
             "--evita" => {
                 if let Some(x) = v.get(i + 1) {
                     c.evita.extend(x.split(',').map(String::from))
@@ -92,6 +111,55 @@ fn gatilho_psi() -> Option<OwnedFd> {
     let g = b"some 50000 1000000\0";
     let n = unsafe { libc::write(fd.as_raw_fd(), g.as_ptr() as *const libc::c_void, g.len()) };
     (n > 0).then_some(fd)
+}
+
+/// Pressão de memória "full" sustentada: conta há quantos segundos seguidos
+/// a fração de tempo com todo mundo travado esperando memória está acima do limite.
+struct Pressao {
+    arq: Fixo,
+    t: u64,
+    total: u64,
+    seguidos_s: f64,
+}
+
+impl Pressao {
+    fn abrir() -> Option<Pressao> {
+        let mut arq = Fixo::abrir("/proc/pressure/memory", 512).ok()?;
+        let total = Self::total(&mut arq)?;
+        Some(Pressao { arq, t: laco::agora_ns(), total, seguidos_s: 0.0 })
+    }
+    fn total(arq: &mut Fixo) -> Option<u64> {
+        let b = arq.ler().ok()?;
+        let i = b.windows(4).position(|w| w == b"full")?;
+        let l = &b[i..];
+        let j = l.windows(6).position(|w| w == b"total=")?;
+        leitor::numero(&l[j + 6..])
+    }
+    /// Atualiza (a cada >= 1 s) e devolve há quantos segundos a pressão está acima de `pct`.
+    fn sustentada(&mut self, pct: f64) -> f64 {
+        let agora = laco::agora_ns();
+        let dt = agora.saturating_sub(self.t);
+        if dt >= 1_000_000_000 {
+            if let Some(tot) = Self::total(&mut self.arq) {
+                let frac = tot.saturating_sub(self.total) as f64 / (dt as f64 / 1000.0) * 100.0;
+                if frac >= pct {
+                    self.seguidos_s += dt as f64 / 1e9;
+                } else {
+                    self.seguidos_s = 0.0;
+                }
+                self.total = tot;
+            }
+            self.t = agora;
+        }
+        self.seguidos_s
+    }
+    fn zerar(&mut self) {
+        self.seguidos_s = 0.0;
+        self.t = laco::agora_ns();
+        if let Some(t) = Self::total(&mut self.arq) {
+            self.total = t;
+        }
+    }
 }
 
 struct Vitima {
@@ -180,11 +248,15 @@ fn main() {
     };
     let mut meminfo = Fixo::abrir("/proc/meminfo", 8192).expect("/proc/meminfo");
     let psi = if c.sem_defesa { None } else { gatilho_psi() };
+    let mut pressao = if c.psi_full > 0.0 { Pressao::abrir() } else { None };
     log(
         &c,
         &format!(
-            "pronto: TERM abaixo de {}% de RAM livre, KILL abaixo de {}%; psi={}; defesa: {}",
+            "pronto: TERM abaixo de {}% de RAM livre e ({}% de swap livre ou pressão total >= {}% por {} s), KILL abaixo de {}%; psi={}; defesa: {}",
             c.mem_pct,
+            c.swap_pct,
+            c.psi_full,
+            c.psi_janela,
             c.mem_pct / 2.0,
             psi.is_some(),
             rel.as_ref().map_or("desligada".into(), |r| r.to_string())
@@ -207,10 +279,17 @@ fn main() {
         let swap_pct = if m.swap_total == 0 { 0.0 } else { m.swap_livre as f64 * 100.0 / m.swap_total as f64 };
         let limite_kib = (m.total as f64 * c.mem_pct / 100.0) as u64;
 
-        if pct <= c.mem_pct && swap_pct <= c.swap_pct {
+        let sustentada = pressao.as_mut().map_or(0.0, |p| p.sustentada(c.psi_full));
+        let apertou = pct <= c.mem_pct && (swap_pct <= c.swap_pct || sustentada >= c.psi_janela);
+        if apertou {
             let sinal = if pct <= c.mem_pct / 2.0 { libc::SIGKILL } else { libc::SIGTERM };
             match escolher(&c, &mut buf, &mut caminho) {
-                Some(v) => matar(&c, &mut meminfo, v, sinal, pct),
+                Some(v) => {
+                    matar(&c, &mut meminfo, v, sinal, pct);
+                    if let Some(p) = pressao.as_mut() {
+                        p.zerar();
+                    }
+                }
                 None => {
                     log(&c, "memória baixa mas ninguém pra matar");
                     std::thread::sleep(std::time::Duration::from_millis(100));
@@ -286,6 +365,7 @@ fn matar(c: &Config, meminfo: &mut Fixo, v: Vitima, sinal: i32, pct: f64) {
         }
     }
     let dt = (laco::agora_ns() - t0) as f64 / 1e6;
+    esperar_volta(c, meminfo, &pfd);
     log(
         c,
         &format!(
@@ -297,4 +377,28 @@ fn matar(c: &Config, meminfo: &mut Fixo, v: Vitima, sinal: i32, pct: f64) {
             v.score
         ),
     );
+}
+
+/// Depois de matar: espera a vítima sair de vez e a memória voltar a subir,
+/// pra não escolher uma segunda vítima enquanto a primeira ainda devolve RAM
+/// (a parte dela que estava na swap comprimida demora a ser liberada).
+fn esperar_volta(c: &Config, meminfo: &mut Fixo, pfd: &OwnedFd) {
+    let mut prontos = [false; 1];
+    let _ = laco::esperar(&[(pfd.as_raw_fd(), libc::POLLIN)], &mut prontos, ESPERA_SAIDA_MS as i32);
+    let fim = laco::agora_ns() + ESPERA_VOLTA_MS * 1_000_000;
+    let mut antes = 0u64;
+    let mut parado_desde = laco::agora_ns();
+    while laco::agora_ns() < fim {
+        let m = meminfo.ler().map(leitor::memoria).unwrap_or_default();
+        if m.disponivel as f64 * 100.0 / m.total.max(1) as f64 > c.mem_pct {
+            return;
+        }
+        if m.disponivel > antes {
+            antes = m.disponivel;
+            parado_desde = laco::agora_ns();
+        } else if laco::agora_ns() - parado_desde > 200_000_000 {
+            return; // parou de subir: o que tinha pra voltar voltou
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
