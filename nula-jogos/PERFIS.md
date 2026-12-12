@@ -12,6 +12,7 @@ Regras que valem pra todos:
 | CS2 | DX11 no Windows, Vulkan no Linux | VAC; roda nativo no Linux | 1, 5, 10, fundo no CCX 1 | geração de quadros |
 | Valorant | DX11 | Vanguard; só Windows | 1, 5, 10 | DXVK, `fixar` no próprio jogo |
 | League of Legends | DX11 | Vanguard desde 2024; só Windows | 1, 5, 10 | DXVK, `fixar` no próprio jogo |
+| Warzone (MW4) | DX12 | Ricochet, exige Secure Boot e TPM; só Windows | 1, 5, 10, FSR Desempenho e geração de quadros do próprio jogo. Plano completo em `WARZONE.md` | DXVK, `fixar` e `prioridade` no próprio jogo, modo de teste |
 | Fortnite | DX11, DX12 ou modo Desempenho | Easy Anti-Cheat; só Windows | 1, 5, modo Desempenho do jogo | DXVK |
 | Roblox | DX11 | Hyperion; só Windows | 1, 5; geração de quadros (7) só se não for competitivo | DXVK |
 | GTA V (história) | DX11 (Legacy) ou DX12 (Enhanced) | BattlEye no online; online não roda no Linux | 1, 2, 3, 6, 7 | DXVK e geração de quadros no online |

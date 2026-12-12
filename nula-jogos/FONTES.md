@@ -51,3 +51,13 @@
 ## Medições minhas
 - Assinatura de pacote de driver: o pacote ViGEmBus assinado pela Microsoft (tirado do pacote vgamepad no PyPI). O hash do INF está no .cat; o hash Authenticode do .sys calculado pelo nula-win bate com o do osslsigncode; com uma linha do INF mudada, ele sai do catálogo.
 - Comparação do tempo de compilação de shaders: `bench/comparar.sh` com `bench/radv-compila.c`, na Polaris simulada (`RADV_FORCE_FAMILY=polaris10`) num container sem GPU. 16 pipelines que o treino não viu, 15 repetições de 21 rodadas, mediana.
+
+## Warzone (WARZONE.md)
+
+- Activision, requisitos do Warzone (página datada 03/11/26, lida 12 dez 2026): mínimo RX 470, recomendado RX 6600 XT; TPM 2.0 e Secure Boot obrigatórios; driver AMD recomendado 25.12.1. https://support.activision.com/warzone-2/articles/pc-system-requirements-for-warzone-2
+- Blog oficial do Call of Duty, MW4 no PC (set 2026): mínimo RX 470, recomendado RX 6600 XT, FSR Redstone, DLSS 4.5, XeSS 3, driver AMD recomendado 26.7.1. https://www.callofduty.com/blog/2026/09/call-of-duty-modern-warfare-4-pc-trailer-tech-specs-features
+- Blog oficial, Temporada 1 do Warzone no MW4 (2 nov 2026): integração em 6 nov 2026. https://www.callofduty.com/blog/2026/11/call-of-duty-modern-warfare-4-warzone-season-1
+- PC Gamer (23 out 2026): RTX 3060 Ti em 1440p nativo, 70 FPS no Mínimo, 64 no Equilibrado, 97 com DLSS Qualidade. https://www.pcgamer.com/games/call-of-duty/call-of-duty-modern-warfare-4-actually-runs-pretty-smoothly-with-activisions-recommended-rtx-3060-ti-graphics-card-and-here-are-the-settings-i-use-to-get-the-best-performance-from-it/
+- GameGPU (22 ago 2026): beta do MW4 com FSR 4 e geração de quadros FSR no menu. https://en.gamegpu.com/news/igry/beta-modern-warfare-4-poluchila-polnuyu-podderzhku-fsr-4-s-ray-regeneration
+- eTeknix e Guru3D: driver Adrenalin 26.10.1 leva o FSR 4.1 pra RX 6000. https://www.guru3d.com/story/amd-adrenalin-26101-adds-fsr-41-support-for-more-radeon-gpus/
+- Não lido (limite do serviço de leitura): vídeo "Modern Warfare 4 - RX 580 - All Settings Tested" no YouTube. Não achei teste confiável da RX 580 no MW4 nem do 4600G no Warzone; os números da RX 580 são estimativa.

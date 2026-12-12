@@ -12,8 +12,9 @@ O que dá pra tirar a mais da RX 580 e do Ryzen 5 4600G em jogos, no Windows 11 
 | `linux/nula-turbo/nula-turbo` | FSR do gamescope, geração de quadros (lsfg-vk), nula-radv, CCX, NTSYNC e MangoHud por jogo | Ver `META-50.md` | Estimado |
 | `PERFIS.md` | Quais camadas usar nos jogos populares em PC fraco; no NulaOS, `nula-turbo --auto` aplica sozinho | — | — |
 | `nula-win prioridade` | Prioridade fixa por .exe (o Windows aplica a cada abertura) | Pouco; ajuda o 1% low com programa de fundo aberto | Estimado |
-| `teste/comparar.py` | Junta as medições e calcula a % contra a base | — | Testado com logs de mentira |
+| `teste/comparar.py` | Junta as medições e calcula a % contra a base; com `--meta 70` diz quem chegou, e mostra a GPU ocupada se o log tiver | — | Testado com logs de mentira |
 | `nula-win memoria` + `RAM-4600G.md` | Diz se a RAM está em dois canais e na velocidade certa; guia pra subir com teste de estabilidade | +5 a 25% em jogo preso na CPU | Estimado |
+| `WARZONE.md` | Plano pra 70 FPS em 1440p no Warzone, com roteiro de teste WZ0–WZ6 | 70 desenhados só com FSR Desempenho, e no limite; 70 na tela com geração de quadros | Estimado, com fonte |
 | `COMECE-AQUI.md` | O caminho mais curto pra testar de manhã | — | — |
 | `DRIVER-NULA.md` | Driver de 3 dez adaptado, comparado com o R-ID | — | — |
 | `META-50.md` | Camadas pra chegar a +50%, com ganho de cada uma | — | Estimado, com fonte |

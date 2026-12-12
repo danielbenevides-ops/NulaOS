@@ -8,7 +8,7 @@ Usa as mesmas regras do roteiro do nula-gamer (`nula-gamer/ROTEIRO-TESTE.md`, na
 
 Aqui só entram os testes novos. **Mude uma coisa por vez.**
 
-Começando do zero? Siga o `COMECE-AQUI.md`, que é o caminho mais curto por este roteiro.
+Começando do zero? Siga o `COMECE-AQUI.md`, que é o caminho mais curto por este roteiro. Pro Warzone, o roteiro próprio (WZ0–WZ6) está no `WARZONE.md`.
 
 Escolha 2 jogos: um com benchmark embutido (ex.: Shadow of the Tomb Raider) e o que você mais joga.
 
