@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=0) uniform sampler2D src; layout(set=0,binding=1,r11f_g11f_b10f) uniform writeonly image2D dst;
+layout(push_constant) uniform PC { vec2 texel; float threshold; uint firstPass; } pc;
+float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));} vec3 karis(vec3 c){return c/(1+lum(c));}
+void main(){ ivec2 p=ivec2(gl_GlobalInvocationID.xy); vec2 uv=(vec2(p)*2+1)*pc.texel; vec2 t=pc.texel;
+ vec3 a=texture(src,uv+t*vec2(-2,2)).rgb,b=texture(src,uv+t*vec2(0,2)).rgb,c=texture(src,uv+t*vec2(2,2)).rgb,d=texture(src,uv+t*vec2(-2,0)).rgb,e=texture(src,uv).rgb,f=texture(src,uv+t*vec2(2,0)).rgb,
+ g=texture(src,uv+t*vec2(-2,-2)).rgb,h=texture(src,uv+t*vec2(0,-2)).rgb,i=texture(src,uv+t*vec2(2,-2)).rgb,j=texture(src,uv+t*vec2(-1,1)).rgb,k=texture(src,uv+t*vec2(1,1)).rgb,l=texture(src,uv+t*vec2(-1,-1)).rgb,m=texture(src,uv+t*vec2(1,-1)).rgb;
+ vec3 r; if(pc.firstPass!=0){ vec3 g0=karis((a+b+d+e)*.25),g1=karis((b+c+e+f)*.25),g2=karis((d+e+g+h)*.25),g3=karis((e+f+h+i)*.25),g4=karis((j+k+l+m)*.25); r=g0*.125+g1*.125+g2*.125+g3*.125+g4*.5; r*=max(lum(r)-pc.threshold,0)/max(lum(r),1e-4);}
+ else r=e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125; imageStore(dst,p,vec4(r,1)); }

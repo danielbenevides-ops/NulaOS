@@ -1,0 +1,97 @@
+#!/bin/sh
+# nula-turbo: liga as camadas de FPS num jogo, por opção. Nada fica ligado fora do jogo.
+#   uso na Steam:  nula-turbo [opções] %command%
+#   --fsr 900|720      renderiza em 1600x900 ou 1280x720 e aumenta pra tela com FSR 1 (gamescope)
+#   --gq 2|3           geração de quadros (lsfg-vk): 2 = dobra o FPS exibido, 3 = triplica
+#   --radv             usa o driver Vulkan com PGO (mesa-radv-nula), se instalado
+#   --mango            MangoHud com log em ~/bench (pra medir)
+#   --ccx 0|1          prende o jogo num grupo de núcleos que divide o mesmo L3 (o 4600G tem 2)
+#   --ntsync           sincronização NTSYNC no Proton (precisa de /dev/ntsync; GE-Proton e Proton 11)
+#   --gamemode         roda pelo gamemoderun (Feral GameMode), se instalado
+#   --auto             escolhe as camadas pelo jogo da Steam (PERFIS.md); opções escritas na mão vêm depois e mandam
+# Tela: NULA_TELA=1920x1080 (padrão). Ajuste fino da geração de quadros:
+#   NULA_GQ_FLUXO=0.75 (menor = mais leve, pior imagem), NULA_GQ_LEVE=1 (modo performance)
+set -eu
+# Perfis por SteamAppId (a Steam passa essa variável pro jogo). Só camadas seguras pra cada um.
+perfil() {
+  case "$1" in
+    730)     echo "--radv" ;;                                  # CS2: competitivo, sem geração de quadros
+    570)     echo "--radv" ;;                                  # Dota 2
+    1245620) echo "--gq 2 --ntsync --radv" ;;                  # Elden Ring (trava em 60)
+    1091500) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Cyberpunk 2077
+    1174180) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Red Dead Redemption 2
+    271590|3240220) echo "--gq 2 --ntsync --radv" ;;           # GTA V (só história; o online não roda no Linux)
+    12210)   echo "--ntsync --radv" ;;                         # GTA IV (DXVK já vem no Proton)
+    1086940) echo "--fsr 900 --gq 2 --ntsync --radv" ;;        # Baldur's Gate 3
+    *) echo "" ;;
+  esac
+}
+if [ "${1:-}" = "--auto" ]; then
+  shift
+  p=$(perfil "${SteamAppId:-${SteamGameId:-0}}")
+  [ -n "$p" ] && echo "nula-turbo: perfil do jogo ${SteamAppId:-${SteamGameId:-}}: $p" >&2
+  # shellcheck disable=SC2086
+  set -- $p "$@"
+fi
+tela="${NULA_TELA:-1920x1080}"
+W="${tela%x*}"; H="${tela#*x}"
+fsr=""; gq=""; radv=0; mango=0; ccx=""; ntsync=0; gm=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --fsr) fsr="$2"; shift 2 ;;
+    --gq) gq="$2"; shift 2 ;;
+    --radv) radv=1; shift ;;
+    --mango) mango=1; shift ;;
+    --ccx) ccx="$2"; shift 2 ;;
+    --ntsync) ntsync=1; shift ;;
+    --gamemode) gm=1; shift ;;
+    --auto) echo "nula-turbo: --auto tem que ser a primeira opção" >&2; exit 2 ;;
+    --) shift; break ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { echo "nula-turbo: falta o comando do jogo (use %command% na Steam)" >&2; exit 2; }
+
+if [ -n "$gq" ]; then
+  case "$gq" in 2|3) ;; *) echo "nula-turbo: --gq aceita 2 ou 3" >&2; exit 2 ;; esac
+  export LSFGVK_ENV=1 LSFGVK_MULTIPLIER="$gq"
+  export LSFGVK_FLOW_SCALE="${NULA_GQ_FLUXO:-0.75}"
+  export LSFGVK_PERFORMANCE_MODE="${NULA_GQ_LEVE:-1}"
+fi
+if [ "$mango" = 1 ]; then
+  mkdir -p "$HOME/bench"
+  export MANGOHUD=1 MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-output_folder=$HOME/bench,log_duration=60,autostart_log=10}"
+fi
+if [ "$radv" = 1 ] && [ -f /usr/share/nula-radv/nula_radeon_icd.x86_64.json ]; then
+  export VK_DRIVER_FILES=/usr/share/nula-radv/nula_radeon_icd.x86_64.json
+  export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-10G}"
+fi
+if [ "$ntsync" = 1 ]; then
+  if [ -e /dev/ntsync ]; then export PROTON_USE_NTSYNC=1
+  else echo "nula-turbo: sem /dev/ntsync (kernel 6.14+ e 'modprobe ntsync'); seguindo sem" >&2; fi
+fi
+pre=""
+if [ -n "$ccx" ]; then
+  base="${NULA_CPU_SYS:-/sys/devices/system/cpu}"
+  grupos=$(cat "$base"/cpu[0-9]*/cache/index3/shared_cpu_list 2>/dev/null | sort -u -t- -k1,1n)
+  n=$(printf '%s\n' "$grupos" | grep -c .)
+  case "$ccx" in *[!0-9]*|"") echo "nula-turbo: --ccx quer um número" >&2; exit 2 ;; esac
+  if [ "$n" -lt 2 ]; then echo "nula-turbo: só achei $n grupo de L3; --ccx não faz nada aqui" >&2
+  elif [ "$ccx" -ge "$n" ]; then echo "nula-turbo: CCX $ccx não existe (tem $n)" >&2; exit 2
+  else
+    lista=$(printf '%s\n' "$grupos" | sed -n "$((ccx + 1))p")
+    command -v taskset >/dev/null || { echo "nula-turbo: falta o taskset (util-linux)" >&2; exit 1; }
+    pre="taskset -c $lista"
+  fi
+fi
+if [ "$gm" = 1 ]; then
+  if command -v gamemoderun >/dev/null; then pre="$pre gamemoderun"
+  else echo "nula-turbo: gamemoderun não instalado; seguindo sem" >&2; fi
+fi
+if [ -n "$fsr" ]; then
+  case "$fsr" in 900) w=1600; h=900 ;; 720) w=1280; h=720 ;; *) echo "nula-turbo: --fsr aceita 900 ou 720" >&2; exit 2 ;; esac
+  command -v gamescope >/dev/null || { echo "nula-turbo: instale o gamescope pra usar --fsr" >&2; exit 1; }
+  exec $pre gamescope -w "$w" -h "$h" -W "$W" -H "$H" -F fsr -f -- "$@"
+fi
+exec $pre "$@"

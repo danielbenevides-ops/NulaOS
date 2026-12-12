@@ -1,0 +1,10 @@
+#!/bin/sh
+# nula-radv: roda um jogo com o RADV compilado com o perfil Nula (PGO), sem mexer no driver do sistema.
+# Steam: opções de inicialização ->  nula-radv %command%
+# Pra voltar pro driver normal é só tirar o nula-radv da linha.
+ICD=/usr/share/nula-radv/nula_radeon_icd.x86_64.json
+if [ ! -r "$ICD" ]; then echo "nula-radv: $ICD não existe, rodando com o driver normal" >&2; exec "$@"; fi
+export VK_DRIVER_FILES="$ICD"
+# cache de shader maior (padrão do Mesa é 1 GB): jogo grande não recompila shader toda hora
+: "${MESA_SHADER_CACHE_MAX_SIZE:=10G}"; export MESA_SHADER_CACHE_MAX_SIZE
+exec "$@"
