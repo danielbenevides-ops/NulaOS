@@ -1,0 +1,49 @@
+# Template file for 'nula-bzip2-rs'
+#
+# Perfil de compilacao NulaOS: LTO fat, codegen-units=1, panic=abort, opt-level=3,
+# target-cpu=x86-64-v3. NADA disso esta escrito aqui: vem do patch do toolchain do
+# NulaOS (common/environment + nula-env.sh), que vale pra todo build_style=cargo.
+# panic=abort e obrigatorio de qualquer jeito (unwind atravessando a ABI C = UB).
+#
+# Gera um libbz2.so.1.0.8 com SONAME libbz2.so.1 (igual ao bzip2 do Void, que tem
+# patch pra trocar o soname de libbz2.so.1.0 pra libbz2.so.1) e os mesmos 24 simbolos
+# PUBLICOS da libbz2 1.0.8. A libbz2 em C nao usa versionamento de simbolo, entao esta
+# tambem nao usa. Os 11 simbolos INTERNOS que a libbz2 em C exporta (BZ2_blockSort,
+# BZ2_crc32Table, BZ2_rNums...) nao existem aqui: nenhum binario do Ubuntu 24.04 que
+# linka libbz2 (28 arquivos) usa algum deles.
+# Fica em /usr/lib/nula/bzip2-rs pra NAO brigar com o pacote bzip2.
+pkgname=nula-bzip2-rs
+version=0.2.7
+revision=1
+build_style=cargo
+build_wrksrc=libbz2-rs-sys-cdylib
+short_desc="Memory-safe libbz2 implementation in Rust (libbz2.so.1 drop-in, opt-in)"
+maintainer="DC·ДК <nula@localhost>"
+license="bzip2-1.0.6"
+homepage="https://github.com/trifectatechfoundation/libbzip2-rs"
+changelog="https://github.com/trifectatechfoundation/libbzip2-rs/releases"
+distfiles="https://github.com/trifectatechfoundation/libbzip2-rs/archive/refs/tags/v${version}.tar.gz"
+# TODO: rodar `xgensum -f srcpkgs/nula-bzip2-rs` (fonte obtida via git tag v0.2.7).
+checksum=@CHECKSUM@
+# Sem shlib_provides de proposito: a lib nao fica no caminho padrao do ld.so, entao
+# ela NAO pode satisfazer a dependencia libbz2.so.1 de outros pacotes.
+
+do_build() {
+	# o crate so declara cdylib; aqui pede staticlib pra linkar com soname/version-script
+	cargo rustc --release --locked --target ${RUST_TARGET} --crate-type staticlib
+}
+
+do_install() {
+	local _a=target/${RUST_TARGET}/release/libbz2_rs.a
+	${CC} -shared -Wl,--gc-sections \
+		-Wl,--whole-archive ${_a} -Wl,--no-whole-archive \
+		-Wl,--version-script=${FILESDIR}/bz2.map \
+		-Wl,-soname,libbz2.so.1 ${LDFLAGS} -lc -o libbz2.so.1.0.8
+	vinstall libbz2.so.1.0.8 755 usr/lib/nula/bzip2-rs
+	ln -s libbz2.so.1.0.8 ${DESTDIR}/usr/lib/nula/bzip2-rs/libbz2.so.1
+	# programas linkados fora do Void (Debian/Ubuntu) pedem libbz2.so.1.0
+	ln -s libbz2.so.1.0.8 ${DESTDIR}/usr/lib/nula/bzip2-rs/libbz2.so.1.0
+	vinstall ${FILESDIR}/bzip2-rs.conf 644 usr/share/nula-bzip2-rs
+	vbin ${FILESDIR}/bzip2-rs-run
+	vlicense LICENSE
+}

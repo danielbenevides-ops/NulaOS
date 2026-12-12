@@ -1,0 +1,17 @@
+#!/bin/bash
+# Monta nula-dmesg (.xbps, x86_64) a partir do binário já compilado com o perfil Nula.
+# Mesmo resultado do do_install do template, sem xbps-src.
+# Uso: bash pacote/fazer_xbps.sh CAMINHO_DO_XBPS_CREATE CAMINHO_DO_BINARIO_DMESG
+set -eu
+XC=${1:?caminho do xbps-create}; BIN=${2:?binário dmesg}
+R=$(cd "$(dirname "$0")/.." && pwd); OUTD=$R/pacotes; S=$R/pacote/srcpkgs
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+V=0.1.0_1; d=$W/nula-dmesg
+mkdir -p $d/usr/lib/nula/util-linux/bin $d/etc/profile.d
+install -m755 $BIN $d/usr/lib/nula/util-linux/bin/dmesg
+install -m644 $S/nula-dmesg/files/nula-dmesg.sh $d/etc/profile.d/
+(cd $OUTD && $XC -q -A x86_64 -l GPL-2.0-or-later -m "DC·ДК <nula@localhost>" -H https://localhost/nulaos \
+  -n nula-dmesg-$V -s "NulaOS: dmesg (compatível com util-linux) em Rust" \
+  -D "glibc>=2.34_1 libgcc>=4.4.0_1" --shlib-requires "libc.so.6 libgcc_s.so.1" $d)
+(cd $OUTD && sha256sum *.xbps > SHA256SUMS)
+ls -la $OUTD

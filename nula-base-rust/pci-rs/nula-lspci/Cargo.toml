@@ -1,0 +1,13 @@
+[package]
+name = "nula-lspci"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "lspci do pciutils reescrito em Rust (NulaOS)"
+
+[[bin]]
+name = "lspci"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }

@@ -1,0 +1,30 @@
+# Template file for 'nula-grep'
+#
+# Perfil de compilacao NulaOS: LTO fat, codegen-units=1, panic=abort, opt-level=3,
+# target-cpu=x86-64-v3. NADA disso esta escrito aqui: vem do patch do toolchain do
+# NulaOS (common/environment + nula-env.sh), que vale pra todo build_style=cargo.
+# (O upstream nao define [profile.release]; o perfil Nula e que liga LTO/cgu=1/abort.)
+#
+# ATENCAO: puxa o crate onig (Oniguruma, em C). Precisa de -ffat-lto-objects no
+# CFLAGS do perfil Nula, senao o rust-lld nao linka (ver README de substitutos/).
+#
+# OPT-IN: nao entra no PATH sozinho. Ative com NULA_GREP=1 (ver files/).
+pkgname=nula-grep
+version=0.2.0
+revision=1
+build_style=cargo
+short_desc="Rust rewrite of GNU grep (uutils, NulaOS opt-in overlay)"
+maintainer="DC·ДК <nula@localhost>"
+license="MIT"
+homepage="https://github.com/uutils/grep"
+changelog="https://github.com/uutils/grep/releases"
+distfiles="https://github.com/uutils/grep/archive/refs/tags/${version}.tar.gz"
+# TODO: rodar `xgensum -f srcpkgs/nula-grep` (fonte obtida via git tag 0.2.0).
+checksum=@CHECKSUM@
+depends="grep"
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/grep 755 usr/lib/nula/grep/bin
+	vinstall ${FILESDIR}/nula-grep.sh 644 etc/profile.d
+	vlicense LICENSE
+}

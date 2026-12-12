@@ -1,0 +1,71 @@
+caso	resultado	rc_gnu	rc_rust	detalhe
+s-g-grande	IGUAL	0	0	
+s-regex-grande	IGUAL	0	0	
+del-grande	IGUAL	0	0	
+p-n	IGUAL	0	0	
+s-1	IGUAL	0	0	
+s-3o	IGUAL	0	0	
+s-amp	IGUAL	0	0	
+s-backref-BRE	IGUAL	0	0	
+s-E	IGUAL	0	0	
+s-I	IGUAL	0	0	
+s-U-L	IGUAL	0	0	
+s-u-l	DIFERENTE	0	0	1,2c1,2 < Chave = Valor < # Comentario --- 
+s-newline-repl	IGUAL	0	0	
+s-p-w	IGUAL	0	0	
+s-e-flag	IGUAL	0	0	
+s-m-flag	IGUAL	0	0	
+addr-n	IGUAL	0	0	
+addr-$	IGUAL	0	0	
+addr-range	IGUAL	0	0	
+addr-0re	IGUAL	0	0	
+addr-step	IGUAL	0	0	
+addr-plus	IGUAL	0	0	
+addr-tilde	IGUAL	0	0	
+neg	IGUAL	0	0	
+y	IGUAL	0	0	
+a-i-c	IGUAL	0	0	
+a-gnu-1linha	IGUAL	0	0	
+eq	IGUAL	0	0	
+l	DIFERENTE	0	0	1,5c1,5 < \177ELF\002\001\001\000\000\000\000\000\000\000\000\000\003\000>\000\ < \001\000\000\0000m\000\000\000\000\000\000@\000\000\000\000\000\000\ < \000($\002\000\000\000\000\000\000\000\000\000@\0008\000\r\000@\000
+l-n	IGUAL	0	0	
+q-code	IGUAL	5	5	
+Q	IGUAL	0	0	
+hold	IGUAL	0	0	
+tac	IGUAL	0	0	
+N-join	IGUAL	0	0	
+D-P	IGUAL	0	0	
+t-branch	IGUAL	0	0	
+T-branch	IGUAL	0	0	
+r-file	IGUAL	0	0	
+R-file	IGUAL	0	0	
+w-file	IGUAL	0	0	
+W-file	IGUAL	0	0	
+z-cmd	IGUAL	0	0	
+F-cmd	IGUAL	0	0	
+e-cmd	IGUAL	0	0	
+v-cmd	DIFERENTE	0	134	rc difere; 1,10d0 < chave = valor < # comentario <  ; err_rust:  thread 'main' (22095) panicked at src/sed/processor.rs:944:22: invalid command code note: run with `RUST_BACKTRACE=1` environment variable to display
+i-inplace	IGUAL	0	0	
+i-sufixo	IGUAL	0	0	
+s-separado	IGUAL	0	0	
+multi-arquivo	IGUAL	0	0	
+z-null	DIFERENTE	0	0	2c2 < xb --- > b 
+f-script	IGUAL	0	0	
+n-shebang	IGUAL	0	0	
+E-r	IGUAL	0	0	
+classes	IGUAL	0	0	
+bre-plus-q	IGUAL	0	0	
+bre-alt	IGUAL	0	0	
+wordb	DIFERENTE	0	0	8c8 < WORD=1 --- > x=1 
+backref-regex	DIFERENTE	0	1	rc difere; 1d0 < <aa> <bb> cd ; err_rust: sed: <script argument 1>:1:14: error: invalid regex '(.)\1': back-references are not supported in byte mode 
+vazio-regex-reuso	IGUAL	0	0	
+chaves	DIFERENTE	0	1	rc difere; 1,10d0 < chave = valor < # comentario <  ; err_rust: sed: <script argument 1>:1:21: error: invalid substitute flag: '}' 
+utf8	IGUAL	0	0	
+posix	DIFERENTE	0	0	1,2c1,2 < chave = valor < # comentario --- 
+erro-sintaxe	IGUAL	1	1	
+erro-cmd	IGUAL	1	1	
+nao-existe	DIFERENTE	2	1	rc difere; ; err_rust: sed: error opening input file '/nao/existe': No such file or directory 
+debug	DIFERENTE	0	0	1,5c1,5 < SED PROGRAM: <   s/a/b/ < INPUT:   'conf.txt' line 1 
+u-unbuf	IGUAL	0	0	
+version	DIFERENTE	0	0	1c1 < /usr/bin/sed (GNU sed) 4.9 --- > sed 0.3.0 (uutils) 
+TOTAL igual=58 diferente=11

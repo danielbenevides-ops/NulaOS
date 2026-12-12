@@ -1,0 +1,5 @@
+#!/bin/sh
+# bzip2-rs-run <programa> [args...] — roda UM programa usando a libbz2-rs (Rust) no lugar da libbz2 em C.
+# Pra trocar no sistema inteiro: ln -s /usr/share/nula-bzip2-rs/bzip2-rs.conf /etc/ld.so.conf.d/ && ldconfig
+# Pra voltar: rm /etc/ld.so.conf.d/bzip2-rs.conf && ldconfig
+LD_LIBRARY_PATH="/usr/lib/nula/bzip2-rs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "$@"

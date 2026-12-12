@@ -1,0 +1,17 @@
+[package]
+name = "nula-acpid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "acpid"
+path = "src/main.rs"
+
+[[bin]]
+name = "acpi_listen"
+path = "src/listen.rs"
+
+[dependencies]
+libc = "0.2"
+regex-lite = "0.1"

@@ -1,0 +1,8 @@
+## /home/user/w/ref2/root/usr/sbin/acpid
+RSS parado: 2040 kB  PSS: 395 kB
+500 eventos: 615 ms
+RSS depois: 2040 kB
+## /home/user/w/base-rs/target-nula/release/acpid
+RSS parado: 2280 kB  PSS: 834 kB
+500 eventos: 637 ms
+RSS depois: 2416 kB

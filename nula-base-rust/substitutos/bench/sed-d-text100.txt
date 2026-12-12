@@ -1,0 +1,18 @@
+Benchmark 1: GNU sed
+  Time (mean ± σ):     436.5 ms ±  20.5 ms    [User: 299.3 ms, System: 132.4 ms]
+  Range (min … max):   401.6 ms … 462.1 ms    10 runs
+ 
+Benchmark 2: Rust-base sed
+  Time (mean ± σ):     188.5 ms ±  14.2 ms    [User: 108.2 ms, System: 78.0 ms]
+  Range (min … max):   154.9 ms … 206.5 ms    10 runs
+ 
+Benchmark 3: Rust-Nula sed
+  Time (mean ± σ):     185.3 ms ±  17.2 ms    [User: 103.2 ms, System: 80.1 ms]
+  Range (min … max):   137.4 ms … 198.3 ms    10 runs
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+Summary
+  Rust-Nula sed ran
+    1.02 ± 0.12 times faster than Rust-base sed
+    2.36 ± 0.25 times faster than GNU sed

@@ -1,0 +1,16 @@
+Benchmark 1: GNU xargs
+  Time (mean ± σ):      49.3 ms ±   2.5 ms    [User: 42.4 ms, System: 9.8 ms]
+  Range (min … max):    47.2 ms …  55.7 ms    10 runs
+ 
+Benchmark 2: Rust-base xargs
+  Time (mean ± σ):      62.0 ms ±   2.0 ms    [User: 51.0 ms, System: 12.1 ms]
+  Range (min … max):    58.3 ms …  64.9 ms    10 runs
+ 
+Benchmark 3: Rust-Nula xargs
+  Time (mean ± σ):      65.7 ms ±   2.7 ms    [User: 52.5 ms, System: 13.8 ms]
+  Range (min … max):    63.1 ms …  73.0 ms    10 runs
+ 
+Summary
+  GNU xargs ran
+    1.26 ± 0.08 times faster than Rust-base xargs
+    1.33 ± 0.09 times faster than Rust-Nula xargs

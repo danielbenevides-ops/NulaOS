@@ -1,0 +1,5 @@
+   Compiling onig_sys v69.9.3
+   Compiling onig v6.5.3
+   Compiling findutils v0.11.0 (/home/user/sub/findutils)
+    Finished `release` profile [optimized] target(s) in 31.51s
+== findutils (nula) rc=0 em 32s

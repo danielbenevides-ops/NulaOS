@@ -1,0 +1,18 @@
+Benchmark 1: GNU find
+  Time (mean ± σ):       4.6 ms ±   0.1 ms    [User: 1.7 ms, System: 2.6 ms]
+  Range (min … max):     4.4 ms …   4.7 ms    10 runs
+ 
+Benchmark 2: Rust-base find
+  Time (mean ± σ):       7.6 ms ±   0.2 ms    [User: 4.3 ms, System: 2.9 ms]
+  Range (min … max):     7.3 ms …   7.9 ms    10 runs
+ 
+Benchmark 3: Rust-Nula find
+  Time (mean ± σ):       7.1 ms ±   1.0 ms    [User: 5.0 ms, System: 1.8 ms]
+  Range (min … max):     4.7 ms …   7.7 ms    10 runs
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+Summary
+  GNU find ran
+    1.54 ± 0.22 times faster than Rust-Nula find
+    1.64 ± 0.06 times faster than Rust-base find

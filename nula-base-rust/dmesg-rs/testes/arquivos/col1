@@ -1,0 +1,8 @@
+<6>[ 1.0] foo: segfault at 1
+<6>[ 2.0] segfault at 1 foo: x
+<3>[ 3.0] foo: segfault at 1
+<6>[ 4.0] foo: bar
+[ 5.0] foo: bar
+<6>[ 6.0] a:b: c
+<6>[ 7.0] x:
+<6>[ 8.0] x:  

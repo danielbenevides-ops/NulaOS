@@ -1,0 +1,33 @@
+nula-lspci 0.1.0 (perfil Nula: LTO fat, cgu=1, panic=abort, x86-64-v3) contra lspci 3.10 do Ubuntu 24.04
+Máquina: VM com 13 dispositivos virtio, sem USB. hyperfine, 200 rodadas, média.
+
+Tempo
+  modo                         C 3.10     Rust      ganho
+  lspci (padrão, pci.ids)      23,4 ms    17,0 ms   1,38x
+  lspci -vvv                   36,7 ms    29,8 ms   1,23x
+  lspci -vv (pci.ids.gz)       46,4 ms    33,7 ms   1,38x
+  lspci -n (sem nomes)         12,1 ms    10,4 ms   1,16x
+  (o tempo de usuário cai mais ou menos pela metade; o resto é leitura do sysfs, igual pros dois)
+
+Memória (pico RSS, melhor de 5, posix_spawn)
+  modo                         C 3.10     Rust
+  lspci -n                     4.148 KB   2.436 KB
+  lspci (pci.ids)              6.276 KB   5.252 KB
+  lspci -vvv                   6.276 KB   5.364 KB
+  lspci -vv (pci.ids.gz)       6.304 KB   5.632 KB
+
+Tamanho em disco
+  Rust: um binário só, 724.176 B (strip), depende só de libc e libgcc_s
+  C:    lspci 102.512 + libpci 81.048 + libkmod 112.792 + libz 113.000 + libudev 207.288 = 616.640 B
+        (+ libzstd, liblzma e libcrypto puxadas pela libkmod)
+  ~200 KB do binário Rust são o backtrace da std (gimli/addr2line), que não dá pra tirar no stable.
+
+Exatidão (contra o C 3.10 do Ubuntu, a única versão em C que deu pra rodar aqui)
+  - todos os modos da máquina real iguais byte a byte (testes/compara.sh: 28 modos)
+  - dumps do pciutils 3.14 (testes/dumps): as únicas diferenças são decodificações que o 3.14
+    tem e o 3.10 não (IntMsgNum, TEE-IO, LnkDisable, FltModeDis, bits novos do AER, DevCtl2,
+    FLIT Mode); tokcheck.py confere que cada rótulo novo existe no fonte do 3.14
+  - fuzz com 1000 dumps aleatórios -vvv: nenhuma pane; quando o C para com "Internal bug:
+    Accessing non-read configuration byte", o Rust para no mesmo byte
+  - 300 dumps -v comparados: 76 idênticos ao 3.10, o resto só difere em decodificações do 3.14
+Falta: comparar com o pciutils 3.14 de verdade no Void (testes/compara.sh).

@@ -1,0 +1,61 @@
+fixo-grande	@B@ -c 'abcde' text100.txt
+palavra-grande	@B@ -c 'int' code.txt
+F-grande	@B@ -F -c 'struct' code.txt
+i-grande	@B@ -ic 'define' code.txt
+E-grande	@B@ -Ec '^#(define|include) +[A-Z_]+' code.txt
+v-grande	@B@ -vc 'a' text100.txt
+w-grande	@B@ -wc 'void' code.txt
+o-grande	@B@ -oE '[0-9]{6}' text100.txt | md5sum
+n-saida	@B@ -n 'NULA' -r inc2 | sort
+basico	@B@ define inc1/stdio.h
+H-h	@B@ -h EOF inc1/stdio.h inc1/stdlib.h
+multi	@B@ EOF inc1/stdio.h inc1/stdlib.h
+l	@B@ -l EOF inc1/stdio.h inc1/stdlib.h inc1/errno.h
+L	@B@ -L EOF inc1/stdio.h inc1/stdlib.h inc1/errno.h
+c-multi	@B@ -c EOF inc1/stdio.h inc1/stdlib.h
+x	@B@ -x '#endif' inc1/stdio.h
+w	@B@ -w 'FILE' inc1/stdio.h
+i	@B@ -i 'file' inc1/stdio.h
+o	@B@ -o '__[a-z]*' inc1/stdio.h
+b	@B@ -b 'EOF' inc1/stdio.h
+A2	@B@ -A2 'getline' inc1/stdio.h
+B2	@B@ -B2 'getline' inc1/stdio.h
+C1	@B@ -C1 'fopen' inc1/stdio.h
+m2	@B@ -m2 'extern' inc1/stdio.h
+q-acha	@B@ -q 'extern' inc1/stdio.h
+q-nao	@B@ -q 'naoexiste123' inc1/stdio.h
+s-nao-existe	@B@ -s x /nao/existe
+nao-existe	@B@ x /nao/existe
+e-multi	@B@ -e EOF -e BUFSIZ inc1/stdio.h
+f-arquivo	@B@ -f pats.txt inc1/stdio.h inc1/netdb.h
+E-alt	@B@ -E 'fopen|fclose' inc1/stdio.h
+BRE-alt	@B@ 'fopen\|fclose' inc1/stdio.h
+BRE-backref	@B@ '\(__\)[a-z]*\1' inc1/stdio.h
+ERE-backref	@B@ -E '(ab)\1' text100.txt | head -3
+P-pcre	@B@ -P '(?<=extern )int\s+\w+' inc1/stdio.h
+P-lookahead	@B@ -oP '\w+(?=\s*\(FILE)' inc1/stdio.h
+r~sort	@B@ -r 'NULA_' inc2
+r-include~sort	@B@ -r --include='*.h' -l 'nula' inc2
+r-exclude-dir~sort	@B@ -r --exclude-dir=linux -l 'NULA_' inc2
+R~sort	@B@ -R -l hi ftest
+binario	@B@ 'ELF' /usr/bin/ls
+binario-a	@B@ -a -c 'ELF' /usr/bin/ls
+binario-I	@B@ -I 'ELF' /usr/bin/ls
+z	printf 'a\0b\0ab\0' | @B@ -z a | tr '\0' '\n'
+color	@B@ --color=always 'EOF' inc1/stdio.h
+stdin	cat inc1/stdio.h | @B@ EOF
+label	cat inc1/stdio.h | @B@ -H --label=X EOF
+classes	@B@ -c '[[:upper:]][[:digit:]]' inc1/stdio.h
+vazio-padrao	@B@ -c '' inc1/stdio.h
+ancora	@B@ -c '^$' inc1/stdio.h
+T-initial-tab	@B@ -T -n EOF inc1/stdio.h
+null-nome	@B@ -lZ EOF inc1/stdio.h inc1/stdlib.h | tr '\0' '\n'
+max-count-0	@B@ -m0 EOF inc1/stdio.h
+utf8-i	LC_ALL=C.UTF-8 @B@ -i 'ação' utf.txt
+utf8-ponto	LC_ALL=C.UTF-8 @B@ -o '^.' utf.txt
+C-ponto	@B@ -o '^..' utf.txt | od -c | head -3
+egrep-fgrep	@B@ -G 'a\{2\}' text100.txt | head -2
+erro-regex	@B@ 'a\{2' inc1/stdio.h
+only-count-inv	@B@ -vc '^#' inc1/stdio.h
+line-buffered	@B@ --line-buffered EOF inc1/stdio.h
+version	@B@ --version | head -1

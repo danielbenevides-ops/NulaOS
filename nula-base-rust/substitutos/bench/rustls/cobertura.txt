@@ -1,0 +1,20 @@
+# rustls-openssl-compat v/0.2.2 (libssl.so.3) — cobertura de simbolos
+MATRIX.md upstream: implementadas=167 stubs=60 nao-implementadas=294
+
+## wpa_supplicant 2.10 (Ubuntu): usa 73 funcoes da libssl
+faltam (nem exportadas: com -z now/BIND_NOW o programa nem carrega; sem, quebra na 1a chamada): SSL_CIPHER_get_cipher_nid SSL_CIPHER_get_digest_nid SSL_CTX_flush_sessions SSL_CTX_set_quiet_shutdown SSL_SESSION_get_ex_data SSL_SESSION_set_ex_data SSL_clear SSL_export_keying_material SSL_get_security_level SSL_set_cert_cb SSL_set_session_secret_cb SSL_set_session_ticket_ext SSL_set_session_ticket_ext_cb SSL_use_PrivateKey_ASN1 SSL_use_RSAPrivateKey_ASN1 SSL_use_certificate_ASN1 SSL_use_certificate_chain_file SSL_use_certificate_file 
+stubs (retornam erro): SSL_SESSION_get_master_key SSL_get_client_random SSL_get_ex_data_X509_STORE_CTX_idx SSL_get_server_random SSL_get_shared_ciphers SSL_state_string_long 
+
+## xbps-fetch em Rust do NulaOS (nula-rust/xbps/bin): usa 32
+faltam (o crate openssl precisa delas -> nao carrega): SSL_get0_param SSL_read_ex SSL_write_ex 
+
+## xbps em C (libfetch, github void-linux/xbps b834536): funcoes reais apos expandir macros (lista manual):
+OPENSSL_init_ssl SSL_CIPHER_get_name SSL_CTX_ctrl SSL_CTX_free SSL_CTX_get_cert_store SSL_CTX_load_verify_locations SSL_CTX_new SSL_CTX_set_options SSL_CTX_set_verify SSL_CTX_use_PrivateKey_file SSL_CTX_use_certificate_chain_file SSL_connect SSL_ctrl SSL_free SSL_get1_peer_certificate SSL_get_current_cipher SSL_get_error SSL_get_version SSL_new SSL_pending SSL_read SSL_set_connect_state SSL_set_fd SSL_shutdown SSL_write TLS_client_method 
+todas implementadas segundo a MATRIX
+
+## openssh 9.6 (ssh/sshd): NEEDED nao inclui libssl.so.3 (so libcrypto) -> rustls-libssl nao se aplica
+## sudo: Void compila com --disable-log-server; libssl so serve pro log server -> nao se aplica (e o NulaOS ja usa sudo-rs)
+
+## testes funcionais (Ubuntu 24.04, LD_LIBRARY_PATH)
+wget 1.21: 'undefined symbol: SSL_CTX_set1_param' -> nem inicia
+curl 8.5 contra openssl s_server local (CA propria, TLS1.3 e TLS1.2): falha 'X509_STORE has no cached certificates' / UnknownIssuer; com a libssl do sistema: HTTP 200

@@ -1,0 +1,29 @@
+caso	resultado	rc_gnu	rc_rust	detalhe
+basico	IGUAL	0	0	
+n3	IGUAL	0	0	
+I	IGUAL	0	0	
+null	IGUAL	0	0	
+d-newline	IGUAL	0	0	
+L2	IGUAL	0	0	
+s-limite	IGUAL	0	0	
+r-vazio	IGUAL	0	0	
+sem-r-vazio	IGUAL	0	0	
+aspas	IGUAL	0	0	
+E-eof	IGUAL	0	0	
+a-arquivo	IGUAL	0	0	
+P4~sort	IGUAL	0	0	
+rc-1	IGUAL	123	123	
+rc-255	IGUAL	124	124	
+rc-127	IGUAL	127	127	
+rc-126	IGUAL	126	126	
+t-verbose	DIFERENTE	0	0	GNU: "echo a b"; Rust: imprime "env -i VAR=... (TODAS as variaveis de ambiente) echo a b" [saida removida deste arquivo por conter o ambiente inteiro]
+x-exit	IGUAL	0	0	
+grande	IGUAL	0	0	
+grande-n1-wc	IGUAL	0	0	
+padrao-echo	IGUAL	0	0	
+max-args-inv	IGUAL	1	1	
+replace-i	IGUAL	0	0	
+process-slot-var	DIFERENTE	0	1	rc difere; 1d0 < 0 ; err_rust: Error: error: unexpected argument '--process-slot-var' found    tip: to pass '--process-slot-var' as a value, use '-- --process-slot-var'  Usage: xarg
+open-tty	DIFERENTE	125	1	rc difere; ; err_rust: Error: error: unexpected argument '-o' found    tip: to pass '-o' as a value, use '-- -o'  Usage: xargs [OPTIONS] [COMMAND]...  For more information, 
+version	DIFERENTE	0	0	1c1 < xargs (GNU findutils) 4.9.0 --- > xargs 0.11.0 
+TOTAL igual=23 diferente=4

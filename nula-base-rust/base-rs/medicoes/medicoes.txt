@@ -1,0 +1,30 @@
+Medições nula-base-rs (2026-12-12), VM Ubuntu 24.04 x86_64, binários Rust com o perfil Nula
+(LTO fat, cgu 1, panic=abort, x86-64-v3). C de referência: gzip 1.12, iputils 20240117,
+acpid 2.0.34 (Ubuntu), which = script do debianutils (GNU which 2.25 não deu pra baixar aqui).
+
+Tamanho (stripado)
+  which        C 23 B (script sh)   Rust 337 KB
+  gzip         C 93 KB              Rust 571 KB (deflate do zlib-rs embutido, sem libz)
+  ping         C 90 KB (+libcap)    Rust 400 KB
+  acpid        C 54 KB              Rust 498 KB (regex-lite; com o crate regex dava 1,4 MB)
+  acpi_listen  C 15 KB              Rust 335 KB
+  ~330 KB de cada binário é a std do Rust. Juntar tudo num multicall (como o nula-runit)
+  cortaria ~1 MB no total; fica pra depois se o tamanho pesar.
+
+gzip, arquivo misto de 100 MB (bibliotecas + docs), tempo de parede e RSS máx
+  nível  C: tempo / tamanho        Rust: tempo / tamanho        
+  -1     1,69 s / 42 517 094       0,95 s / 42 317 009  (1,8x; -1 usa o nível 2 do zlib-rs)
+  -6     4,63 s / 38 653 143       1,71 s / 39 782 514  (2,7x; 2,9% maior)
+  -9     18,50 s / 38 443 561      4,46 s / 38 457 316  (4,1x; mesmo tamanho)
+  -d     0,64 s                    0,18 s               (3,6x)
+  RSS    ~2,1 MB                   ~2,8-3,0 MB
+
+which: igual (1,4 ms por chamada, quase tudo é criar o processo nesta VM; `true` leva 1,1 ms)
+
+ping (namespace só com loopback)
+  RSS -c 3        C 2 188 KB   Rust 2 548 KB
+  flood 20 000    C 0,03-0,04 s  Rust 0,05 s (CPU 0,03-0,04 nos dois)
+
+acpid (eventos por FIFO, regra que roda um comando)
+  RSS parado      C 2 040 KB (PSS 395)   Rust 2 280 KB (PSS 834)
+  500 eventos     C 615 ms               Rust 637 ms  (o custo é o fork+exec da ação)

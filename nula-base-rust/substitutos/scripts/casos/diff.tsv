@@ -1,0 +1,44 @@
+normal-grande	@B@ text100.txt text100.mod
+unificado-grande	@B@ -u text100.txt text100.mod | tail -n +3
+contexto-grande	@B@ -c text100.txt text100.mod | tail -n +4
+ed-grande	@B@ -e text100.txt text100.mod
+r-arvore	@B@ -r inc1 inc2
+ru-arvore	@B@ -ru inc1 inc2 | grep -v '^[-+][-+][-+] '
+rq-arvore	@B@ -rq inc1 inc2
+rN-arvore	@B@ -ruN inc1 inc2 | grep -v '^[-+][-+][-+] '
+normal	@B@ dtest/a dtest/b
+u	@B@ -u dtest/a dtest/b | tail -n +3
+U1	@B@ -U1 dtest/a dtest/b | tail -n +3
+c	@B@ -c dtest/a dtest/b | tail -n +3
+C1	@B@ -C1 dtest/a dtest/b | tail -n +3
+e	@B@ -e dtest/a dtest/b
+f-rcs	@B@ -n dtest/a dtest/b
+y-lado	@B@ -y dtest/a dtest/b
+y-W40	@B@ -y -W 40 dtest/a dtest/b
+y-supress	@B@ -y --suppress-common-lines dtest/a dtest/b
+w	@B@ -w dtest/a dtest/b
+b	@B@ -b dtest/a dtest/b
+i	@B@ -i dtest/a dtest/b
+B	@B@ -B dtest/a dtest/b
+iwB	@B@ -iwB dtest/a dtest/b
+q	@B@ -q dtest/a dtest/b
+s-iguais	@B@ -s dtest/a dtest/a2
+iguais	@B@ dtest/a dtest/a2
+sem-newline	@B@ dtest/c dtest/d
+sem-newline-u	@B@ -u dtest/c dtest/d | tail -n +3
+binario	@B@ dtest/bin1 dtest/bin2
+a-texto	@B@ -a dtest/bin1 dtest/bin2 | md5sum
+stdin	cat dtest/a | @B@ - dtest/b
+label	@B@ -u --label X --label Y dtest/a dtest/b
+nao-existe	@B@ dtest/a /nao/existe
+dir-arquivo	@B@ dtest/a inc1
+color	@B@ --color=always -u dtest/a dtest/b | tail -n +3
+ignore-blank-u	@B@ -u -B dtest/a dtest/b | tail -n +3
+expand-tabs	@B@ -t dtest/a dtest/b
+I-regex	@B@ -I 'linha' dtest/a dtest/b
+x-exclude	@B@ -r -x '*.h' inc1 inc2
+from-file	@B@ --from-file=dtest/a dtest/b dtest/a2
+brief-r	@B@ --brief -r inc1/linux inc2/linux
+strip-trailing-cr	printf 'a\r\nb\r\n' > /tmp/cr1; printf 'a\nb\n' > /tmp/cr2; @B@ --strip-trailing-cr /tmp/cr1 /tmp/cr2
+p-funcao	@B@ -p -u inc1/stdio.h inc2/stdio.h | tail -n +3
+version	@B@ --version | head -1

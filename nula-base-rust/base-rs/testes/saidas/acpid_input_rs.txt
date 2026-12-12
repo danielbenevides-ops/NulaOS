@@ -1,0 +1,41 @@
+Deprecated /proc/acpi/event was not found.  Trying netlink and the input layer...
+input layer D/inp/event0 (?) opened successfully, fd N
+inotify fd: N
+inotify wd: N
+netlink opened successfully
+parsing conf file ev/tudo
+1 rule loaded
+starting up with netlink and the input layer
+waiting for events: event logging is on
+received input layer event "button/power PBTN 00000080 00000000"
+rule from ev/tudo matched
+executing action "echo "[button/power PBTN 00000080 00000000]" >> D/out"
+action exited with status 0
+1 total rule matched
+completed input layer event "button/power PBTN 00000080 00000000"
+received input layer event "button/lid LID close"
+rule from ev/tudo matched
+executing action "echo "[button/lid LID close]" >> D/out"
+action exited with status 0
+1 total rule matched
+completed input layer event "button/lid LID close"
+received input layer event "button/lid LID open"
+rule from ev/tudo matched
+executing action "echo "[button/lid LID open]" >> D/out"
+action exited with status 0
+1 total rule matched
+completed input layer event "button/lid LID open"
+received input layer event "button/volumeup VOLUP 00000080 00000000"
+rule from ev/tudo matched
+executing action "echo "[button/volumeup VOLUP 00000080 00000000]" >> D/out"
+action exited with status 0
+1 total rule matched
+completed input layer event "button/volumeup VOLUP 00000080 00000000"
+inotify about to open: D/inp/event1
+input layer D/inp/event1 (?) opened successfully, fd N
+exiting
+---
+[button/power PBTN 00000080 00000000]
+[button/lid LID close]
+[button/lid LID open]
+[button/volumeup VOLUP 00000080 00000000]

@@ -1,0 +1,16 @@
+iguais	@B@ dtest/a dtest/a2
+difere	@B@ dtest/a dtest/b
+grande	@B@ text100.txt text100.mod
+l	@B@ -l dtest/a dtest/b
+l-grande	@B@ -l text100.txt text100.mod | md5sum
+b	@B@ -b dtest/a dtest/b
+s	@B@ -s dtest/a dtest/b
+n	@B@ -n 5 dtest/a dtest/b
+i-skip	@B@ -i 8 dtest/a dtest/b
+i-dois	@B@ -i 8:9 dtest/a dtest/b
+eof	@B@ dtest/c dtest/d
+binario	@B@ dtest/bin1 dtest/bin2
+stdin	cat dtest/a | @B@ - dtest/b
+nao-existe	@B@ dtest/a /nao/existe
+bl	@B@ -bl dtest/bin1 dtest/bin2 | head -20
+version	@B@ --version | head -1

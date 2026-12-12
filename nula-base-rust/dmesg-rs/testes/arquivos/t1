@@ -1,0 +1,18 @@
+<0>[    1.100000] emerg msg
+<1>[    1.200000] alert: x
+<2>[    1.300000] crit msg
+<3>[    2.900000] err: bad thing
+<4>[    3.000001] warn msg
+<5>[   70.500000] notice segfault at 0
+<6>[  130.000000] info
+second line of info
+<7>[  700.250000] debug: y
+<14>[  701.000000] user info
+<30>[ 702.000000] daemon
+<191>[ 703.000000] local7 debug
+<6>no timestamp
+plain line
+<6>[ 1.5] short ts
+<6>[abc] bad ts
+<6>[   5.000000]
+<6>[   6.000000] tab	here
