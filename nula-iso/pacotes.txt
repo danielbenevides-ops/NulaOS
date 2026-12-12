@@ -1,0 +1,86 @@
+# NulaOS: pacotes da ISO (e do sistema instalado, que é uma cópia dela).
+# Linha com "!" na frente: essencial, o build para se faltar no repositório.
+# Sem "!": se faltar, o construir.sh avisa e segue sem ele.
+
+# base, disco e boot
+!base-system
+!grub
+!grub-x86_64-efi
+!efibootmgr
+!btrfs-progs
+!dosfstools
+!gptfdisk
+os-prober
+dracut
+bash-completion
+!sudo
+
+# rede, sessão e login
+!dbus
+!elogind
+!polkit
+!NetworkManager
+chrony
+!greetd
+!tuigreet
+
+# desktop (niri)
+!niri
+xwayland-satellite
+!foot
+fuzzel
+waybar
+mako
+swaybg
+swaylock
+swayidle
+grim
+slurp
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xdg-utils
+Thunar
+firefox
+noto-fonts-ttf
+noto-fonts-emoji
+font-awesome6
+
+# som
+!pipewire
+!wireplumber
+alsa-pipewire
+alsa-utils
+pulseaudio-utils
+pavucontrol
+
+# vídeo (AMD) e Vulkan
+!mesa-dri
+!mesa-vulkan-radeon
+!vulkan-loader
+mesa-vaapi
+linux-firmware-amd
+
+# jogos: Steam nativa (nonfree + multilib) e libs 32 bits
+!void-repo-nonfree
+!void-repo-multilib
+!void-repo-multilib-nonfree
+!steam
+!libgcc-32bit
+!libstdc++-32bit
+!libdrm-32bit
+!libglvnd-32bit
+!mesa-dri-32bit
+!mesa-vulkan-radeon-32bit
+vulkan-loader-32bit
+MangoHud
+flatpak
+
+# NulaOS (repositório local da ISO)
+!nula-base
+!nula-gamer
+!nula-tune
+nula-volta
+acervo

@@ -1,0 +1,15 @@
+#!/bin/sh
+# NulaOS: atualiza tudo, com um ponto de volta antes (se a raiz é btrfs).
+# Se algo quebrar: volta listar / volta voltar <N> e reiniciar.
+set -e
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+if command -v volta >/dev/null 2>&1 && [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ]; then
+	volta criar "antes de atualizar ($(date +%F))" || echo "aviso: não deu pra criar o ponto de volta; seguindo"
+fi
+# o xbps pede pra atualizar ele mesmo primeiro
+xbps-install -Suy xbps
+xbps-install -Su "$@"
+if command -v flatpak >/dev/null 2>&1 && [ -n "$(flatpak remotes 2>/dev/null)" ]; then
+	flatpak update -y || true
+fi
+echo "Pronto. Se mudou o kernel, reinicie."

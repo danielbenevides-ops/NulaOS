@@ -1,0 +1,20 @@
+#!/bin/sh
+# NulaOS: abre a sessão gráfica (niri) com dbus de sessão.
+# O greetd chama isto depois do login. O som (pipewire) sobe pela config do niri.
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl"
+if [ ! -f "$CFG" ]; then
+	mkdir -p "${CFG%/*}"
+	cp /usr/share/nula/niri/config.kdl "$CFG"
+fi
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
+mkdir -p "$HOME/Imagens/Capturas" 2>/dev/null
+
+export XDG_CURRENT_DESKTOP=niri
+export XDG_SESSION_DESKTOP=niri
+export XDG_SESSION_TYPE=wayland
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export _JAVA_AWT_WM_NONREPARENTING=1
+[ -r /etc/nula/sessao.env ] && . /etc/nula/sessao.env
+
+exec dbus-run-session -- niri --session

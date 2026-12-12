@@ -1,0 +1,313 @@
+#!/bin/sh
+# nula-instalar — instala o NulaOS no disco, a partir da ISO live.
+#
+#   sudo nula-instalar              pergunta tudo (disco, usuário, senha...)
+#   sudo nula-instalar --auto ARQ   lê as respostas de ARQ (teste em VM)
+#
+# O que faz: apaga o disco escolhido, cria GPT com BIOS boot (1 MiB),
+# partição EFI (512 MiB) e btrfs no resto, com subvolumes @ (raiz), @home,
+# @log e @cache (o layout que o `volta` usa), copia o sistema da ISO,
+# cria o usuário, instala o GRUB (UEFI e BIOS) e liga os serviços.
+#
+# Variáveis do arquivo --auto (todas opcionais menos DISCO e USUARIO):
+#   DISCO=/dev/vda  MAQUINA=nula  USUARIO=dani  SENHA=...  NOME="Dani"
+#   FUSO=America/Fortaleza  TECLADO=br-abnt2  XKB=br  IDIOMA=pt_BR.UTF-8
+#   ENTRAR_SOZINHO=0|1   RELOGIO=localtime|utc   TESTE=0|1
+#   DEPOIS=desligar|reiniciar|nada   (quem usa é o serviço nula-auto)
+set -eu
+
+ALVO=/mnt/nula
+TOPO=/run/nula-btrfs-topo
+LOG=/var/log/nula-instalar.log
+OPCOES_BTRFS="compress=zstd:1,noatime"
+
+dizer() { printf '%s\n' "$*"; printf '%s\n' "$*" >>"$LOG" 2>/dev/null || true; }
+morrer() { dizer "ERRO: $*"; exit 1; }
+rodar() { # roda e manda a saída pro log
+	printf '+ %s\n' "$*" >>"$LOG"
+	"$@" >>"$LOG" 2>&1 || morrer "falhou: $* (veja $LOG)"
+}
+no_alvo() { chroot "$ALVO" /usr/bin/env -i PATH=/usr/bin:/usr/sbin:/bin:/sbin HOME=/root LANG=C "$@"; }
+
+particao() { # particao /dev/sda 2 -> /dev/sda2 ; /dev/nvme0n1 2 -> /dev/nvme0n1p2
+	case "$1" in
+	*[0-9]) printf '%sp%s\n' "$1" "$2" ;;
+	*) printf '%s%s\n' "$1" "$2" ;;
+	esac
+}
+
+perguntar() { # perguntar "texto" padrão -> resposta em $R
+	printf '%s [%s]: ' "$1" "$2" >/dev/tty
+	read -r R </dev/tty || R=
+	[ -n "$R" ] || R=$2
+}
+
+ler_senha() {
+	while :; do
+		printf 'Senha do usuário: ' >/dev/tty
+		stty -echo </dev/tty; read -r s1 </dev/tty || s1=; stty echo </dev/tty; echo >/dev/tty
+		printf 'Repita a senha: ' >/dev/tty
+		stty -echo </dev/tty; read -r s2 </dev/tty || s2=; stty echo </dev/tty; echo >/dev/tty
+		if [ -z "$s1" ]; then echo "A senha não pode ser vazia." >/dev/tty; continue; fi
+		if [ "$s1" != "$s2" ]; then echo "As senhas não batem, de novo." >/dev/tty; continue; fi
+		SENHA=$s1; break
+	done
+}
+
+modo_perguntas() {
+	echo "== Instalar o NulaOS ==" >/dev/tty
+	echo "Discos:" >/dev/tty
+	lsblk -dpno NAME,SIZE,MODEL,TRAN | grep -v -E '/dev/(loop|sr|zram|ram)' >/dev/tty
+	perguntar "Disco onde instalar (vai ser APAGADO)" "$(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}' | grep -v -E 'loop|zram' | head -1)"
+	DISCO=$R
+	perguntar "Nome do computador" nula; MAQUINA=$R
+	perguntar "Seu nome de usuário (minúsculas)" dani; USUARIO=$R
+	ler_senha
+	perguntar "Fuso horário" America/Fortaleza; FUSO=$R
+	perguntar "Teclado (console)" br-abnt2; TECLADO=$R
+	perguntar "Teclado (desktop, xkb)" br; XKB=$R
+	perguntar "Entrar sem pedir senha ao ligar? (s/n)" n
+	case "$R" in s|S|sim) ENTRAR_SOZINHO=1 ;; *) ENTRAR_SOZINHO=0 ;; esac
+	perguntar "Tem Windows nesse PC (relógio em hora local)? (s/n)" s
+	case "$R" in n|N|nao|não) RELOGIO=utc ;; *) RELOGIO=localtime ;; esac
+	echo >/dev/tty
+	echo "Vou APAGAR TUDO em $DISCO e instalar o NulaOS." >/dev/tty
+	perguntar "Digite APAGAR pra continuar" nao
+	[ "$R" = APAGAR ] || morrer "cancelado, nada foi mexido"
+}
+
+# ---------------------------------------------------------------- entrada
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+mkdir -p "${LOG%/*}"; : >"$LOG"
+
+AUTO=
+case "${1:-}" in
+--auto) AUTO=${2:?falta o arquivo de respostas} ;;
+-h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+esac
+
+DISCO= MAQUINA=nula USUARIO= SENHA= NOME=
+FUSO=America/Fortaleza TECLADO=br-abnt2 XKB=br IDIOMA=pt_BR.UTF-8
+ENTRAR_SOZINHO=0 RELOGIO=localtime TESTE=0
+if [ -n "$AUTO" ]; then
+	[ -r "$AUTO" ] || morrer "não li $AUTO"
+	# shellcheck disable=SC1090
+	. "$AUTO"
+else
+	modo_perguntas
+fi
+
+[ -b "$DISCO" ] || morrer "disco $DISCO não existe"
+case "$USUARIO" in ''|root|*[!a-z0-9_-]*) morrer "nome de usuário inválido: '$USUARIO'" ;; esac
+[ -n "$SENHA" ] || morrer "falta a senha"
+[ -e "/usr/share/zoneinfo/$FUSO" ] || morrer "fuso desconhecido: $FUSO"
+for c in sgdisk mkfs.vfat mkfs.btrfs btrfs tar chroot; do
+	command -v "$c" >/dev/null 2>&1 || morrer "falta o programa $c na ISO"
+done
+if findmnt -rno SOURCE | grep -q "^$DISCO"; then
+	morrer "$DISCO está montado (é o pendrive da ISO?)"
+fi
+EFI=0; [ -d /sys/firmware/efi ] && EFI=1
+
+dizer "NulaOS: instalando em $DISCO (UEFI=$EFI), usuário $USUARIO, máquina $MAQUINA"
+
+# ---------------------------------------------------------------- disco
+dizer "[1/7] particionando"
+umount -R "$ALVO" 2>/dev/null || true
+rodar wipefs -af "$DISCO"
+rodar sgdisk --zap-all "$DISCO"
+rodar sgdisk -n1:0:+1M -t1:ef02 -c1:NULA-BIOS \
+	-n2:0:+512M -t2:ef00 -c2:NULA-EFI \
+	-n3:0:0 -t3:8300 -c3:NULA-RAIZ "$DISCO"
+command -v partprobe >/dev/null 2>&1 && partprobe "$DISCO" 2>/dev/null || true
+command -v udevadm >/dev/null 2>&1 && udevadm settle 2>/dev/null || true
+P_EFI=$(particao "$DISCO" 2)
+P_RAIZ=$(particao "$DISCO" 3)
+i=0; while [ ! -b "$P_RAIZ" ] && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done
+[ -b "$P_RAIZ" ] || morrer "a partição $P_RAIZ não apareceu"
+
+dizer "[2/7] formatando (FAT32 na EFI, btrfs com zstd na raiz)"
+rodar mkfs.vfat -F 32 -n NULAEFI "$P_EFI"
+rodar mkfs.btrfs -f -L NulaOS "$P_RAIZ"
+mkdir -p "$TOPO"
+rodar mount -t btrfs "$P_RAIZ" "$TOPO"
+for sv in @ @home @log @cache; do rodar btrfs subvolume create "$TOPO/$sv"; done
+rodar umount "$TOPO"
+
+mkdir -p "$ALVO"
+rodar mount -t btrfs -o "subvol=@,$OPCOES_BTRFS" "$P_RAIZ" "$ALVO"
+mkdir -p "$ALVO/home" "$ALVO/var/log" "$ALVO/var/cache" "$ALVO/boot/efi"
+rodar mount -t btrfs -o "subvol=@home,$OPCOES_BTRFS" "$P_RAIZ" "$ALVO/home"
+rodar mount -t btrfs -o "subvol=@log,$OPCOES_BTRFS" "$P_RAIZ" "$ALVO/var/log"
+rodar mount -t btrfs -o "subvol=@cache,$OPCOES_BTRFS" "$P_RAIZ" "$ALVO/var/cache"
+rodar mount -t vfat "$P_EFI" "$ALVO/boot/efi"
+
+# ---------------------------------------------------------------- cópia
+dizer "[3/7] copiando o sistema (pode levar alguns minutos)"
+( cd / && tar --create --one-file-system --xattrs --numeric-owner -f - . 2>>"$LOG" ) |
+	tar --extract --xattrs --xattrs-include='*' --preserve-permissions --numeric-owner -f - -C "$ALVO" 2>>"$LOG" ||
+	morrer "a cópia falhou (veja $LOG)"
+# o que é só da ISO live
+rm -rf "$ALVO/tmp/"* "$ALVO/run/"* "$ALVO$TOPO" 2>/dev/null || true
+rm -f "$ALVO/etc/motd" "$ALVO/etc/sudoers.d/99-void-live" \
+	"$ALVO/etc/polkit-1/rules.d/void-live.rules" "$ALVO/usr/sbin/void-installer" \
+	"$ALVO/etc/dracut.conf.d/"*live* 2>/dev/null || true
+LIVE_USER=anon
+if [ -r "$ALVO/etc/default/live.conf" ]; then
+	LIVE_USER=$(. "$ALVO/etc/default/live.conf"; echo "${USERNAME:-anon}")
+	rm -f "$ALVO/etc/default/live.conf"
+fi
+mkdir -p "$ALVO/proc" "$ALVO/sys" "$ALVO/dev" "$ALVO/run" "$ALVO/tmp" "$ALVO/mnt"
+chmod 1777 "$ALVO/tmp"
+
+# ---------------------------------------------------------------- chroot
+for d in proc sys dev run; do rodar mount --rbind "/$d" "$ALVO/$d"; mount --make-rslave "$ALVO/$d" 2>/dev/null || true; done
+if [ $EFI = 1 ] && [ -d /sys/firmware/efi/efivars ]; then
+	mount -t efivarfs efivarfs "$ALVO/sys/firmware/efi/efivars" 2>/dev/null || true
+fi
+
+dizer "[4/7] configurando (fstab, idioma, fuso, teclado, usuário)"
+if no_alvo id "$LIVE_USER" >/dev/null 2>&1; then
+	no_alvo userdel -r "$LIVE_USER" >>"$LOG" 2>&1 || true
+fi
+if [ -f "$ALVO/etc/sv/agetty-tty1/conf" ]; then
+	sed -i "s/--noclear -a $LIVE_USER/--noclear/" "$ALVO/etc/sv/agetty-tty1/conf"
+fi
+
+U_RAIZ=$(blkid -s UUID -o value "$P_RAIZ")
+U_EFI=$(blkid -s UUID -o value "$P_EFI")
+cat >"$ALVO/etc/fstab" <<F
+# NulaOS — gerado pelo nula-instalar
+UUID=$U_RAIZ  /           btrfs  subvol=@,$OPCOES_BTRFS       0 0
+UUID=$U_RAIZ  /home       btrfs  subvol=@home,$OPCOES_BTRFS   0 0
+UUID=$U_RAIZ  /var/log    btrfs  subvol=@log,$OPCOES_BTRFS    0 0
+UUID=$U_RAIZ  /var/cache  btrfs  subvol=@cache,$OPCOES_BTRFS  0 0
+UUID=$U_EFI   /boot/efi   vfat   defaults,umask=0077          0 2
+tmpfs         /tmp        tmpfs  defaults,nosuid,nodev        0 0
+F
+
+echo "$MAQUINA" >"$ALVO/etc/hostname"
+cat >"$ALVO/etc/hosts" <<H
+127.0.0.1  localhost
+::1        localhost
+127.0.1.1  $MAQUINA
+H
+ln -sf "/usr/share/zoneinfo/$FUSO" "$ALVO/etc/localtime"
+if [ -f "$ALVO/etc/rc.conf" ]; then
+	sed -i -e '/^KEYMAP=/d' -e '/^HARDWARECLOCK=/d' -e '/^TIMEZONE=/d' "$ALVO/etc/rc.conf"
+	H=UTC; [ "$RELOGIO" = localtime ] && H=localtime
+	printf 'KEYMAP="%s"\nHARDWARECLOCK="%s"\n' "$TECLADO" "$H" >>"$ALVO/etc/rc.conf"
+fi
+if [ -f "$ALVO/etc/default/libc-locales" ]; then
+	sed -i "s/^#\($IDIOMA .*\)/\1/" "$ALVO/etc/default/libc-locales"
+	no_alvo xbps-reconfigure -f glibc-locales >>"$LOG" 2>&1 || true
+fi
+echo "LANG=$IDIOMA" >"$ALVO/etc/locale.conf"
+# teclado do desktop: a config padrão do niri vem com "br"
+if [ "$XKB" != br ]; then
+	sed -i "s/layout \"br\"/layout \"$XKB\"/" "$ALVO/usr/share/nula/niri/config.kdl"
+fi
+
+GRUPOS=
+for g in wheel audio video input network kvm optical storage plugdev users; do
+	no_alvo getent group "$g" >/dev/null 2>&1 && GRUPOS="${GRUPOS:+$GRUPOS,}$g"
+done
+rodar no_alvo useradd -m -s /bin/bash -G "$GRUPOS" -c "${NOME:-$USUARIO}" "$USUARIO"
+printf '%s:%s\n' "$USUARIO" "$SENHA" | no_alvo chpasswd -c SHA512 >>"$LOG" 2>&1 ||
+	morrer "não deu pra definir a senha"
+# root sem senha de login; administração pelo sudo (grupo wheel)
+no_alvo passwd -l root >>"$LOG" 2>&1 || true
+mkdir -p "$ALVO/etc/sudoers.d"
+echo '%wheel ALL=(ALL:ALL) ALL' >"$ALVO/etc/sudoers.d/wheel"
+chmod 440 "$ALVO/etc/sudoers.d/wheel"
+if [ -d "$ALVO/etc/polkit-1/rules.d" ]; then
+	cat >"$ALVO/etc/polkit-1/rules.d/50-nula-wheel.rules" <<'P'
+polkit.addAdminRule(function(action, subject) {
+    return ["unix-group:wheel"];
+});
+P
+fi
+
+# login: tuigreet; com ENTRAR_SOZINHO=1 a primeira sessão abre direto
+GREETER=_greeter
+no_alvo getent passwd _greeter >/dev/null 2>&1 || GREETER=greeter
+{
+	echo "# NulaOS: login (gerado pelo nula-instalar)"
+	echo "[terminal]"
+	echo "vt = 7"
+	echo
+	echo "[default_session]"
+	echo "command = \"tuigreet --time --remember --asterisks --greeting 'NulaOS' --cmd nula-sessao\""
+	echo "user = \"$GREETER\""
+	if [ "$ENTRAR_SOZINHO" = 1 ]; then
+		echo
+		echo "[initial_session]"
+		echo "command = \"nula-sessao\""
+		echo "user = \"$USUARIO\""
+	fi
+} >"$ALVO/etc/nula/greetd.toml"
+
+# ---------------------------------------------------------------- boot
+dizer "[5/7] gerando o initramfs"
+KVER=$(ls "$ALVO/usr/lib/modules" 2>/dev/null | sort -V | tail -1)
+[ -n "$KVER" ] || morrer "não achei o kernel em /usr/lib/modules"
+[ -e "$ALVO/boot/vmlinuz-$KVER" ] || morrer "não achei /boot/vmlinuz-$KVER"
+rodar no_alvo dracut --no-hostonly --force "/boot/initramfs-$KVER.img" "$KVER"
+
+dizer "[6/7] instalando o GRUB"
+CMD_EXTRA=
+[ "$TESTE" = 1 ] && CMD_EXTRA=" console=ttyS0,115200 console=tty0"
+if [ -f "$ALVO/etc/default/grub" ]; then
+	sed -i -e '/^GRUB_DISTRIBUTOR=/d' -e '/^GRUB_CMDLINE_LINUX_DEFAULT=/d' \
+		-e '/^GRUB_DISABLE_OS_PROBER=/d' -e '/^GRUB_TIMEOUT=/d' "$ALVO/etc/default/grub"
+fi
+cat >>"$ALVO/etc/default/grub" <<G
+GRUB_DISTRIBUTOR="NulaOS"
+GRUB_TIMEOUT=3
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4 rootflags=subvol=@$CMD_EXTRA"
+GRUB_DISABLE_OS_PROBER=false
+G
+if [ $EFI = 1 ]; then
+	NVRAM=
+	[ -w /sys/firmware/efi/efivars ] || NVRAM=--no-nvram
+	rodar no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=NulaOS --recheck $NVRAM
+	# cópia no caminho padrão: placas que esquecem a entrada da NVRAM ainda bootam
+	mkdir -p "$ALVO/boot/efi/EFI/BOOT"
+	[ -e "$ALVO/boot/efi/EFI/BOOT/BOOTX64.EFI" ] ||
+		cp "$ALVO/boot/efi/EFI/NulaOS/grubx64.efi" "$ALVO/boot/efi/EFI/BOOT/BOOTX64.EFI"
+fi
+if [ -d "$ALVO/usr/lib/grub/i386-pc" ]; then
+	rodar no_alvo grub-install --target=i386-pc "$DISCO"
+elif [ $EFI = 0 ]; then
+	morrer "PC sem UEFI e a ISO não tem o grub BIOS (pacote grub)"
+fi
+rodar no_alvo grub-mkconfig -o /boot/grub/grub.cfg
+
+# ---------------------------------------------------------------- serviços
+dizer "[7/7] ligando os serviços"
+SVDIR="$ALVO/etc/runit/runsvdir/default"
+mkdir -p "$SVDIR"
+for s in nula-auto dhcpcd wpa_supplicant; do rm -f "$SVDIR/$s"; done
+for s in dbus elogind NetworkManager chronyd nula-greetd nula-gamer nula-zram earlyoom acpid; do
+	[ -d "$ALVO/etc/sv/$s" ] && ln -sfn "/etc/sv/$s" "$SVDIR/$s"
+done
+if [ "$TESTE" = 1 ] && [ -x "$ALVO/usr/share/nula/teste/nula-autoteste" ]; then
+	mkdir -p "$ALVO/etc/sv/nula-autoteste"
+	ln -sf /usr/share/nula/teste/nula-autoteste "$ALVO/etc/sv/nula-autoteste/run"
+	ln -sfn /etc/sv/nula-autoteste "$SVDIR/nula-autoteste"
+	echo "USUARIO=$USUARIO" >"$ALVO/etc/nula/teste.conf"
+	d=${AUTO%/*}
+	[ -r "$d/proxy.env" ] && cp "$d/proxy.env" "$ALVO/etc/nula/teste-proxy.env"
+	[ -r "$d/ca.crt" ] && cp "$d/ca.crt" "$ALVO/etc/nula/teste-ca.crt"
+fi
+
+cat >"$ALVO/etc/issue" <<'I'
+
+  ∅  NulaOS  \r  (\l)
+
+I
+
+cp "$LOG" "$ALVO/var/log/nula-instalar.log" 2>/dev/null || true
+sync
+umount -R "$ALVO" 2>/dev/null || umount -lR "$ALVO" 2>/dev/null || true
+dizer "Pronto! Tire o pendrive e reinicie. Login: $USUARIO"

@@ -1,0 +1,74 @@
+#!/bin/sh
+# NulaOS: teste do primeiro boot depois de uma instalação de teste (TESTE=1).
+# Roda como serviço runit uma vez, escreve "NULA-TESTE ..." na serial e desliga.
+# O testar-vm.sh lê essas linhas e tira o print da tela quando vê "NULA-TESTE tela".
+exec 2>&1
+OUT=/dev/console
+[ -c /dev/ttyS0 ] && OUT=/dev/ttyS0
+exec >"$OUT" 2>&1
+
+[ -r /etc/nula/teste.conf ] && . /etc/nula/teste.conf
+U=${USUARIO:-dani}
+UID_U=$(id -u "$U" 2>/dev/null || echo 1000)
+RUN=/run/user/$UID_U
+OK=0 TOTAL=0
+ok() { OK=$((OK+1)); TOTAL=$((TOTAL+1)); echo "NULA-TESTE ok $1 ${2:-}"; }
+falha() { TOTAL=$((TOTAL+1)); echo "NULA-TESTE falha $1 ${2:-}"; }
+checar() { nome=$1; shift; if "$@" >/tmp/nt.$$ 2>&1; then ok "$nome"; else falha "$nome" "$(tail -c 300 /tmp/nt.$$ | tr '\n' ' ')"; fi; }
+como_u() { su -s /bin/sh "$U" -c "XDG_RUNTIME_DIR=$RUN $*"; }
+esperar() { # esperar segundos comando...
+	t=$1; shift; i=0
+	while [ $i -lt "$t" ]; do "$@" >/dev/null 2>&1 && return 0; sleep 5; i=$((i+5)); done
+	return 1
+}
+
+echo "NULA-TESTE inicio $(uname -r)"
+checar uefi test -d /sys/firmware/efi
+checar raiz-btrfs-@ sh -c 'findmnt -no FSTYPE / | grep -qx btrfs && findmnt -no OPTIONS / | grep -q "subvol=/@"'
+checar home-@home sh -c 'findmnt -no OPTIONS /home | grep -q "subvol=/@home"'
+for s in dbus elogind NetworkManager nula-greetd nula-gamer; do
+	checar "servico-$s" sh -c "sv status $s | grep -q '^run:'"
+done
+
+# rede (NetworkManager) e atualização
+if esperar 120 sh -c 'nmcli -t -f STATE general | grep -q "^connected"'; then ok rede; else falha rede "$(nmcli -t -f STATE general 2>&1)"; fi
+if [ -r /etc/nula/teste-proxy.env ]; then
+	set -a; . /etc/nula/teste-proxy.env; set +a
+fi
+[ -r /etc/nula/teste-ca.crt ] && export SSL_CA_CERT_FILE=/etc/nula/teste-ca.crt
+checar atualizacao xbps-install -Sun
+
+# sessão gráfica: greetd entra sozinho no teste, niri sobe com pipewire
+if esperar 600 pgrep -u "$U" -x niri; then
+	ok niri-processo
+	sock=$(ls "$RUN"/niri.*.sock 2>/dev/null | head -1)
+	checar niri-responde como_u "NIRI_SOCKET=$sock niri msg version"
+	if esperar 180 pgrep -u "$U" -x waybar; then ok barra; else falha barra; fi
+	echo "NULA-TESTE tela"
+	sleep 40
+else
+	falha niri-processo "$(tail -c 400 /var/log/socklog/everything/current 2>/dev/null | tr '\n' ' ')"
+fi
+checar niri-config niri validate -c /usr/share/nula/niri/config.kdl
+if esperar 180 pgrep -u "$U" -x wireplumber; then ok som-wireplumber; else falha som-wireplumber; fi
+checar som-pulse como_u "pactl info"
+checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' | grep -A3 Sinks | grep -q '[0-9]\\.'"
+
+# jogos
+checar steam xbps-query steam
+checar vulkan-amd-32 sh -c 'xbps-query mesa-vulkan-radeon-32bit >/dev/null'
+checar xwayland-satellite command -v xwayland-satellite
+checar nula-gamer-roda pgrep -x nula-gamer
+
+# NulaOS
+checar volta-criar volta criar "teste do instalador"
+checar volta-listar sh -c 'volta listar | grep -q "teste do instalador"'
+checar acervo sh -c 'acervo --help >/dev/null 2>&1 || acervo ajuda >/dev/null 2>&1'
+checar nula-atualizar test -x /usr/bin/nula-atualizar
+
+echo "NULA-TESTE fim $OK/$TOTAL"
+rm -f /etc/runit/runsvdir/default/nula-autoteste
+sync
+sleep 3
+poweroff
+exec pause
