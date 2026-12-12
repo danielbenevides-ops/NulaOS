@@ -39,6 +39,10 @@
 - Microsoft Q&A, "How to Permanently Set Priority Processes Using Registry Editor" (atualizado em 8 jul 2025): chave `Image File Execution Options\NOME.exe\PerfOptions`, valor `CpuPriorityClass` (3 alta, 6 acima, 2 normal, 5 abaixo, 1 baixa).
 - Phoronix (18 abr 2024): Igalia mostrou o scx_lavd igual ou melhor que o agendador padrão em FPS médio e 1% low. Wiki do CachyOS (sched-ext): `scx_lavd --performance` é o modo de jogo; Ctrl+C volta ao padrão.
 
+- Tom's Hardware (22 jul 2020): controlador de memória do Renoir; recorde de DDR4-6234 num 4750G.
+- Hardwareluxx, "4650G FCLK Overclocking" (jan 2021): um 4650G ligou a DDR4-4266 em 1:1 (FCLK 2133).
+- lsfg-vk.dev (lido em 12 dez 2026): duas GPUs ainda em desenvolvimento. GameGPU (15 jul 2026): uma versão modificada do lsfg-vk já faz geração de quadros na segunda GPU no KDE Wayland, ainda com latência alta. Blog do Xaver no Planet KDE (31 jul 2026): o KWin ganhou suporte a linux-dmabuf v6, que corta cópias extras quando o jogo roda numa GPU e a tela está ligada em outra.
+
 ## Linux
 - Kernel, GPU Power/Thermal Controls (https://docs.kernel.org/gpu/amdgpu/thermal.html): `pp_od_clk_voltage` (comandos `s`, `c`, `r`) e `amdgpu.ppfeaturemask`.
 - Mesa 26.3 (9 nov 2026): `VK_AMD_anti_lag` no RADV e melhorias pra GCN antiga. Mesa 26.3.2 saiu em 9 dez 2026.

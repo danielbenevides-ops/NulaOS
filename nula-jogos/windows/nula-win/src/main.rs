@@ -5,6 +5,7 @@ mod ajustes;
 mod cpu;
 mod diario;
 mod dxvk;
+mod memoria;
 mod hash;
 mod pacote;
 mod registro;
@@ -329,6 +330,7 @@ fn ajuda() {
   nula-win msi                            mostra se a placa usa interrupção MSI
   nula-win msi ligar                      liga MSI na RX 580 se o driver deixou desligado (vai pro diário)
   nula-win timer                          Windows 11: volta o timer global de 1 ms pra jogo que não pede sozinho (vai pro diário)
+  nula-win memoria                        mostra os pentes de RAM: dois canais? velocidade de fábrica? (só lê)
   nula-win ccx                            mostra os grupos de núcleos (CCX) do processador
   nula-win fixar NOME.exe [--ccx N] [--prioridade alta|acima|normal|abaixo|baixa] [--esperar]
                                           prende um processo num CCX e/ou muda a prioridade, só enquanto ele roda
@@ -493,6 +495,7 @@ fn executar(reg: &mut dyn Registro, tar: &mut dyn Tarefas, pasta: &Path, args: &
             let d = mudar(reg, pasta, "timer", "timer global de 1 ms".into(), &a, None)?;
             Ok(format!("timer global ligado. Diário: {}. Reinicie. Gasta um pouco mais de energia parado.", d.display()))
         })(),
+        ["memoria"] => Ok(memoria::do_pc()),
         ["ccx"] => {
             let g = cpu::ccx();
             Ok(g.iter().enumerate().map(|(i, m)| format!("CCX {i}: {}", cpu::mostrar_mascara(*m))).collect::<Vec<_>>().join("\n"))

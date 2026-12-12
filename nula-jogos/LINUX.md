@@ -49,6 +49,9 @@ Também: `--ccx 0|1` (prende o jogo num grupo de núcleos) e `--ntsync` (NTSYNC 
 
 Quanto cada um vale e o que custa em latência: `META-50.md`. Perfis por jogo: `PERFIS.md`.
 
+### Duas GPUs no NulaOS (ainda não)
+O lsfg-vk ainda não manda a geração de quadros pra Vega (está em desenvolvimento, segundo o site dele). Existe uma versão modificada que já faz isso no KDE Wayland, mas com latência alta, e o NulaOS usa o niri. Por enquanto, no NulaOS a geração de quadros roda na própria RX 580 (camada 7L do `META-50.md`). Quando o lsfg-vk soltar duas GPUs, o `nula-turbo --gq` ganha a opção.
+
 ### Agendador scx_lavd (opcional, pra testar)
 O kernel 6.12+ aceita trocar o agendador de CPU sem reiniciar (sched_ext). O `scx_lavd` foi feito pela Igalia pensando em jogo no SteamOS. Rodar `sudo scx_lavd --performance` num terminal liga; Ctrl+C volta pro agendador normal na hora. A Igalia mostrou em 2024 FPS médio e 1% low iguais ou melhores que o agendador padrão, sem números em texto que eu consiga citar. Vale mais quando tem coisa rodando no fundo. Se o Void não tiver pacote, compila do repositório sched-ext/scx. Pra voltar, é só tirar das opções do jogo.
 

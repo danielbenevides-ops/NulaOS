@@ -17,7 +17,7 @@ Todas as porcentagens são **estimativas** (fonte ou motivo ao lado), menos a do
 | 2 | ReBar (`nula-win rebar` + BIOS) | −5 a +10%, depende do jogo | igual | igual | relatos de usuários na Polaris; em alguns jogos piora |
 | 3 | Undervolt + limite de energia | +0 a 5% | igual | igual | só ganha se a placa estava caindo de clock por calor |
 | 4 | Timings da VRAM (mod de BIOS, **opcional, risco**) | +3 a 8% | igual | igual | relatos de "strap mod" na Polaris; ver aviso no WINDOWS.md |
-| 5 | RAM em dual channel e 3200 MHz (se hoje não está) | +5 a 25% em jogo preso na CPU; ~0 em jogo preso na GPU | igual | menor | o 4600G é sensível à memória; também ajuda a Vega na camada 7 |
+| 5 | RAM em dual channel e 3200 MHz ou mais (`nula-win memoria` confere; guia em `RAM-4600G.md`) | +5 a 25% em jogo preso na CPU; ~0 em jogo preso na GPU | igual | menor | o 4600G é sensível à memória; também ajuda a Vega na camada 7 |
 | 6 | Upscaling FSR 1: 1600x900 → 1080p | +20 a 35% | igual ao renderizado | menor | ~30% menos pixels; imagem um pouco mais mole |
 | 6b | Upscaling FSR 1: 1280x720 → 1080p | +40 a 70% | igual ao renderizado | menor | ~55% menos pixels; imagem bem mais mole |
 | 7 | Geração de quadros x2 na Vega (Windows, Lossless Scaling) | ~0 (a RX 580 não faz o trabalho) | **+80 a 100%** | +1 quadro base + 3 a 5 ms | guia de duas GPUs do Lossless Scaling |

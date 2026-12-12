@@ -7,6 +7,7 @@ O caminho mais curto pra saber o que vale no teu PC. Dá umas 2 horas no Windows
 2. Instale o CapFrameX e, se quiser medir a geração de quadros, o Lossless Scaling.
 3. Abra um terminal de administrador na pasta do `nula-win.exe`.
 4. Rode `nula-win checar`. Tem que aparecer a RX 580 e "nenhum ajuste aplicado".
+5. Rode `nula-win memoria`. Se disser "um pente só", "mesmo canal" ou falar do XMP, isso é o primeiro ganho barato: veja `RAM-4600G.md` antes de medir.
 
 **Rodada 1: base (W0)**
 - Jogo em 1080p, do jeito de sempre. 3 rodadas de 60 s no CapFrameX. Ele dá nome automático aos arquivos (pasta Documentos\CapFrameX\Captures); renomeie pra `W0-1.json`, `W0-2.json`, `W0-3.json`. O mesmo vale pras próximas rodadas.

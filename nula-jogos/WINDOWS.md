@@ -36,6 +36,7 @@ nula-win driver conferir ARQ     # confere o instalador da AMD (assinatura, INF 
 nula-win driver depois forte     # depois de instalar: desliga tarefas AMD de fundo + aplica o nível
 nula-win rebar                   # Resizable BAR pra RX 580 (precisa ligar na BIOS também)
 nula-win msi                     # confere se a placa usa interrupção MSI (msi ligar, se não usar)
+nula-win memoria                 # pentes de RAM: dois canais? velocidade certa? (só lê)
 nula-win timer                   # Windows 11: timer global de 1 ms
 nula-win fixar discord.exe --ccx 1 --prioridade abaixo   # tira programa de fundo do caminho do jogo, só enquanto ele roda
 nula-win prioridade discord.exe abaixo   # o mesmo, mas fixo: o Windows aplica toda vez que abre (`tirar` desfaz)

@@ -13,6 +13,7 @@ O que dá pra tirar a mais da RX 580 e do Ryzen 5 4600G em jogos, no Windows 11 
 | `PERFIS.md` | Quais camadas usar nos jogos populares em PC fraco; no NulaOS, `nula-turbo --auto` aplica sozinho | — | — |
 | `nula-win prioridade` | Prioridade fixa por .exe (o Windows aplica a cada abertura) | Pouco; ajuda o 1% low com programa de fundo aberto | Estimado |
 | `teste/comparar.py` | Junta as medições e calcula a % contra a base | — | Testado com logs de mentira |
+| `nula-win memoria` + `RAM-4600G.md` | Diz se a RAM está em dois canais e na velocidade certa; guia pra subir com teste de estabilidade | +5 a 25% em jogo preso na CPU | Estimado |
 | `COMECE-AQUI.md` | O caminho mais curto pra testar de manhã | — | — |
 | `DRIVER-NULA.md` | Driver de 3 dez adaptado, comparado com o R-ID | — | — |
 | `META-50.md` | Camadas pra chegar a +50%, com ganho de cada uma | — | Estimado, com fonte |
@@ -38,10 +39,10 @@ Guias:
 
 ## Como foi testado aqui
 
-- `nula-win`: 24 testes automáticos num registro, num agendador de tarefas e em pastas de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia, corte de tarefas, ReBar, MSI, timer, CCX, prioridade fixa, DXVK, conferência de INF e catálogo). O hash de assinatura (Authenticode) bateu com o do osslsigncode num driver assinado pela Microsoft, e mudar uma linha do INF fez ele sair do catálogo, como esperado. Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
+- `nula-win`: 25 testes automáticos num registro, num agendador de tarefas e em pastas de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia, corte de tarefas, ReBar, MSI, timer, CCX, prioridade fixa, leitura da RAM, DXVK, conferência de INF e catálogo). O hash de assinatura (Authenticode) bateu com o do osslsigncode num driver assinado pela Microsoft, e mudar uma linha do INF fez ele sair do catálogo, como esperado. Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
 - `mesa-radv-nula`: compilado, empacotado, extraído de novo e testado com 16 pipelines (0 falhas).
 - Medições de PGO: ver `FONTES.md`.
 
-`nula-win.exe`: 582.656 bytes, sha256 `f3f88e914451ec7cb0815d6c5fcbe6a816076f530c5cb97eb05b4f2bddb7c0a0`.
+`nula-win.exe`: 597.504 bytes, sha256 `5f47fa0d204bf5053910606591db7acda31a3fbb7fdce52870c8122cf876f730`.
 
 Compilar o nula-win de novo: `cd windows/nula-win && cargo build --release --target x86_64-pc-windows-gnu`.
