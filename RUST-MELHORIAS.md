@@ -1,4 +1,4 @@
-# NulaOS: 403 melhorias, do Rust ao kernel
+# NulaOS: 505 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -4236,9 +4236,781 @@ Deixar rust-analyzer.check.command em check e rodar clippy no hook de commit e n
 
 **Nota:** Perde o aviso do clippy na hora; ele aparece no commit.
 
-## 401 a 403: rumo às 500
+## 401 a 500: VMs, gravação, backup, BIOS, SQLite e shell
 
-#### 401. GraphicsMagick nos scripts que usam sintaxe do ImageMagick
+#### 401. IOThread própria pro disco da VM
+**Categoria:** armazenamento · **Componente:** QEMU/libvirt (virtio-blk) · **Esforço:** baixo · **Risco:** baixo
+
+Dar ao disco virtio-blk de cada VM uma IOThread (<iothreads>1</iothreads> no domínio e iothread='1' no driver do disco), pra o I/O não disputar a thread principal do QEMU.
+
+**Ganho:** Blockbridge no Proxmox: cerca de 15% mais IOPS em média com fila 1, tanto com aio=native quanto com io_uring. Na Red Hat, uma VM grande de banco com IOThreads fez até 22,9% mais transações por minuto.
+
+**Fonte:** [Blockbridge: aio native contra io_uring no Proxmox](https://kb.blockbridge.com/technote/proxmox-aio-vs-iouring/); [Red Hat: I/O de banco virtualizado no RHEL 9.4](https://developers.redhat.com/articles/2024/09/10/virtualized-database-io-performance-improvements-rhel-94)
+
+**Nota:** Numa VM de desktop, uma IOThread basta; várias só compensaram em VM gigante (ver descartes).
+
+#### 402. aio=native ou io_uring no disco da VM, nunca threads
+**Categoria:** armazenamento · **Componente:** QEMU/libvirt (disco) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr io='native' com cache=none em disco raw ou LV, e io='io_uring' em arquivo qcow2 no sistema de arquivos; nunca deixar o padrão de threads.
+
+**Ganho:** 200 mil leituras de 4 KiB espalhadas, fila 32, sem cache: threads levou de 2,6 a 3,0 s (cerca de 70 mil IOPS) e gastou de 3,5 a 3,7 s de CPU; native, de 0,94 a 1,0 s (cerca de 200 mil IOPS) com 0,45 s de CPU; io_uring, de 1,13 a 1,26 s (160 a 177 mil IOPS) com 0,6 s. Com fila 1, threads levou de 1,8 a 2,0 s contra 1,07 a 1,15 s do native.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [Blockbridge: aio native contra io_uring no Proxmox](https://kb.blockbridge.com/technote/proxmox-aio-vs-iouring/)
+
+**Nota:** Medido com qemu-img bench, que usa o mesmo motor de blocos do QEMU. A Blockbridge recomenda native pra raw com O_DIRECT e io_uring pra arquivo.
+
+#### 403. cache=none no disco da VM
+**Categoria:** memória · **Componente:** QEMU/libvirt (disco) · **Esforço:** baixo · **Risco:** baixo
+
+Usar cache='none' no disco das VMs, porque o sistema convidado já tem o próprio cache de páginas e o host não precisa guardar o mesmo dado de novo.
+
+**Ganho:** Escrever 2 GiB no disco da VM com cache=writeback deixou 2071 MB no cache de páginas do host; com cache=none ficaram 8 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 16 GB de RAM, cada GB de cache duplicado sai do jogo ou do zram. Exige sistema de arquivos com O_DIRECT (ext4 e XFS aceitam).
+
+#### 404. Imagem qcow2 comprimida com zstd, não zlib
+**Categoria:** armazenamento · **Componente:** qemu-img · **Esforço:** baixo · **Risco:** baixo
+
+Gerar imagens base e cópias de VM com qemu-img convert -c -O qcow2 -o compression_type=zstd.
+
+**Ganho:** Disco ext4 de 8 GiB com 6,9 GB de /usr: zstd comprimiu em 44 s (31 s de CPU) contra 198 s (164 s de CPU) do zlib, saiu 3% menor (2809 contra 2902 MB) e leu as 8 GiB em 6,2 s contra 12,6 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de QEMU 5.1 ou mais novo. O que a VM escreve depois sai sem compressão.
+
+#### 405. preallocation=metadata nas imagens qcow2 novas
+**Categoria:** armazenamento · **Componente:** qemu-img · **Esforço:** baixo · **Risco:** baixo
+
+Criar os discos qcow2 com -o preallocation=metadata, que já monta as tabelas do arquivo sem ocupar o espaço dos dados.
+
+**Ganho:** 16 mil escritas de 4 KiB em pontos novos de um qcow2 de 16 GiB: de 1,11 a 1,18 s sem pré-alocação contra 0,27 a 0,30 s com metadata (4 vezes mais rápido); com flush a cada 16 escritas, 0,67 contra 0,22 s. O arquivo nasce com 66 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** falloc e full gastam o disco inteiro na hora; metadata não.
+
+#### 406. Subclusters (extended_l2) nos clones ligados
+**Categoria:** armazenamento · **Componente:** qemu-img (qcow2 com base) · **Esforço:** baixo · **Risco:** baixo
+
+Criar os overlays sobre a imagem base com -o extended_l2=on,cluster_size=128k, pra uma escrita pequena não copiar o cluster inteiro da base.
+
+**Ganho:** 8000 escritas de 4 KiB espalhadas (31 MiB de dado) num overlay: 501 MB de arquivo e 0,66 a 0,71 s com o cluster padrão de 64 KiB, contra 33 MB e 0,31 a 0,48 s com extended_l2.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de QEMU 5.2 ou mais novo.
+
+#### 407. VMs de teste como clone ligado de uma base
+**Categoria:** armazenamento · **Componente:** QEMU/libvirt · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o Nula uma vez numa imagem base só de leitura e criar cada VM de teste como overlay (qemu-img create -f qcow2 -b base.qcow2 -F qcow2 teste.qcow2), apagando o overlay ao terminar.
+
+**Ganho:** Overlay novo ocupou 196 KiB contra 7005 MB de uma cópia completa da base.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se a base mudar, todos os clones quebram; trocar de base só criando uma nova.
+
+#### 408. discard=unmap e detect-zeroes nas VMs
+**Categoria:** armazenamento · **Componente:** QEMU/libvirt (disco) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr discard='unmap' e detect_zeroes='unmap' no disco virtio e rodar fstrim semanal (ou discard=async) dentro da VM, pra o espaço apagado voltar ao NVMe do host.
+
+**Ganho:** Um qcow2 com 2 GiB escritos caiu de 2049 MB para 1 MB no disco do host depois do discard.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só funciona se o sistema convidado mandar TRIM; Windows manda sozinho com driver virtio recente.
+
+#### 409. overlay do kernel no Podman sem root, nunca fuse-overlayfs nem vfs
+**Categoria:** desempenho · **Componente:** Podman / distrobox (storage) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o storage.conf com driver overlay sem mount_program (kernel 5.13 ou mais novo) e conferir em podman info que GraphDriverName é overlay e Native Overlay Diff é true.
+
+**Ganho:** Árvore de 18,8 mil arquivos (233 MB): extrair dentro do overlay do kernel levou 0,50 s contra 5,73 s no fuse-overlayfs; listar com stat, 0,03 contra 0,45 a 0,51 s; ler tudo, 0,23 contra 0,74 a 0,79 s. Na Red Hat, o vfs ocupou 88% mais disco que o fuse-overlayfs (cerca de 15 GB a mais).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [Red Hat: builds com fuse-overlayfs contra vfs](https://developers.redhat.com/articles/2024/04/30/efficient-image-builds-fuse-red-hat-openshift-dev-spaces); [Red Hat: overlay nativo no Podman sem root](https://www.redhat.com/sysadmin/podman-rootless-overlay)
+
+**Nota:** Instalações antigas do distrobox podem ter ficado com fuse-overlayfs; trocar exige podman system reset.
+
+#### 410. Rede do host nos contêineres de serviço de desenvolvimento
+**Categoria:** rede · **Componente:** Podman (rede sem root) · **Esforço:** baixo · **Risco:** médio
+
+Subir banco, cache e serviços locais de dev com podman run --network=host, fazendo o serviço escutar só em 127.0.0.1.
+
+**Ganho:** Quarkus: pgbench do host até o contêiner fez 18.106 transações por segundo com a rede padrão (pasta) contra 53.262 com --network=host (2,9 vezes); uma aplicação Quarkus foi de 15.504 para 24.116 (55% a mais).
+
+**Fonte:** [Quarkus: custo da rede de contêiner sem root](https://quarkus.io/blog/hidden-cost-rootless-container-networking/)
+
+**Nota:** Perde o isolamento de portas; nunca usar em serviço exposto. O distrobox já usa a rede do host.
+
+#### 411. Imagens de contêiner próprias em zstd
+**Categoria:** armazenamento · **Componente:** Podman (imagens) · **Esforço:** baixo · **Risco:** baixo
+
+Publicar e construir as imagens do Nula e dos ambientes de dev com --compression-format zstd (compression_format em containers.conf).
+
+**Ganho:** Crusoe: zstd descompactou a 681 MB/s contra 95 MB/s do gzip, ficou 20% menor, a puxada a frio foi de 2,4 a 3,0 vezes mais rápida e gastou 4 vezes menos CPU (1,31 contra 5,27 s).
+
+**Fonte:** [Crusoe: puxada de imagem lenta não é a rede](https://www.crusoe.ai/resources/blog/your-container-image-pull-isnt-slow-because-of-the-network)
+
+**Nota:** Teste com containerd e imagens grandes; Podman 4 e Docker 23 ou mais novos puxam zstd.
+
+#### 412. OBS gravando com VA-API na RX 580, não com x264
+**Categoria:** jogo · **Componente:** OBS Studio · **Esforço:** baixo · **Risco:** baixo
+
+Em Saída, modo Avançado, escolher o codificador FFmpeg VAAPI H.264 (ou HEVC) no render node da RX 580, conferindo qual renderD é a placa quando a iGPU está ligada.
+
+**Ganho:** x264 veryfast em 1080p60 gastou 16,4 s de CPU por 10 s de vídeo (1,6 núcleo o tempo todo); em 720p60, 7,9 s. Com VA-API esse trabalho vai pro VCE da placa.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No 4600G, 1,6 núcleo a menos derruba FPS de jogo pesado na CPU.
+
+#### 413. x264 superfast ou ultrafast quando não der pra usar VA-API
+**Categoria:** jogo · **Componente:** OBS Studio · **Esforço:** baixo · **Risco:** baixo
+
+Se precisar do x264 (VA-API com defeito ou plataforma que pede), usar superfast ou ultrafast com bitrate mais alto, nunca veryfast ou mais lento durante o jogo.
+
+**Ganho:** Em 1080p60, x264 veryfast gastou 16,4 s de CPU por 10 s, superfast 9,2 s e ultrafast 3,7 s (4,4 vezes menos que veryfast).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** ultrafast precisa de mais bitrate pra mesma qualidade; serve bem pra gravar no NVMe.
+
+#### 414. Gravar tela de desktop a 30 fps
+**Categoria:** desktop · **Componente:** OBS / gpu-screen-recorder · **Esforço:** baixo · **Risco:** baixo
+
+Ter um perfil de gravação de desktop (aula, tutorial, relatório) a 30 fps, deixando 60 fps só pro jogo.
+
+**Ganho:** x264 veryfast CRF 23 em 1080p: 9,9 s de CPU a 30 fps contra 18,1 s a 60 fps (46% menos) e arquivo 29% menor (13,7 contra 19,3 MB em 10 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com VA-API a economia aparece no VCE e no arquivo.
+
+#### 415. Cortar clipes sem recodificar
+**Categoria:** desktop · **Componente:** ffmpeg / LosslessCut · **Esforço:** baixo · **Risco:** baixo
+
+Cortar gravações com ffmpeg -ss INÍCIO -i gravação.mkv -t DURAÇÃO -c copy clipe.mkv (ou LosslessCut) em vez de exportar recodificando.
+
+**Ganho:** Cortar 60 s de gravação 1080p60 levou 0,12 s com -c copy contra 110 s (324 s de CPU) recodificando em x264 medium.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O corte cai no quadro-chave mais próximo; gravar com quadro-chave a cada 1 a 2 s deixa preciso.
+
+#### 416. VA-API também no Chromium e no Brave
+**Categoria:** energia · **Componente:** Chromium / Brave · **Esforço:** baixo · **Risco:** médio
+
+Ligar a decodificação por VA-API no Chromium (--enable-features=AcceleratedVideoDecodeLinuxGL nas versões novas, VaapiVideoDecoder nas antigas) e conferir em chrome://gpu e chrome://media-internals.
+
+**Ganho:** Decodificar por software aqui custou de 7,2 a 7,4 s de CPU por 20 s de H.264 1080p60 (36% de um núcleo) e de 9,3 a 9,6 s em HEVC (47%). No Launchpad, H.264 1080p em software comeu 130% de CPU num i7 Broadwell.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon); [Launchpad #1424201: navegadores sem vídeo no hardware](https://bugs.launchpad.net/bugs/1424201)
+
+**Nota:** A RX 580 decodifica H.264 e HEVC, não VP9 nem AV1; o nome das flags muda entre versões, conferir no vaapi.md do Chromium.
+
+#### 417. Teto de 1080p no yt-dlp e no mpv
+**Categoria:** desempenho · **Componente:** mpv + yt-dlp · **Esforço:** baixo · **Risco:** baixo
+
+Pôr ytdl-format=bv*[height<=1080]+ba/b[height<=1080] no mpv.conf e -S res:1080 na config do yt-dlp (ou a altura do seu monitor).
+
+**Ganho:** VP9 em 2160p gastou 5,3 s de CPU por 5 s de vídeo (mais de um núcleo inteiro) contra 1,3 s em 1080p, 4 vezes menos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Acima de 1080p o YouTube só manda VP9 ou AV1, que a RX 580 não decodifica.
+
+#### 418. Música do YouTube no mpv só com áudio
+**Categoria:** energia · **Componente:** mpv + yt-dlp · **Esforço:** baixo · **Risco:** baixo
+
+Criar um perfil [musica] no mpv.conf com ytdl-format=bestaudio e vid=no, e abrir playlists de música com mpv --profile=musica.
+
+**Ganho:** Decodificar o vídeo 1080p60 custou aqui de 6,5 a 7,4 s de CPU por 20 s (33 a 37% de um núcleo) em VP9 e H.264; só com áudio esse custo some e o download cai pro tamanho do Opus.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Também serve pra podcast em vídeo.
+
+#### 419. Cache do demuxer do mpv menor em stream
+**Categoria:** memória · **Componente:** mpv · **Esforço:** baixo · **Risco:** baixo
+
+Pôr demuxer-max-bytes=32MiB e demuxer-max-back-bytes=8MiB no mpv.conf (o padrão é 150 MiB à frente e 50 MiB atrás).
+
+**Ganho:** Tocando um vídeo de 60 Mbit/s por HTTP local, o mpv ficou com 223 MB de RAM no padrão contra 117 MB com o cache menor.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em internet instável, cache menor pode engasgar; subir de volta num perfil pra rede ruim.
+
+#### 420. Webcam em MJPEG, nunca YUYV no 1080p
+**Categoria:** desktop · **Componente:** V4L2 / OBS / navegador · **Esforço:** baixo · **Risco:** baixo
+
+Conferir os formatos com v4l2-ctl --list-formats-ext e escolher MJPEG (Motion-JPEG no OBS, -input_format mjpeg no ffmpeg) quando a câmera for usada em 720p ou 1080p.
+
+**Ganho:** Na Logitech C920, YUYV só chega a 5 fps em 1080p e 10 fps em 720p, enquanto MJPEG dá 30 fps nos dois. Decodificar MJPEG 1080p30 custou aqui 1,6 s de CPU por 10 s (16% de um núcleo) e 720p, 0,7 s.
+
+**Fonte:** [Fórum NVIDIA: formatos da Logitech C920](https://forums.developer.nvidia.com/t/unable-to-get-logitech-c920-to-work-with-gstreamer-solved/65203/5); medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Navegador e PipeWire costumam negociar sozinhos; vale conferir quando a imagem vier a 5 fps.
+
+#### 421. Câmera a 720p nas chamadas de vídeo
+**Categoria:** desempenho · **Componente:** WebRTC (navegador / apps) · **Esforço:** baixo · **Risco:** baixo
+
+Limitar a câmera a 1280x720 nas chamadas (configuração do app ou da câmera virtual), já que a outra ponta quase nunca recebe 1080p.
+
+**Ganho:** VP8 em tempo real, como no WebRTC: 1080p30 gastou 16,7 s de CPU por 10 s, 720p30 6,0 s (64% menos) e 360p30 2,0 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vídeo sintético com ruído, mais pesado que uma câmera real; a proporção entre resoluções é o que vale.
+
+#### 422. Compartilhar tela a 5 ou 15 fps
+**Categoria:** desktop · **Componente:** WebRTC / xdg-desktop-portal · **Esforço:** baixo · **Risco:** baixo
+
+No compartilhamento de tela de chamadas, escolher a opção de detalhe ou texto (que baixa o fps) e compartilhar só a janela quando der.
+
+**Ganho:** VP8 em tempo real em 1080p: 16,7 s de CPU por 10 s a 30 fps, 5,3 s a 15 fps e 2,2 s a 5 fps.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra mostrar vídeo ou jogo na chamada, aí sim 30 fps.
+
+#### 423. kopia pro backup diário do /home
+**Categoria:** manutenção · **Componente:** kopia (backup com deduplicação) · **Esforço:** baixo · **Risco:** baixo
+
+Usar o kopia com repositório num segundo disco ou HD externo, rodando pelo snooze uma vez por dia; restic fica como plano B, que lê e grava mais devagar.
+
+**Ganho:** Backup inicial do conjunto de 906 MB: kopia 5,5 s, restic 8,2 s, borg 20,8 s e rustic 21,6 s. Backup sem mudança: kopia 0,87 s, restic 2,95 s, rustic 5,5 s, borg 6,0 s. Repositório: kopia 333 MB, restic 313 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Gasta mais RAM: 349 MB contra 170 MB do restic no backup inicial. Restaurar tudo: rustic 5,7 s, restic 8,8 s, borg 9,6 s, kopia 11,8 s. Nas mesmas medições o rustic (item 95) levou 21,6 s; se for ficar com um só, fica o kopia.
+
+#### 424. Ligar a compressão do kopia, que vem desligada
+**Categoria:** armazenamento · **Componente:** kopia policy · **Esforço:** baixo · **Risco:** baixo
+
+Logo depois de criar o repositório, rodar kopia policy set --global --compression=zstd-fastest; sem isso o kopia guarda tudo cru.
+
+**Ganho:** Mesmo conjunto: repositório de 643 MB sem compressão contra 333 MB com zstd-fastest (48% menor), e o backup ficou mais rápido, 8,9 s contra 5,5 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pros dados novos; o que já está no repositório fica como está.
+
+#### 425. Backup deduplicado no lugar de tar.zst diário
+**Categoria:** armazenamento · **Componente:** restic ou kopia · **Esforço:** baixo · **Risco:** baixo
+
+Trocar o tar.zst de cada dia por snapshots num repositório deduplicado: só o que mudou ocupa espaço, e arquivos iguais em pastas diferentes são guardados uma vez.
+
+**Ganho:** Uma semana com 1% de mudança por dia: restic cresce 9 MB por dia (313 para cerca de 367 MB) contra 7 tar.zst de 255 MB (1.785 MB). Uma cópia idêntica de 906 MB ao lado somou só 7 MB no repositório.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O primeiro backup é maior que um tar.zst (313 contra 255 MB), porque comprime em pedaços; o ganho vem dos dias seguintes.
+
+#### 426. Backup e tarefas de fundo com nice 19
+**Categoria:** desempenho · **Componente:** snooze + nice · **Esforço:** baixo · **Risco:** baixo
+
+Rodar o backup (e outras tarefas agendadas pesadas) com nice -n 19, pra que um jogo ou compilação aberta não perca CPU.
+
+**Ganho:** Tarefa de 4 threads (xz -T4 de 120 MB) com um restic rodando junto: 10,0 s sozinha, 15,3 s com o backup normal (53% mais lenta) e 10,4 s com o backup em nice 19 (4%). GOMAXPROCS=1 junto não mudou (10,3 s). Noutro teste daqui, o p99 do quadro de um jogo simulado foi de 15,5 ms com o fundo em nice 0 pra 11,0 ms com nice 19 e 8,7 ms com SCHED_IDLE (chrt -i 0), quase igual aos 8,8 ms sem nada no fundo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com o escalonador padrão do kernel; com scx_lavd no modo jogo vale conferir se o peso do nice continua valendo. Pra backup e compilação longa, chrt -i 0 é ainda melhor que nice 19.
+
+#### 427. Pular pastas de cache no backup (CACHEDIR.TAG)
+**Categoria:** manutenção · **Componente:** restic --exclude-caches / kopia ignorecachedirs · **Esforço:** baixo · **Risco:** baixo
+
+Ligar --exclude-caches no restic pra não guardar pasta marcada com CACHEDIR.TAG, como o registro do Cargo e caches de ferramentas; no kopia a política global já vem com Ignore cache directories ligado.
+
+**Ganho:** Neste /root de 6,3 GB, 2,2 GB estavam em pastas com CACHEDIR.TAG: 1,6 GB do registro do Cargo, 394 MB de logs do kopia e 53 MB do cache do restic. É um terço a menos pra ler e guardar.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O uv marca até pastas de ferramentas instaladas com CACHEDIR.TAG; se quiser guardar essas, incluir à parte.
+
+#### 428. GOMEMLIMIT no backup que roda com jogo aberto
+**Categoria:** memória · **Componente:** restic e kopia (Go) · **Esforço:** baixo · **Risco:** baixo
+
+No serviço de backup, exportar GOMEMLIMIT=128MiB pro restic; no kopia só se a RAM estiver curta, porque ele fica mais lento.
+
+**Ganho:** Backup inicial do conjunto: restic de 175 MB para 141 MB de RAM com o mesmo tempo (5,9 contra 5,8 s); kopia de 318 MB para 173 MB, mas de 4,8 s para 7,5 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** É um limite macio: o Go passa dele se precisar, não trava o backup.
+
+#### 429. btrfs send/receive incremental pro disco de backup
+**Categoria:** armazenamento · **Componente:** btrfs send -p / receive · **Esforço:** médio · **Risco:** baixo
+
+Pro segundo disco em Btrfs, mandar snapshot somente leitura com btrfs send -p (o anterior como pai) em vez de rsync; o btrbk automatiza isso.
+
+**Ganho:** Mudança de 1% no conjunto (9 MB novos e 900 arquivos reescritos): send incremental em 0,17 s contra rsync em 2,66 s, com cache frio. Cópia inicial: 7,0 s contra 9,3 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O disco de destino precisa ser Btrfs e o snapshot pai tem que existir nos dois lados.
+
+#### 430. btrfs send com --compressed-data
+**Categoria:** armazenamento · **Componente:** btrfs-progs 6.x (protocolo 2) · **Esforço:** baixo · **Risco:** baixo
+
+Usar btrfs send --proto 2 --compressed-data: os extents comprimidos com zstd vão como estão, sem descomprimir e recomprimir no destino.
+
+**Ganho:** Snapshot do conjunto num Btrfs com compress=zstd:3: 7,1 s e 747 MB de fluxo contra 4,25 s e 521 MB (40% mais rápido e 30% menos dados).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de kernel 6.0 ou mais novo nos dois lados e btrfs-progs recente no receive.
+
+#### 431. Copiar jogos e prefixos dentro do Btrfs com cp, nunca rsync
+**Categoria:** armazenamento · **Componente:** cp (reflink) no Btrfs · **Esforço:** baixo · **Risco:** baixo
+
+Pra duplicar um prefixo do Proton, uma pasta de jogo ou de mods no mesmo Btrfs, usar cp -a (o coreutils 9 já faz reflink); rsync e gerenciadores que copiam byte a byte gastam o espaço todo.
+
+**Ganho:** Cópia de 906 MB no mesmo Btrfs: cp com reflink em 4,6 s e 0 MB a mais de disco; rsync em 8,8 s e 631 MB a mais.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As duas cópias dividem os blocos até alguém escrever; aí só o pedaço mudado ocupa espaço novo.
+
+#### 432. dd com bs=4M e oflag=direct pra gravar ISO
+**Categoria:** ferramentas · **Componente:** dd (coreutils) · **Esforço:** baixo · **Risco:** baixo
+
+No wrapper ou na documentação do Nula, gravar imagem com dd bs=4M oflag=direct status=progress, ou cp seguido de sync; nunca dd sem bs, que usa blocos de 512 bytes.
+
+**Ganho:** Imagem de 512 MB num dispositivo de bloco: dd padrão 4,19 s, dd bs=4M com fsync 0,38 s, bs=4M com oflag=direct 0,21 s e cp com sync 0,32 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num disco em RAM, que mostra o custo de CPU; num pendrive lento o tempo fica preso no pendrive, mas o bs pequeno continua gastando CPU à toa.
+
+#### 433. Não recomprimir jogo e mod em 7z
+**Categoria:** armazenamento · **Componente:** tar.zst em vez de 7z · **Esforço:** baixo · **Risco:** baixo
+
+Pra guardar ou mover jogos, mods e pacotes de dados, usar tar com zstd -3 -T0; dado de jogo já vem comprimido e o 7z quase não acha o que tirar.
+
+**Ganho:** Dados do SuperTuxKart (699 MiB): 7z -mx5 levou 32,9 s e deu 606 MiB; tar.zst -3 levou 0,81 s e deu 619 MiB (2% maior). Extrair: 7z 4,0 s e 530 MB de RAM contra tar.zst 0,77 s e 7 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** zstd -19 chegou a 604 MiB em 61 s; também não compensa nesse tipo de dado.
+
+#### 434. 7z extraindo com várias threads (7-Zip 23 ou mais novo)
+**Categoria:** desempenho · **Componente:** pacote 7zip (7zz) no lugar do p7zip 16 · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar o 7-Zip oficial (7zz, versão 23 ou mais nova) no lugar do p7zip 16.02, e deixar -mmt no padrão: ele divide a extração do LZMA2 entre as threads.
+
+**Ganho:** Extrair o 7z de 606 MiB dos dados do SuperTuxKart: 3,98 s com threads contra 12,5 s com -mmt=1 (3,1 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com várias threads a extração usou 530 MB de RAM contra 24 MB com uma; o p7zip não foi medido aqui (o Ubuntu 24.04 só tem o 7-Zip 23).
+
+#### 435. bsdtar pra extrair ZIP no lugar do unzip
+**Categoria:** ferramentas · **Componente:** libarchive (bsdtar) · **Esforço:** baixo · **Risco:** baixo
+
+Usar bsdtar -xf arquivo.zip (ou o ouch apontando pra libarchive) no lugar do unzip do Info-ZIP, que é de 2009.
+
+**Ganho:** ZIP de 631 MiB com os dados do SuperTuxKart: unzip 4,04 s, 7z 2,87 s, bsdtar 2,05 s (quase 2 vezes mais rápido que o unzip).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O bsdtar já vem com a libarchive, que o xbps e muitos apps puxam.
+
+#### 436. Criar ZIP com 7z -tzip em várias threads
+**Categoria:** ferramentas · **Componente:** 7z a -tzip · **Esforço:** baixo · **Risco:** baixo
+
+Quando precisar mandar um ZIP (escola, Windows), criar com 7z a -tzip -mx5 em vez do zip do Info-ZIP, que usa uma thread só.
+
+**Ganho:** Dados do SuperTuxKart: zip -6 em 17,4 s contra 7z -tzip em 5,9 s, com o mesmo tamanho (631 contra 630 MiB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ZIP gerado abre em qualquer sistema.
+
+#### 437. aria2c com 8 conexões pra arquivo grande
+**Categoria:** rede · **Componente:** aria2 · **Esforço:** baixo · **Risco:** baixo
+
+Pra ISO, Proton-GE, emulador ou jogo fora da Steam, baixar com aria2c -x8 -s8 -k1M em vez de curl ou wget.
+
+**Ganho:** Arquivo de 83 MB do PyPI: aria2c com 8 conexões 0,26 s contra curl 0,85 s, wget 0,79 s e aria2c com uma conexão 0,74 s (3,3 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido na nuvem, pelo proxy; em casa só ganha quando o servidor limita cada conexão abaixo da sua banda.
+
+#### 438. wget2 no lugar do wget
+**Categoria:** rede · **Componente:** wget2 · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o wget2 e usar no lugar do wget, principalmente com lista de arquivos (-i) ou espelho de site: ele abre várias conexões e usa HTTP/2.
+
+**Ganho:** 30 arquivos .crate do crates.io: wget 1,53 s contra wget2 0,31 s (5 vezes). Um arquivo grande só deu empate (0,86 contra 0,79 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As opções são quase as mesmas do wget; scripts antigos rodam igual.
+
+#### 439. curl com -Z nos scripts que baixam vários arquivos
+**Categoria:** rede · **Componente:** curl --parallel · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts do Nula que baixam vários arquivos, passar todas as URLs num curl só com -Z --parallel-max 8 --remote-name-all, em vez de um curl por arquivo num laço.
+
+**Ganho:** 30 arquivos .crate: um curl por arquivo 4,33 s, um curl só em série 1,67 s e curl -Z 0,33 s (13 vezes mais rápido que o laço).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O curl em série já ganha por reaproveitar a conexão; o -Z soma o paralelo.
+
+#### 440. curl --compressed nos scripts que baixam JSON e HTML
+**Categoria:** rede · **Componente:** curl · **Esforço:** baixo · **Risco:** baixo
+
+Pôr --compressed (ou compressed no ~/.curlrc do sistema) nos scripts que leem APIs e páginas de texto.
+
+**Ganho:** JSON do numpy no PyPI: 3,85 MB sem contra 0,68 MB com --compressed (82% menos); página simple do numpy: 2,44 MB contra 0,43 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Servidor que não comprime manda igual (o índice do crates.io veio do mesmo tamanho).
+
+#### 441. rsync na rede com -z escolhendo lz4 ou zstd
+**Categoria:** rede · **Componente:** rsync 3.2 (--zc) · **Esforço:** baixo · **Risco:** baixo
+
+Entre PCs com rsync 3.2 ou mais novo, usar -z --zc=lz4 em cabo gigabit e -z --zc=zstd no Wi-Fi; nunca deixar cair no zlib do -z de servidor antigo.
+
+**Ganho:** 906 MB por um cano que imita o ssh: sem compressão 689 MB enviados em 2,25 s; zlib 319 MB em 17,5 s; zstd 268 MB em 4,9 s; lz4 434 MB em 2,6 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em gigabit (110 MB/s) o lz4 fica em cerca de 3,9 s contra 6,3 s sem compressão; o zstd compensa abaixo de uns 60 MB/s.
+
+#### 442. zstd --rsyncable em tarball que vai ser sincronizado
+**Categoria:** armazenamento · **Componente:** zstd · **Esforço:** baixo · **Risco:** baixo
+
+Quando um tar.zst é atualizado e mandado de novo por rsync ou Syncthing, criar com zstd --rsyncable, pra uma mudança pequena não embaralhar o arquivo inteiro.
+
+**Ganho:** tar.zst de 906 MB com 1% de mudança: rsync mandou 252 MB de dado novo sem a opção contra 16,9 MB com --rsyncable (93% menos). Arquivo 3,5% maior e criar de 1,32 para 1,79 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só ajuda quando o destino já tem a versão anterior.
+
+#### 443. bubblewrap no lugar do firejail pra isolar apps
+**Categoria:** segurança · **Componente:** bwrap · **Esforço:** médio · **Risco:** baixo
+
+Pra rodar programa de fora isolado, usar bwrap (o mesmo do Flatpak) com regras do Nula, e não instalar o firejail, que é SUID root.
+
+**Ganho:** Abrir um programa vazio: bwrap 3,3 ms, firejail sem perfil 23 ms e firejail com perfil 46 ms (true sozinho 0,76 ms). O firejail tem 475 KB rodando como root; o bwrap não precisa de SUID.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O firejail traz perfis prontos para centenas de apps; com bwrap as regras têm que ser escritas.
+
+#### 444. Syncthing com varredura completa a cada 24 h
+**Categoria:** desempenho · **Componente:** syncthing (rescanIntervalS) · **Esforço:** baixo · **Risco:** baixo
+
+Com o vigia de arquivos ligado (padrão), subir rescanIntervalS de 3600 para 86400: o vigia já pega as mudanças e a varredura completa vira só rede de segurança.
+
+**Ganho:** Cada varredura completa da pasta de 91.771 arquivos sem mudança gastou 6,55 s de CPU. De hora em hora são 157 s de CPU por dia; uma vez por dia, 6,5 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em pasta onde o vigia falha (rede, FUSE), manter o intervalo curto.
+
+#### 445. Cópia de imagem de VM e de disco com rsync -S ou cp
+**Categoria:** armazenamento · **Componente:** rsync -S / cp · **Esforço:** baixo · **Risco:** baixo
+
+Pra copiar imagem de máquina virtual, de disco ou de emulador, usar cp ou rsync -aS; o rsync -a sem -S escreve os buracos como zeros e a imagem passa a ocupar o tamanho cheio.
+
+**Ganho:** Imagem esparsa de 2 GiB com 64 MiB de dados: rsync -a em 1,70 s ocupando 2 GiB; rsync -aS em 1,66 s ocupando 64 MiB; cp em 0,02 s ocupando 64 MiB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale pôr -S no alias de rsync do Nula; no Btrfs, cp ainda faz reflink.
+
+#### 446. XMP/DOCP ligado na BIOS
+**Categoria:** memória · **Componente:** BIOS + DDR4 · **Esforço:** baixo · **Risco:** baixo
+
+Ligar o perfil XMP (DOCP na ASUS, A-XMP na ASRock) pra RAM sair dos 2133 ou 2400 MHz de fábrica e rodar na velocidade da etiqueta, de preferência 3200 ou mais. Conferir depois com dmidecode -t memory.
+
+**Ganho:** Zen 2 com placa dedicada: de DDR4-2133 pra 3200 deu cerca de 7% mais FPS em 1080p e 10% em 720p (TechPowerUp, 3900X). Na iGPU de um 4750G, sair dos 2400 de fábrica pra 4000 deu cerca de 20% no World of Tanks e 25% no Far Cry 5 (iXBT).
+
+**Fonte:** [TechPowerUp: memória no Zen 2](https://techpowerup.com/review/amd-zen-2-memory-performance-scaling-benchmark/5.html); [iXBT: DDR4-4000 no 4750G](https://www.ixbt.com/live/comments/1493088)
+
+**Nota:** Custa um pouco de energia: num desktop, voltar de 3200 pra 2133 com tensão menor poupou 4,3 W parado (engineered.at). No PC de jogo o FPS vale mais.
+
+#### 447. Dois pentes em dual channel, nunca um só
+**Categoria:** memória · **Componente:** placa-mãe AM4 + DDR4 · **Esforço:** baixo · **Risco:** baixo
+
+Usar dois pentes iguais nos slots que o manual indica (quase sempre A2 e B2) e conferir que o sistema vê os dois canais. Um pente de 16 GB sozinho deixa o 4600G com metade da banda.
+
+**Ganho:** Renoir (4800HS) com RTX 2060 em 1080p: Shadow of the Tomb Raider 70 contra 57 fps e Rise of the Tomb Raider 82 contra 69 fps com dois canais. Na iGPU de um 2400G em DDR4-3200, Civilization VI fez 57,6 contra 33,9 fps.
+
+**Fonte:** [UltrabookReview: canal no Renoir](https://www.ultrabookreview.com/36308-single-dual-channel-ram-amd); [Tom's Hardware: memória no 2400G](https://www.tomshardware.com/reviews/raven-ridge-memory-scaling-benchmarks,5489.html)
+
+**Nota:** Pesa mais ainda pra Vega 7, que divide a banda da RAM com a CPU quando o desktop roda nela.
+
+#### 448. Dois ranks por canal na próxima compra de RAM
+**Categoria:** memória · **Componente:** DDR4 · **Esforço:** médio · **Risco:** baixo
+
+Na hora de ir pra 32 GB, preferir dois pentes de 16 GB dual rank em vez de dois single rank. Ver os ranks na etiqueta ou com dmidecode antes de comprar o segundo par.
+
+**Ganho:** Ryzen 9 3900X em DDR4-3200: 14% mais FPS médio no Shadow of the Tomb Raider com dois ranks por canal. No 5900X, os pentes single rank ficaram cerca de 23% atrás no 1% low do Hitman 2 (TechSpot).
+
+**Fonte:** [TechSpot: ranks e pentes](https://www.techspot.com/article/2140-ryzen-5000-memory-performance); [Tom's Hardware: memória no 2400G](https://www.tomshardware.com/reviews/raven-ridge-memory-scaling-benchmarks,5489.html)
+
+**Nota:** Quatro pentes também dão dois ranks por canal, mas a placa pode não segurar a mesma velocidade: num 2400G, quatro pentes não chegaram a 3200 (Tom's Hardware, teste do 2400G).
+
+#### 449. Autogroup desligado pro nice do nula-gamer valer
+**Categoria:** kernel · **Componente:** escalonador (CFS/EEVDF) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr kernel.sched_autogroup_enabled = 0 no sysctl. Com o autogroup ligado, cada sessão vira um grupo e o nice só vale dentro dela, então o nice -5 do jogo não ganha de uma compilação aberta noutro terminal.
+
+**Ganho:** Dois processos presos no mesmo núcleo, um com nice 0 e outro com nice 10, em sessões diferentes: 50% contra 50% de CPU com autogroup ligado e 90% contra 10% com ele desligado. Na mesma sessão deu 90% contra 10% nos dois casos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale quando o escalonador padrão está ativo; com o scx_lavd carregado no modo jogo quem decide é o lavd. Medido no kernel 6.18.
+
+#### 450. Histórico do bash em uns poucos milhares de linhas
+**Categoria:** memória · **Componente:** bash (HISTSIZE e HISTFILESIZE) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar HISTSIZE e HISTFILESIZE em 5.000 ou menos no bashrc padrão do Nula e guardar o histórico longo no atuin, que já está na lista.
+
+**Ganho:** Bash interativo num pty: 16,3 MB de RSS com histórico de 100 mil linhas contra 4,4 MB com 2 mil (mediana de 3), e 27 contra 7 ms de CPU pra abrir e sair (mediana de 10).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada aba de terminal com bash paga isso: 5 abas com 100 mil linhas de histórico somam uns 60 MB a mais.
+
+#### 451. Inserts do SQLite em uma transação só
+**Categoria:** desempenho · **Componente:** SQLite (scripts e apps) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e ferramentas do Nula que gravam muitas linhas, abrir BEGIN antes do laço e dar COMMIT no fim, em vez de deixar cada INSERT virar uma transação.
+
+**Ganho:** 20 mil INSERT em WAL com synchronous=NORMAL: 138 ms com uma transação por linha contra 22 ms com uma transação só (6 vezes; mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O disco daqui é virtual; num NVMe com synchronous=FULL a diferença cresce, porque cada commit vira um fsync.
+
+#### 452. temp_store=MEMORY no SQLite nas ferramentas que ordenam muito
+**Categoria:** desempenho · **Componente:** SQLite (PRAGMA temp_store) · **Esforço:** baixo · **Risco:** baixo
+
+Nas ferramentas que rodam e saem e fazem ORDER BY ou GROUP BY grandes sem índice, pôr PRAGMA temp_store=MEMORY.
+
+**Ganho:** ORDER BY sem índice em 1 milhão de linhas: 4,45 s com o temporário em arquivo contra 2,40 s em memória (46% menos; mediana de 3). Pico de RAM: 15 MB contra 151 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Troca RAM por tempo, então não serve pra serviço que fica ligado. Sem isso o SQLite grava o temporário em /var/tmp, no disco.
+
+#### 453. VACUUM nos bancos SQLite depois de apagar muito
+**Categoria:** manutenção · **Componente:** SQLite (VACUUM) · **Esforço:** baixo · **Risco:** baixo
+
+Depois de limpezas grandes (histórico, cache, logs guardados em SQLite), rodar VACUUM uma vez, por exemplo numa tarefa mensal do snooze, com o programa dono do banco fechado.
+
+**Ganho:** Banco de 301 MB com metade das linhas apagadas continua com 301 MB; depois do VACUUM, que levou 0,6 s, caiu pra 151 MB e a varredura completa foi de 137 para 103 ms (25% menos; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de espaço livre do tamanho do banco enquanto roda. Nunca rodar no banco do navegador com ele aberto.
+
+#### 454. FTS5 pra busca de texto no SQLite, no lugar de LIKE
+**Categoria:** desempenho · **Componente:** SQLite (FTS5) · **Esforço:** médio · **Risco:** baixo
+
+Nas ferramentas que buscam palavras em muitos textos (notas, histórico, manuais), criar uma tabela fts5 com content= apontando pra tabela original e buscar com MATCH.
+
+**Ganho:** 300 mil textos de 40 palavras, 5 buscas: 426 ms com LIKE '%palavra%' contra 3,4 ms com FTS5 (mais de 100 vezes; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O índice ocupa espaço (texto e índice juntos deram 111 MB) e o FTS5 acha palavras inteiras, não pedaços de palavra.
+
+#### 455. Gerar .pyc ao instalar com uv (UV_COMPILE_BYTECODE=1)
+**Categoria:** desempenho · **Componente:** uv + CPython · **Esforço:** baixo · **Risco:** baixo
+
+Pôr UV_COMPILE_BYTECODE=1 no ambiente (ou --compile-bytecode) ao instalar ferramentas e venvs com uv, e nunca exportar PYTHONDONTWRITEBYTECODE=1 no perfil.
+
+**Ganho:** Importar rich, requests, jinja2, yaml, click e pygments num venv do uv: 392 ms sem .pyc contra 177 ms com .pyc (2,2 vezes; mediana de 10). O uv não gera .pyc por padrão, então a primeira execução paga; com PYTHONDONTWRITEBYTECODE, toda execução paga.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A instalação fica alguns segundos mais lenta e o venv ganha os .pyc (o de teste ficou com 31 MB).
+
+#### 456. Teto de heap no Node pros serviços pequenos que ficam ligados
+**Categoria:** memória · **Componente:** Node.js (--max-old-space-size) · **Esforço:** baixo · **Risco:** médio
+
+Nos serviços e ferramentas em Node que ficam abertos (servidor de linguagem, bot, painel), passar --max-old-space-size com folga sobre o uso real, por exemplo 192 pra um app com 100 MB vivos.
+
+**Ganho:** Script com cerca de 100 MB vivos e muito lixo: pico de 397 MB no padrão contra 200 MB com 192 e 185 MB com 128, e tempo de 1,27 s para 1,45 e 1,60 s (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se o uso real passar do teto o processo morre por falta de memória: medir o pico antes de fixar.
+
+#### 457. git maintenance pelo snooze nos repositórios de trabalho
+**Categoria:** manutenção · **Componente:** git maintenance · **Esforço:** baixo · **Risco:** baixo
+
+Como o Void não tem systemd nem cron por padrão, agendar git maintenance run --auto (ou --task=gc) em cada repositório numa tarefa diária do snooze; o gc automático do git só dispara com 6.700 objetos soltos.
+
+**Ganho:** Repositório com 3.001 commits, 13.022 objetos soltos e 1.000 tags soltas: .git de 58 MB para 3,3 MB; git log de 3.000 commits de 42,8 para 19,5 ms, rev-list --all --objects de 130 para 21 ms e git describe de 10,7 para 1,9 ms (mediana de 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O commit-graph, que já está na lista, é uma das tarefas do maintenance; este item cobre empacotar objetos e refs.
+
+#### 458. mutool ou qpdf pra juntar PDF, sem pdftk
+**Categoria:** ferramentas · **Componente:** mupdf-tools / qpdf · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e no menu de contexto do gerenciador de arquivos, juntar com mutool merge ou qpdf --empty --pages ... --; deixar o pdftk (que no Void e no Ubuntu é a versão em Java) e o Ghostscript fora dessa tarefa.
+
+**Ganho:** Juntar 5 PDFs de texto de 55 páginas e um escaneado de 12: mutool 17 ms, qpdf 37 ms, pdfunite 205 ms, pdftk 282 ms e gs 1,02 s (mediana de 5). Pico de RAM: qpdf 15 MB, mutool 17 MB, pdftk 78 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O gs recomprime as imagens ao juntar (saiu com 1,6 MB contra 9,4 MB), o que pode ser bom ou estragar a qualidade.
+
+#### 459. Ghostscript /ebook pra encolher PDF escaneado
+**Categoria:** armazenamento · **Componente:** ghostscript (pdfwrite) · **Esforço:** baixo · **Risco:** baixo
+
+Pra PDF de scanner ou de foto que vai por e-mail ou fica guardado, rodar gs -sDEVICE=pdfwrite -dPDFSETTINGS=/ebook; o qpdf só reorganiza e não encolhe imagem.
+
+**Ganho:** PDF de 12 páginas escaneadas: de 8,43 MB para 0,70 MB (12 vezes menor) em 251 ms; qpdf --recompress-flate --object-streams=generate tirou só 8 KB (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O /ebook reduz as imagens pra 150 dpi: bom pra ler na tela, ruim pra imprimir; pra impressão, usar /printer.
+
+#### 460. mutool draw pra gerar imagem de página de PDF
+**Categoria:** ferramentas · **Componente:** mupdf-tools (mutool draw) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que fazem miniatura ou convertem páginas em PNG (inclusive antes de OCR), usar mutool draw no lugar do pdftoppm.
+
+**Ganho:** 30 páginas de texto a 150 dpi em PNG: pdftoppm 8,91 s contra mutool draw 1,17 s (7,6 vezes; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os leitores de PDF com poppler não mudam; isto vale pros scripts e lotes.
+
+#### 461. Tesseract em lote com OMP_THREAD_LIMIT=1 e um processo por núcleo
+**Categoria:** desempenho · **Componente:** tesseract (OpenMP) · **Esforço:** baixo · **Risco:** baixo
+
+Ao passar OCR em várias páginas, rodar ls *.png | OMP_THREAD_LIMIT=1 xargs -P4 -I{} tesseract {} {} em vez de um tesseract por vez com OpenMP, e nunca rodar vários em paralelo sem o limite.
+
+**Ganho:** 8 páginas a 300 dpi: 16,1 s um por vez com OpenMP, 15,2 s um por vez com 1 thread e 4,40 s com 1 thread e 4 em paralelo (mediana de 3). Quatro em paralelo com o OpenMP padrão não terminaram em mais de 10 minutos, e dois em paralelo passaram de 120 s contra 2,0 s com o limite (3 rodadas).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O travamento com OpenMP em paralelo pode ser exagerado nesta máquina virtual, mas o lote com limite ganhou de qualquer jeito.
+
+#### 462. Opus no lugar de MP3 pra converter música e áudio
+**Categoria:** armazenamento · **Componente:** ffmpeg (libopus) · **Esforço:** baixo · **Risco:** baixo
+
+Ao converter música pro celular ou guardar gravações, usar -c:a libopus -b:a 96k a 128k em vez de MP3 a 192k.
+
+**Ganho:** 9 min 52 s de música: MP3 192k com 14,2 MB em 8,5 s; Opus 128k com 10,2 MB em 7,0 s; Opus 96k com 7,6 MB em 6,3 s, 46% menor que o MP3 (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A qualidade de ouvido não foi medida aqui. Som de carro e aparelho antigo podem não tocar Opus.
+
+#### 463. ImageMagick em lote: uma thread por processo e xargs -P
+**Categoria:** desempenho · **Componente:** ImageMagick (OpenMP) · **Esforço:** baixo · **Risco:** baixo
+
+Pra redimensionar ou converter muitas fotos, rodar com MAGICK_THREAD_LIMIT=1 e xargs -P4 em vez de um convert por vez usando o OpenMP.
+
+**Ganho:** 24 fotos 6000x4000 reduzidas pra 1920 de largura: 8,63 s uma por vez com OpenMP, 4,59 s com xargs -P4 sem limite e 4,41 s com limite 1 e -P4 (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O vips, que já está na lista, é ainda mais leve pra miniatura; isto vale pros scripts que dependem do ImageMagick.
+
+#### 464. resvg pra converter SVG em PNG
+**Categoria:** ferramentas · **Componente:** resvg (Rust) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que geram PNG de ícones e artes do tema do Nula, usar o resvg no lugar do rsvg-convert e do ImageMagick.
+
+**Ganho:** 300 ícones do Papirus pra 256x256, um processo por ícone: resvg 1,28 s, rsvg-convert 3,14 s e ImageMagick 7,21 s (mediana de 5). Pico de RAM por ícone: 5,9 MB contra 18,4 MB do rsvg-convert.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O resvg não roda script dentro do SVG e pode faltar algum filtro raro; conferir os ícones com filtros.
+
+#### 465. sort com -S e --parallel nos scripts
+**Categoria:** memória · **Componente:** sort (coreutils) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que ordenam arquivos grandes, usar sort -S 128M --parallel=4 (ou o número de núcleos). Lendo arquivo, o GNU sort reserva memória do tamanho da entrada; lendo de pipe, usa buffer pequeno e uma thread só.
+
+**Ganho:** 6 milhões de linhas (281 MB), LC_ALL=C. De arquivo: 1,82 s e 840 MB de pico no padrão contra 1,91 s e 134 MB com -S 128M. De pipe: 2,69 s no padrão contra 2,02 s com -S 128M e 1,90 s com -S 1G (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com -S menor o sort grava pedaços em TMPDIR; se /tmp for tmpfs, apontar TMPDIR pro disco em arquivos muito grandes.
+
+#### 466. find -xdev nos scripts que varrem a partir da raiz
+**Categoria:** desempenho · **Componente:** find (findutils) · **Esforço:** baixo · **Risco:** médio
+
+Em scripts que procuram arquivos a partir de / (limpeza, auditoria), usar -xdev pra não entrar em /proc, /sys, pendrives e pastas de rede.
+
+**Ganho:** find / -name: 12,7 s sem -xdev contra 0,87 s com (mediana de 5). Quase tudo veio de uma montagem FUSE de rede com 2.085 entradas (12,2 s); /proc e /sys somaram 66 mil entradas e só 0,05 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Btrfs cada subvolume tem outro número de dispositivo, então -xdev também para nos subvolumes (como @home): passar os pontos de partida um a um.
+
+#### 467. xargs -P nos scripts que processam arquivo por arquivo
+**Categoria:** desempenho · **Componente:** xargs (findutils) · **Esforço:** baixo · **Risco:** baixo
+
+Trocar for f in ...; do comando $f; done por find ... -print0 | xargs -0 -P$(nproc) quando cada arquivo é independente e o comando usa uma thread só.
+
+**Ganho:** 48 arquivos de 5,8 MB com gzip -9: 21,9 s em série contra 5,56 s com xargs -P4 (3,9 vezes; mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O xargs já vem no sistema; o rust-parallel, que está na lista, ajuda quando precisa de saída organizada ou de trabalhos mais complexos.
+
+#### 468. Um processo pra muitos arquivos: find -exec {} + e sed -i em lote
+**Categoria:** desempenho · **Componente:** find e sed · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts, usar find ... -exec comando {} + e sed -i com vários arquivos de uma vez, em vez de -exec comando {} \; ou de um sed por arquivo num laço.
+
+**Ganho:** 5.000 arquivos de 2 KB: grep -c com -exec {} \; levou 5,47 s contra 17 ms com -exec {} +; trocar uma palavra com um sed por arquivo levou 7,10 s contra 0,59 s com um sed -i pra todos (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O fastmod e o sd, que já estão na lista, fazem a troca em paralelo; isto vale pros scripts em sh que não podem depender deles.
+
+#### 469. Builtins do bash no lugar de cat, cut e echo em laço
+**Categoria:** desempenho · **Componente:** bash · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts em bash, ler arquivo com $(<arquivo) em vez de $(cat arquivo) e cortar caminho com ${f##*/} em vez de echo | cut, porque cada programa externo dentro de $(...) cria processo.
+
+**Ganho:** Laço em 2.000 arquivos: 5,50 s com $(cat) e echo | cut contra 32 ms com $(<f) e ${f##*/} (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O dash, que já está na lista pros scripts do sistema, não tem $(<f); lá, usar read com redirecionamento.
+
+#### 470. awk, não while read, pra processar texto linha a linha
+**Categoria:** desempenho · **Componente:** awk · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que somam, filtram ou reformatam linhas, mandar o arquivo pro awk em vez de um laço while read do shell.
+
+**Ganho:** Somar um campo em 500 mil linhas: 1,72 s com while read do bash, 82,7 ms com gawk e 57,8 ms com mawk (30 vezes; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O mawk como awk do sistema já está na lista; este item é sobre não fazer o trabalho no próprio shell.
+
+### Ganhos pequenos (471 em diante)
+
+#### 471. GraphicsMagick nos scripts que usam sintaxe do ImageMagick
 **Categoria:** ferramentas · **Componente:** GraphicsMagick · **Esforço:** baixo · **Risco:** baixo
 
 Onde o script não pode ir pro vips, trocar convert por gm convert, que aceita quase as mesmas opções.
@@ -4249,7 +5021,7 @@ Onde o script não pode ir pro vips, trocar convert por gm convert, que aceita q
 
 **Nota:** Algumas opções do ImageMagick 7 não existem no gm.
 
-#### 402. Chamar node_modules/.bin direto, sem npx
+#### 472. Chamar node_modules/.bin direto, sem npx
 **Categoria:** ferramentas · **Componente:** npm · **Esforço:** baixo · **Risco:** baixo
 
 Nos scripts e atalhos, chamar ./node_modules/.bin/ferramenta (ou pôr essa pasta no PATH do projeto) em vez de npx.
@@ -4260,7 +5032,7 @@ Nos scripts e atalhos, chamar ./node_modules/.bin/ferramenta (ou pôr essa pasta
 
 **Nota:** Só importa em script que chama muitas vezes.
 
-#### 403. Editor leve pro root, visudo e commit rápido
+#### 473. Editor leve pro root, visudo e commit rápido
 **Categoria:** desktop · **Componente:** mg ou nano · **Esforço:** baixo · **Risco:** baixo
 
 Pôr EDITOR=mg (ou nano) pro root e pros comandos que abrem editor por um instante; o editor de trabalho continua o de sempre.
@@ -4270,6 +5042,360 @@ Pôr EDITOR=mg (ou nano) pro root e pros comandos que abrem editor por um instan
 **Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
 
 **Nota:** Conforto; o tempo do nvim no teste ficou inflado porque ele espera o terminal responder.
+
+#### 474. Memória da VM em páginas grandes
+**Categoria:** memória · **Componente:** QEMU/KVM (memória do convidado) · **Esforço:** médio · **Risco:** baixo
+
+Conferir que o QEMU recebe THP (AnonHugePages em /proc/PID/smaps_rollup, já que o Nula usa THP em madvise) e, na VM que fica sempre ligada, usar <memoryBacking><hugepages/> com páginas de 2 MiB reservadas.
+
+**Ganho:** IBM: num convidado de 64 GiB, as tabelas de página do host caíram de cerca de 260 MiB para 7 MiB e a carga do host foi de mais de 7 para menos de 6 CPUs (15% menos). O Fedora cita ganho da ordem de 20%, dependendo da carga.
+
+**Fonte:** [IBM: memória de convidado KVM em páginas grandes](https://www.ibm.com/support/knowledgecenter/linuxonibm/pdf/lnz_perf_KVM-guest-backingHP.pdf); [Fedora: KVM Huge Page Backed Memory](https://fedoraproject.org/wiki/Features/KVM_Huge_Page_Backed_Memory)
+
+**Nota:** Teste da IBM foi em mainframe z15; páginas reservadas ficam presas mesmo com a VM desligada. 1 GiB estático não compensa (ver descartes).
+
+#### 475. Rede virtio nas VMs, nunca e1000
+**Categoria:** rede · **Componente:** QEMU/libvirt (rede) · **Esforço:** baixo · **Risco:** baixo
+
+Usar model type='virtio' na placa de rede das VMs (o libvirt liga vhost-net junto) e instalar o virtio-win no Windows.
+
+**Ganho:** Teste no fórum do Proxmox: virtio a 10,2 Gbit/s e 0,10 ms de ping contra 1,27 Gbit/s e 0,19 ms da e1000 emulada.
+
+**Fonte:** [Fórum Proxmox: rede KVM virtio contra e1000](https://forum.proxmox.com/goto/post?id=33444)
+
+**Nota:** Números de 2011; o sentido continua o mesmo, mas o valor exato mudou.
+
+#### 476. VM Windows com poucos vCPUs e salva quando parada
+**Categoria:** energia · **Componente:** QEMU/libvirt (Windows) · **Esforço:** baixo · **Risco:** baixo
+
+Dar 2 a 4 vCPUs à VM Windows e usar virsh managedsave quando não estiver usando, em vez de deixá-la ligada à toa.
+
+**Ganho:** Fórum do Proxmox: cada vCPU de um Windows 11 24H2 parado somou de 3,5 a 4,5% de carga no núcleo do host. Outro caso: cerca de mil saídas de HLT por segundo por vCPU, 3 a 5% da CPU do host, contra um punhado por segundo numa VM Linux parada.
+
+**Fonte:** [Fórum Proxmox: CPU alta com Windows parado](https://forum.proxmox.com/goto/post?id=819815); [Microsoft Q&A: Windows em VM acordando a CPU](https://learn.microsoft.com/en-us/answers/questions/263936/windows-server-core-in-a-vm-reducing-cpu-wakeups-w)
+
+**Nota:** Relatos isolados em Xeon; mexer nos flags Hyper-V não resolveu (ver descartes).
+
+#### 477. Pasta de build num volume, fora da camada do contêiner
+**Categoria:** desempenho · **Componente:** Podman / distrobox · **Esforço:** baixo · **Risco:** baixo
+
+Montar o código, target/, node_modules e caches de build como volume ou bind (-v ~/src:/src:Z) em vez de escrever na camada overlay do contêiner.
+
+**Ganho:** Extrair 18,8 mil arquivos levou 0,40 s numa pasta comum contra 0,50 s no overlay do kernel e 5,73 s no fuse-overlayfs.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medição única; além do tempo, o build sobrevive quando o contêiner é apagado.
+
+#### 478. Gravar e transmitir em 720p60 ou 1080p30 na RX 580
+**Categoria:** jogo · **Componente:** OBS Studio + VCE 3.4 · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o perfil padrão do OBS em 720p60 (ou 1080p30) quando o codificador for VA-API na RX 580, e só subir pra 1080p60 se a gravação não mostrar quadros perdidos.
+
+**Ganho:** Dois donos de RX 580 no fórum do OBS: VA-API deu conta de 720p60 e 1080p30, mas acusou sobrecarga em 1080p60; noutro relato, 1080p60 ficou em cerca de 30 fps. Aqui, 720p custou metade da CPU do 1080p no x264 (7,9 contra 16,4 s).
+
+**Fonte:** [Fórum OBS: 1080p60 travando com RX 580](https://obsproject.com/forum/threads/1080p-60fps-laggy-on-linux-r5-2600-rx-580-8gb.123671/); [Fórum OBS: VAAPI a 8 fps na Radeon 580X](https://obsproject.com/forum/threads/vaapi-and-amf-encoding-running-at-only-8-fps-with-35-gpu-usage.146354/); medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Relatos de 2020 e 2021; o OBS 30 mudou o caminho do VA-API, então vale testar 1080p60 antes.
+
+#### 479. obs-vkcapture pra capturar o jogo, não a tela
+**Categoria:** jogo · **Componente:** OBS Studio (captura) · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o obs-vkcapture, abrir o jogo com obs-gamecapture %command% e usar a fonte Game Capture no lugar da captura de tela pelo PipeWire.
+
+**Ganho:** Flathub: com captura de tela pelo PipeWire e VA-API padrão, o OBS só segurava 1440p30 numa RX 6900 XT; com obs-vkcapture e o VA-API do GStreamer, 4K60 sem travar. Um dono de RX 580 relatou resultado bem melhor.
+
+**Fonte:** [Flathub Discourse: OBS 4K60 com placas AMD](https://discourse.flathub.org/t/easy-way-to-get-good-4k-60fps-obs-encoding-performance-with-amd-gpus/2741)
+
+**Nota:** Relato de 2022 sem medida de CPU; só pega jogo Vulkan e OpenGL.
+
+#### 480. HEVC no VCE pra gravar e pro Moonlight
+**Categoria:** jogo · **Componente:** OBS / Sunshine (VA-API) · **Esforço:** baixo · **Risco:** baixo
+
+Escolher HEVC (hevc_vaapi) no OBS pra gravação local e no Sunshine quando o aparelho do Moonlight decodifica HEVC; deixar H.264 só pra Twitch e aparelho antigo.
+
+**Ganho:** No mesmo PSNR, HEVC precisou de 31 a 40% menos bitrate que H.264: x265 a 3000 kbit/s deu 31,9 dB, o mesmo que o x264 a 5000 kbit/s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com x264 e x265 por software em vídeo sintético; o VCE 3.4 rende menos que o x265, então a economia real deve ser menor.
+
+#### 481. kopia gravando no log só os erros
+**Categoria:** manutenção · **Componente:** kopia (~/.cache/kopia) · **Esforço:** baixo · **Risco:** baixo
+
+Passar --file-log-level=error e --disable-content-log (ou pôr no wrapper do nula), pra o kopia não escrever log de depuração a cada backup.
+
+**Ganho:** Backup inicial do conjunto: 46 MB de log no padrão contra 4 KB com as duas opções; cada backup sem mudança soma mais 0,6 MB no padrão e nada com elas. Aqui ~/.cache/kopia chegou a 394 MB depois de umas 15 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quando der problema, liga o nível info de novo só naquela vez.
+
+#### 482. Conferir 10% do backup por semana
+**Categoria:** manutenção · **Componente:** restic check --read-data-subset · **Esforço:** baixo · **Risco:** baixo
+
+Agendar restic check --read-data-subset=10% toda semana (ou kopia snapshot verify --verify-files-percent=10): em 10 semanas o repositório inteiro foi lido uma vez.
+
+**Ganho:** Repositório de 313 MB em disco local: check só de metadados 1,47 s, 10% dos dados 1,58 s e tudo 2,80 s. Num HD externo ou na nuvem a leitura completa cresce com o tamanho; 10% custa um décimo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem conferir, um pack estragado só aparece na hora de restaurar.
+
+#### 483. Scrub do Btrfs uma vez por mês
+**Categoria:** manutenção · **Componente:** btrfs scrub · **Esforço:** baixo · **Risco:** baixo
+
+Agendar btrfs scrub start -B / no snooze uma vez por mês, com o PC parado: ele lê tudo e confere os checksums, e avisa se algum arquivo apodreceu.
+
+**Ganho:** Estraguei 4 KB de um arquivo direto na imagem: o scrub achou (csum=1, erro não corrigível) e a leitura do arquivo passou a dar erro em vez de devolver lixo. Velocidade em RAM: 431 MB em 0,15 s; no NVMe o limite é o disco.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com perfil single nos dados ele só avisa, não conserta; o conserto vem do backup.
+
+#### 484. compsize pra ver quanto o zstd do Btrfs poupa
+**Categoria:** ferramentas · **Componente:** compsize · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o compsize e usar compsize /caminho pra ver o tamanho real em disco de uma pasta comprimida.
+
+**Ganho:** Cópia de /usr/share num Btrfs com compress=zstd:1: 677 MB de dados ocupando 431 MB (63%); o du mostra o tamanho sem compressão e engana.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só lê; precisa de root.
+
+#### 485. Conferir a gravação com cmp contra a ISO
+**Categoria:** ferramentas · **Componente:** cmp (diffutils) · **Esforço:** baixo · **Risco:** baixo
+
+Depois de gravar, conferir com cmp -n TAMANHO imagem.iso /dev/sdX em vez de calcular dois hashes.
+
+**Ganho:** Imagem de 512 MB: cmp 0,22 s contra sha256sum da ISO e do dispositivo 0,87 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O hash da ISO baixada continua sendo conferido uma vez contra o do site.
+
+#### 486. f3probe pra testar pendrive e cartão antes de confiar
+**Categoria:** ferramentas · **Componente:** f3 (f3probe) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar f3probe --destructive --time-ops /dev/sdX em pendrive ou cartão novo, principalmente os baratos, pra achar capacidade falsa antes de gravar algo importante.
+
+**Ganho:** Dispositivo de 512 MB: o teste rápido terminou em 0,16 s, sem precisar escrever o disco inteiro como o f3write e o f3read.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Apaga o conteúdo; usar só em mídia vazia.
+
+#### 487. unrar oficial pra extrair RAR grande
+**Categoria:** ferramentas · **Componente:** unrar (não livre) ou bsdtar · **Esforço:** baixo · **Risco:** baixo
+
+Pra RAR grande (pacotes de mods, repacks), usar o unrar da RARLAB; quem quer só software livre usa bsdtar, que é o mesmo motor do unrar-free.
+
+**Ganho:** RAR de 620 MiB dos dados do SuperTuxKart: unrar 2,73 s, unrar-free 4,03 s, bsdtar 4,02 s (unrar 32% mais rápido).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Licença não livre; fica como pacote opcional.
+
+#### 488. Syncthing pra sincronizar pastas entre os PCs de casa
+**Categoria:** rede · **Componente:** syncthing · **Esforço:** baixo · **Risco:** baixo
+
+Usar Syncthing (serviço de usuário no runit) pra saves, documentos e configs entre PCs; na rede de casa desligar descoberta global, relays e NAT.
+
+**Ganho:** Parado com uma pasta de 91.771 arquivos: 83 MB de RAM (65 MB do processo principal e 18 MB do monitor) e CPU perto de zero (0,07 s em 2 minutos). A primeira varredura gastou 8,3 s de CPU.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Aqui escutando só em 127.0.0.1; em casa liberar a porta 22000 só pra rede local.
+
+#### 489. pv pra ver progresso em cópia e dd
+**Categoria:** ferramentas · **Componente:** pv · **Esforço:** baixo · **Risco:** baixo
+
+Pôr pv no meio dos canos longos (imagem, backup, compressão) pra ver velocidade e tempo restante.
+
+**Ganho:** Cano de 512 MB até o zstd: cat 0,32 s contra pv 0,25 s; o pv não atrasou nada (usa splice).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Conforto; o ganho é saber quanto falta.
+
+#### 490. Lixeira no terminal com gio trash
+**Categoria:** ferramentas · **Componente:** gio (glib) · **Esforço:** baixo · **Risco:** baixo
+
+Ensinar gio trash (já vem com a glib do GTK) pra apagar arquivos pela lixeira no terminal, em vez de instalar o trash-cli em Python.
+
+**Ganho:** 2.000 arquivos: gio trash 0,08 s contra trash-put 0,36 s (rm 0,03 s); um arquivo só: gio 0,00 s contra trash-put 0,05 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Funciona em pasta local sem o gvfs rodando.
+
+#### 491. RAM de 3600 a 4000 com FCLK em 1:1 no Renoir
+**Categoria:** memória · **Componente:** BIOS (FCLK, UCLK, MCLK) · **Esforço:** médio · **Risco:** médio
+
+Se os pentes aguentarem, subir a RAM pra 3600 a 4000 e travar o FCLK na metade da taxa (1800 a 2000 MHz), sempre em 1:1 com a memória. Testar com memtest86+ e stressapptest antes de usar no dia a dia.
+
+**Ganho:** 4750G: latência de memória de 80,2 ns em DDR4-3200 pra 72,2 ns em DDR4-4000 com FCLK 2000 em 1:1. O Renoir costuma aguentar FCLK de 2000 a 2300 MHz, contra 1800 a 1933 do Ryzen 3000 (Tom's Hardware).
+
+**Fonte:** [Tom's Hardware: 4750G](https://www.tomshardware.com/reviews/amd-ryzen-7-pro-4750g-renoir-review/2)
+
+**Nota:** Uma amostra só, e cada chip é uma loteria. A Tom's usou SoC e VDDP em 1,3 V, alto pra uso diário. Jogando na RX 580 o ganho é pequeno (ver os itens que não valem); ganha o desktop na iGPU e o jogo preso na CPU.
+
+#### 492. Command rate 1T na RAM
+**Categoria:** memória · **Componente:** BIOS (timings) · **Esforço:** baixo · **Risco:** baixo
+
+Na BIOS, pôr o Command Rate em 1T e testar a estabilidade; se não segurar, voltar pra 2T e deixar assim.
+
+**Ganho:** Ryzen 7 3700X: 2T custou menos de 1% na média e cerca de 3% no 7-Zip em DDR4-3200 (Tom's Hardware).
+
+**Fonte:** [Tom's Hardware: timings no Ryzen 3000](https://www.tomshardware.com/reviews/amd-ryzen-3000-best-memory-timings,6310.html)
+
+**Nota:** Ganho pequeno, só vale se for de graça na estabilidade.
+
+#### 493. Limite de 45 W na BIOS pro PC no modo eco
+**Categoria:** energia · **Componente:** BIOS (cTDP ou PPT do PBO manual) · **Esforço:** baixo · **Risco:** baixo
+
+Na BIOS, pôr o cTDP do 4600G em 45 W, ou baixar o PPT no PBO manual dos 88 W de fábrica pra perto de 60 W. Fica fixo até reiniciar, então serve pra quem quer o PC frio e quieto o tempo todo.
+
+**Ganho:** Ryzen 7 8700G no Linux: com cTDP de 45 W perdeu cerca de 7% na média e gastou 72% da energia da CPU (43 W médios, 62 W de pico); a 35 W perdeu 19% gastando 57% (Phoronix). O PPT de fábrica do Renoir é 88 W (Tom's Hardware).
+
+**Fonte:** [Phoronix: 8000G a 35 e 45 W](https://phoronix.com/review/ryzen-8000g-35w-45w/5); [Tom's Hardware: 4750G](https://www.tomshardware.com/reviews/amd-ryzen-7-pro-4750g-renoir-review/2)
+
+**Nota:** Medido num APU Zen 4, não no 4600G. Jogando na RX 580 a CPU raramente encosta em 45 W; perde mais em compilação. Não dá pra trocar sem reiniciar, ao contrário do EPP do nula-gamer.
+
+#### 494. Offset negativo pequeno no Vcore
+**Categoria:** energia · **Componente:** BIOS (Vcore offset) · **Esforço:** baixo · **Risco:** médio
+
+Na BIOS, usar offset de tensão negativo de -0,025 a -0,05 V, nunca Vcore fixo, e conferir com um teste de desempenho (não só clock e temperatura) que nada piorou.
+
+**Ganho:** Ryzen 5 3600 com -0,05 V: carga em todos os núcleos caiu de cerca de 1,39 V pra 1,344 V, com nota igual no Cinebench e um pouco mais frio (Gamers Nexus).
+
+**Fonte:** [Gamers Nexus: undervolt no Ryzen 3000](https://gamersnexus.net/guides/3494-amd-ryzen-3000-undervolting-offset-override)
+
+**Nota:** Ganho varia por chip e placa; numa X570 com 3900X, abaixo de -0,05 V já travava no boot. Se travar, voltar ao padrão com o CMOS.
+
+#### 495. Clocksource em tsc, nunca em hpet
+**Categoria:** kernel · **Componente:** relógio do kernel · **Esforço:** baixo · **Risco:** médio
+
+Conferir /sys/devices/system/clocksource/clocksource0/current_clocksource e o dmesg (grep tsc). Se o kernel marcou o TSC como instável e caiu pro hpet, atualizar a BIOS e investigar antes de forçar qualquer coisa. O nula-doctor pode avisar quando isso acontecer.
+
+**Ganho:** Com o clocksource em hpet, a leitura do relógio (read_hpet) comeu 64% do tempo de CPU num teste de carga HTTP. Num Ryzen 5 3400G, a calibração do TSC errou cerca de 820 ppm, uns 70 s por dia de atraso.
+
+**Fonte:** [Blog: HPET comendo CPU](https://kauruus.github.io/posts/2022/12/29-high-hpet-cpu-usage); [kernel bugzilla 208887](https://bugzilla.kernel.org/show_bug.cgi?id=208887)
+
+**Nota:** Jogos leem o relógio o tempo todo. Forçar tsc=reliable com TSC ruim pode dar relógio errado; é diagnóstico, não ajuste cego.
+
+#### 496. ext4 com commit=60 no PC de casa
+**Categoria:** armazenamento · **Componente:** ext4 · **Esforço:** baixo · **Risco:** médio
+
+Montar o ext4 com commit=60 (o padrão é 5 s) pra juntar as gravações do diário e deixar o NVMe dormir mais tempo. O Btrfs já usa 30 s por padrão.
+
+**Ganho:** Uma linha gravada por segundo durante 2 minutos: 53 gravações no disco com commit=5 contra 11 com commit=60 (632 contra 144 setores), cerca de 5 vezes menos acordadas do disco.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Num travamento ou falta de luz perde até 60 s do que não foi salvo com fsync. Contagem de gravações, não watts; medido em disco virtual.
+
+#### 497. zsh com compinit -C e dump compilado (zcompile)
+**Categoria:** desktop · **Componente:** zsh (compinit) · **Esforço:** baixo · **Risco:** baixo
+
+Pra quem usa zsh: chamar compinit -C, que pula a checagem de segurança das pastas de completamento, e compilar o .zcompdump com zcompile depois de instalar pacotes.
+
+**Ganho:** Abrir zsh interativo: 18,2 ms com compinit normal, 12,5 ms com compinit -C e 4,9 ms com -C e o dump compilado (mediana de 30). O zsh puro abre em 2,4 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O -C não enxerga completamentos novos: refazer o dump depois de instalar pacotes, por exemplo num gancho do xbps.
+
+#### 498. Barra do tmux sem #(comando) a cada segundo
+**Categoria:** desktop · **Componente:** tmux (status-right) · **Esforço:** baixo · **Risco:** baixo
+
+Montar a barra do tmux com os formatos internos (%H:%M e #{...}) e status-interval de 15 s ou mais; evitar #(date) ou #(script) com status-interval 1, que cria processos a cada segundo.
+
+**Ganho:** Cliente ligado e parado por 60 s: 0,39 s de CPU com dois #(comando) a cada 1 s contra 0,02 s com o relógio interno e 0,00 s no padrão (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem cliente ligado o tmux não desenha a barra, então o custo só aparece com a janela aberta.
+
+#### 499. Monitor de processos no terminal atualizando a cada 3 s
+**Categoria:** desktop · **Componente:** htop / btop / top · **Esforço:** baixo · **Risco:** baixo
+
+Usar htop -d 30 (ou delay=30 no htoprc) e update_ms = 3000 no btop, pra deixar o monitor aberto num canto da tela sem pesar.
+
+**Ganho:** 60 s parado num pty com 98 processos: htop no padrão de 1,5 s gastou 17 ticks de CPU, htop -d 30 gastou 9, btop no padrão de 2 s gastou 7 e top gastou 3 (mediana de 3). RAM (PSS): 2,8 MB no htop, 3,3 MB no btop e 3,7 MB no top.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 300 a 400 processos num desktop, o custo de cada atualização cresce na mesma proporção.
+
+#### 500. mmap_size no SQLite pros bancos de leitura pesada
+**Categoria:** desempenho · **Componente:** SQLite (PRAGMA mmap_size) · **Esforço:** baixo · **Risco:** médio
+
+Nos bancos lidos com frequência (catálogo de fotos, cache, índice de arquivos), ligar PRAGMA mmap_size=268435456 ou mais ao abrir a conexão.
+
+**Ganho:** Banco de 300 MB no cache do SO, mmap de 1 GB: varredura de 204 para 176 ms (14% menos) e 200 mil leituras por chave de 635 para 531 ms (16% menos; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Um erro de leitura no arquivo mapeado vira SIGBUS em vez de código de erro; não usar em banco que fica em pasta de rede.
+
+## 501 a 505: rumo às 600
+
+#### 501. journal_size_limit pra o arquivo -wal não ficar enorme
+**Categoria:** armazenamento · **Componente:** SQLite (PRAGMA journal_size_limit) · **Esforço:** baixo · **Risco:** baixo
+
+Junto com o WAL, pôr PRAGMA journal_size_limit=67108864 (64 MB) nos bancos que recebem transações grandes.
+
+**Ganho:** Depois de uma transação de 1,5 milhão de linhas num banco de 309 MB, o arquivo -wal ficou com 310 MB no padrão e encolheu pra 64 MB com o limite.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O tamanho em disco é o mesmo em toda rodada; o ganho é espaço, não velocidade.
+
+#### 502. npm ci sem audit e fund quando tiver que usar npm
+**Categoria:** ferramentas · **Componente:** npm · **Esforço:** baixo · **Risco:** baixo
+
+Quando um projeto exigir npm, rodar npm ci --no-audit --no-fund --prefer-offline, ou pôr audit=false e fund=false no .npmrc.
+
+**Ganho:** 84 pacotes com cache quente: 649 ms contra 577 ms (11% menos; mediana de 5), sem a consulta ao registro só pra auditoria.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Rodar npm audit à parte de vez em quando; o pnpm, que está na lista, continua sendo a escolha principal.
+
+#### 503. avifenc com -j all
+**Categoria:** desempenho · **Componente:** libavif (avifenc) · **Esforço:** baixo · **Risco:** baixo
+
+Ao gerar AVIF, passar -j all; nas versões em que o padrão é uma thread, o avifenc usa um núcleo só.
+
+**Ganho:** Foto 3000x2000 em speed 6: 1,29 s com -j 1 contra 0,59 s com -j all (2,2 vezes em 4 núcleos; mediana de 3), com o mesmo arquivo de 141 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Versões novas do libavif podem já usar todas as threads; conferir em avifenc --help.
+
+#### 504. ImageMagick com -limit memory quando há jogo aberto
+**Categoria:** memória · **Componente:** ImageMagick (-limit) · **Esforço:** baixo · **Risco:** baixo
+
+Em lotes que rodam com jogo ou VM aberta, passar -limit memory 64MiB -limit map 128MiB, pra que o ImageMagick use cache em disco em vez de RAM.
+
+**Ganho:** Reduzir uma foto 6000x4000 pela metade: pico de 339 MB no padrão contra 152 MB com os limites, e tempo de 0,43 para 0,56 s (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Fica uns 30% mais lento. O cache vai pro diretório temporário; com /tmp em tmpfs, apontar MAGICK_TEMPORARY_PATH pra uma pasta no disco.
+
+#### 505. Dicionário do zstd pra guardar muitos registros pequenos
+**Categoria:** armazenamento · **Componente:** zstd (--train e -D) · **Esforço:** médio · **Risco:** médio
+
+Nas ferramentas do Nula que guardam muitos JSON pequenos comprimidos um a um (cache, estado, histórico de partidas), treinar um dicionário com zstd --train e usar -D.
+
+**Ganho:** 2.000 JSON de cerca de 270 bytes, com dicionário de 32 KB treinado em outros 2.000: 399 KB com zstd -3 sem dicionário contra 133 KB com ele (67% menos). Descomprimir um levou 1,4 contra 1,3 ms (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale pra registros dentro de um banco ou arquivo único; arquivo solto de 300 bytes ocupa um bloco do sistema de arquivos de qualquer jeito. Perder o dicionário é perder os dados.
 
 ## O que não vale a pena
 
@@ -4375,6 +5501,44 @@ Pôr EDITOR=mg (ou nano) pro root e pros comandos que abrem editor por um instan
 - **lz4 nos pacotes:** Descompacta em 49 ms contra 91 ms do zstd, mas o pacote fica 66% maior (18,7 contra 11,2 MB); no NVMe o download e o disco pesam mais.
 - **Deno pros scripts JS:** Abriu em 17 ms contra 31 ms do node, mas o binário tem 99 MB e o nicho de script curto já é do Bun na lista.
 - **Python 3.13 por velocidade nos scripts:** Aqui o 3.13 fez 1,24 s contra 1,09 s do 3.12 no mesmo teste; trocar versão não é ganho de desempenho garantido.
+- **Páginas estáticas de 1 GiB pras VMs:** Red Hat mediu só 1,1 a 2,4% sobre o THP comum (build do GDB em 145,4 contra 147,1 s) e as páginas ficam presas mesmo com a VM desligada
+- **Várias IOThreads com virtqueue mapping na VM de desktop:** na Red Hat, VMs de 24 e 48 vCPUs foram de -6,5% a +10,6% em transações, a maioria perto de zero; ganhos acima de 12% só apareceram em VMs de 96 e 192 vCPUs
+- **qemu-img convert -W pra converter imagens:** medido aqui: 0,78 e 2,41 s sem -W contra 1,38 e 1,38 s com, sem ganho consistente
+- **Trocar qcow2 por raw na VM fixa:** medido aqui: com o qcow2 já alocado, leitura de 4 KiB deu 0,86 a 0,90 s contra 0,86 a 0,92 s do raw e escrita 0,48 a 0,49 s contra 0,46 a 0,56 s; o custo do qcow2 está em alocar, que o preallocation=metadata resolve
+- **lazy_refcounts no qcow2:** medido aqui: com cache=none e flush a cada 16 escritas deu 0,63 e 0,91 s contra 0,82 e 1,00 s sem, empate; só dobrou a velocidade em writethrough (0,74 contra 1,5 s), que não se usa, e exige reparo da imagem depois de queda
+- **Desligar hv-stimer ou ligar hv-apicv pra VM Windows parada gastar menos:** no fórum do Proxmox, hv-apicv cortou as escritas de MSR de 1551 para 889, mas as saídas totais ficaram iguais (2327 contra 2290) e a carga parada não mudou
+- **Forçar H.264 no yt-dlp pra fugir do AV1:** medido aqui: o dav1d gastou de 6,4 a 6,7 s de CPU no clipe 1080p60 de 20 s contra 7,2 a 7,4 s do H.264 por software, e o item 108 já mostra que vídeo FHD leve gasta menos no software
+- **zstd:chunked como padrão do Podman:** a proposta do Fedora foi rejeitada e o único número, até 90% mais rápido, não diz contra o quê; o zstd comum já dá de 2,4 a 3 vezes
+- **Rede pasta sem as regras de nftables:** só 13% a mais no pgbench (20.402 contra 18.106 TPS), bem menos que as 2,9 vezes da rede do host, e tira a proteção
+- **Arquivar gravações recodificando em AV1:** medido aqui com vídeo sintético com ruído: SVT-AV1 preset 8 deu arquivos de 40 e 71 MB contra 22 MB do H.264 original, e levou de 51 a 59 s por 20 s de vídeo; sem ganho de disco nesse teste
+- **borg 1.2 como ferramenta de backup:** Medido aqui: 20,8 s no backup inicial (uma thread só) contra 5,5 s do kopia, e repositório de 402 MB com lz4. Se usar borg, zstd,3 dá 305 MB e ficou mais rápido (16,5 s).
+- **restic com --compression max:** Medido aqui: repositório só 6% menor (295 contra 313 MB) e backup inicial com mediana de 34,6 s contra 8,2 s, usando 372 MB de RAM contra 170 MB.
+- **rclone no lugar do rsync entre discos locais:** Medido aqui: cópia inicial de 906 MB em 6,0 s e 178 MB de RAM contra 5,2 s e 12 MB do rsync; sem mudança, 1,12 s contra 0,65 s. O rclone vale pra nuvem, não entre discos.
+- **doas no lugar do sudo-rs:** O sudo-rs já está empacotado. Medido aqui: doas 3,1 ms contra sudo em C 4,5 ms; 1,4 ms por comando não paga outra configuração.
+- **wget2 ou aria2c com uma conexão pra um arquivo só:** Medido aqui: 83 MB em 0,86 s (wget2) e 0,74 s (aria2c) contra 0,85 s do curl; só ganha com várias conexões ou vários arquivos, que já são itens.
+- **fsck forçado ou btrfs check de rotina:** Medido aqui: o fsck do boot pula ext4 limpo em 0,00 s e o e2fsck -f leva 0,19 s em 91.771 arquivos; no Btrfs o fsck do boot não faz nada e quem acha estrago é o scrub, que já é item.
+- **duperemove depois de copiar com rsync:** Medido aqui: recuperou 353 dos 631 MB da cópia em 1,1 s, mas copiar com reflink (item) não gasta nada desde o começo, e o fclones já cobre deduplicar.
+- **GOGC=50 no Syncthing:** Medido aqui: 54 MB contra 59 MB parado com 91.771 arquivos; 5 MB não pagam mais CPU de coleta de lixo.
+- **Backup sem compressão na pasta de jogos:** Medido aqui nos dados do SuperTuxKart: restic com compressão 2,70 s e 603 MB contra 2,10 s e 663 MB sem; kopia 1,33 s e 608 MB contra 1,03 s e 663 MB. Mesmo em dado de jogo a compressão ainda tira 9%, e o backup é feito com o PC parado.
+- **trash-cli como lixeira do terminal:** Medido aqui: 0,36 s pra 2.000 arquivos contra 0,08 s do gio trash, que já vem com a glib.
+- **Curve Optimizer (PBO2) no 4600G:** A lista oficial da AMD cobre só Ryzen 5000 de mesa e Threadripper PRO 5000WX; no Renoir (Zen 2) a opção não existe e o ganho é zero. O caminho no 4600G é o offset de Vcore.
+- **Vcore fixo baixo no lugar do offset:** No Ryzen 3000, Vcore fixo em 1,0 V mostrou clock alto e temperatura baixa nos sensores, mas a nota no Cinebench caiu bem; com -0,05 V de offset a nota ficou igual (Gamers Nexus).
+- **Overclock manual da RAM pra ganhar FPS na RX 580:** Com a RX 580 o jogo fica preso na placa: no AC Odyssey a diferença entre a RAM mais lenta e a mais rápida foi de cerca de 6% no médio, e no Rainbow Six Siege nada mudou (TechSpot, 3900X); o XMP já pega o grosso.
+- **Desligar o XMP pra economizar no PC de jogo:** Poupa cerca de 4,3 W parado (engineered.at), mas tira cerca de 7% do FPS em 1080p no Zen 2 (TechPowerUp) e até 20% da iGPU; só vale em PC que nunca joga.
+- **spec_rstack_overflow=ibpb pra ficar mais seguro:** O padrão já é safe RET; os modos mais pesados do Inception tiraram até 54% do MariaDB e deixaram a compilação do kernel 29% mais lenta num Epyc Zen 3 (Tom's Hardware).
+- **Esticar dirty_writeback ou ligar laptop_mode pra economizar:** Na medição do Fedora (base de 28,65 W parado) não mudou o consumo, porque o sistema parado quase não tem o que gravar; o commit do ext4 é o ajuste que de fato junta as gravações.
+- **F2FS na partição de jogos:** No Linux 6.15 com NVMe o XFS, que já está na lista, ficou 20% à frente do F2FS na média; trocar pelo F2FS só perde.
+- **screen no lugar do tmux pra poupar RAM:** Medido aqui: o servidor do screen ocupou 1,2 MB de PSS contra 2,9 MB do tmux, os dois com 0 de CPU parados (mediana de 3); 1,7 MB não paga trocar de ferramenta.
+- **Plugins de sugestão e destaque no zsh por padrão:** Medido aqui: zsh-autosuggestions e zsh-syntax-highlighting somaram 6,7 ms pra abrir o shell (12,5 para 19,2 ms, mediana de 30) e 0,3 MB; é conforto, e o fish da lista já traz as duas coisas.
+- **cache_size maior no SQLite:** Medido aqui: com o banco de 300 MB no cache do SO, cache de 256 MB deu varredura de 226 contra 204 ms e leituras por chave de 633 contra 635 ms (mediana de 5); o cache do kernel já faz o trabalho.
+- **PRAGMA optimize ou ANALYZE de rotina:** Medido aqui: a consulta com dois índices já escolhia o índice certo sem estatísticas; 200 consultas levaram 5 ms antes e depois.
+- **python -OO nos scripts e serviços:** Medido aqui: importar rich, requests, jinja2, yaml, click e pygments foi de 36,0 para 34,7 MB de pico e de 177 para 172 ms (mediana de 10); tira asserts e docstrings, o que quebra bibliotecas que leem docstring.
+- **--max-semi-space-size maior no Node:** Medido aqui: 1,27 contra 1,29 s e pico de 397 contra 410 MB num script com muito lixo (mediana de 5); não ganhou nada.
+- **node --jitless pra gastar menos:** Medido aqui: CLI pequeno com 40 MB de pico e 26,1 ms nos dois casos; no script pesado ficou 10% mais lento (1,27 contra 1,40 s) e poupou só 24 MB.
+- **git gc --aggressive:** Medido aqui: pack de 1.985 KB no gc normal contra 1.919 KB no aggressive (3% menor), levando 1,45 s contra 0,87 s (mediana de 3); em repositório grande o tempo cresce muito mais.
+- **cwebp -mt pra codificar WebP mais rápido:** Medido aqui: 517 contra 506 ms numa foto 3000x2000 em 4 núcleos (2%, mediana de 3); o cwebp quase não divide o trabalho.
+- **FLAC -8 pra arquivar música:** Medido aqui: 9 min 52 s de áudio deram 67,0 MB em -5 (0,94 s) contra 65,3 MB em -8 (2,48 s), ou seja 2,5% menor por 2,6 vezes mais tempo; decodificar ficou igual (0,60 contra 0,64 s).
+- **tar --sort=name pra comprimir melhor:** Medido aqui: /usr/include ficou de 3% a 4% menor com zstd -19 e -3, mas /usr/lib/python3.13 ficou 0,6% maior com -19; ganho pequeno e incerto.
 
 ## Como medi
 
@@ -4387,4 +5551,5 @@ Pôr EDITOR=mg (ou nano) pro root e pros comandos que abrem editor por um instan
 - 201 em diante: 903 MB de bibliotecas (squashfs, erofs), 600 MB de memória real de processos pandas e node cortada em páginas de 4 KiB (zram), /usr/share de 313 MB (tar, gzip, zstd, xz, bzip2), 5 milhões de linhas (sort, awk), 31 mil arquivos (git, rsync, fcp, ouch), 20 mil commits (commit-graph), 300 arquivos C (ccache, make, ninja), 600 arquivos .ts (TypeScript), 474 arquivos JS (rolldown, swc), CSV de 3 milhões de linhas (DuckDB, Parquet), 20 fotos 4000x3000 (vips), ~2 mil SVG (svgo).
 - Itens vindos da pesquisa (boa parte da 264 à 333 e parte das seguintes): o número é o da fonte citada no item, lida na página original; não foi medido aqui.
 - 334 em diante: fontes medidas com ftbench, apps Wayland num sway sem tela, openssl com AVX-512 e VAES desligados pra ficar perto do Zen 2, crates reais (ripgrep, libgit2, Lua) pros perfis de build; mediana de 3 a 10 rodadas.
+- 404 em diante: VMs com qemu-img e fio em imagens qcow2, ffmpeg com x264, VP8 e VP9, kopia, restic, borg e rustic em 906 MB de /usr, Btrfs e dd em loop sobre a RAM (mostra custo de CPU, não o limite do NVMe), SQLite com 2 a 5 milhões de linhas; mediana de 3 a 30 rodadas.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
