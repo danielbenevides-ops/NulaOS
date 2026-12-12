@@ -282,6 +282,12 @@ elif [ $EFI = 0 ]; then
 	morrer "PC sem UEFI e a ISO não tem o grub BIOS (pacote grub)"
 fi
 rodar no_alvo grub-mkconfig -o /boot/grub/grub.cfg
+# Sem /dev/disk/by-uuid no chroot o grub-mkconfig escreve root=/dev/sdX3, que
+# muda de nome quando o pendrive sai. Troca pelo UUID e confere.
+sed -i "s|root=$P_RAIZ\([[:space:]]\)|root=UUID=$U_RAIZ\1|g" "$ALVO/boot/grub/grub.cfg"
+if grep -q "root=/dev/" "$ALVO/boot/grub/grub.cfg"; then
+	morrer "o grub.cfg ainda aponta a raiz pelo nome do disco"
+fi
 
 # ---------------------------------------------------------------- serviços
 dizer "[7/7] ligando os serviços"

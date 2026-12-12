@@ -7,7 +7,7 @@
 #   sudo ./instalador-em-vm.sh <raiz-live> [pasta-de-trabalho]
 #
 # Passa quando a fase 1 imprime "NULA-INSTALAR ok" e a fase 2 chega no login
-# com /, /home, /var/log e /var/cache montados dos subvolumes certos.
+# (se o /home ou outro subvolume do fstab falhar, o boot cai no modo de emergência e não chega no login).
 set -eu
 RAIZ=${1:?uso: $0 <raiz-live> [pasta]}
 W=${2:-/tmp/nula-inst-vm}
@@ -16,6 +16,8 @@ OVMF_CODE=${OVMF_CODE:-$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/edk2/x64/
 OVMF_VARS=${OVMF_VARS:-$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/edk2/x64/OVMF_VARS.4m.fd /usr/share/edk2-ovmf/x64/OVMF_VARS.fd 2>/dev/null | head -1)}
 [ -n "$OVMF_CODE" ] || { echo "falta o OVMF" >&2; exit 1; }
 ACEL=tcg; [ -w /dev/kvm ] && ACEL=kvm
+# no TCG o -cpu max derrubou o qemu 8.2 (segfault) ao subir o kernel pelo GRUB
+CPU2=qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt; [ $ACEL = kvm ] && CPU2=host
 mkdir -p "$W"
 
 # script que roda como init na "live" de teste
@@ -62,7 +64,7 @@ echo "fase 1 ok"
 
 echo "== fase 2: boot do disco instalado (só UEFI, sem a live)"
 cp "$OVMF_VARS" "$W/vars2.fd"
-timeout 1800 qemu-system-x86_64 -machine q35,accel=$ACEL -cpu max -smp 4 -m 3072 \
+timeout 1800 qemu-system-x86_64 -machine q35,accel=$ACEL -cpu $CPU2 -smp 4 -m 3072 \
 	-drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
 	-drive if=pflash,format=raw,file="$W/vars2.fd" \
 	-drive file="$W/disco.qcow2",format=qcow2,if=virtio \
