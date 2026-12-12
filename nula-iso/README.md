@@ -37,6 +37,13 @@ O script confere cada pacote do `pacotes.txt` no mirror antes de começar:
 se faltar um essencial ele para; se faltar um opcional ele avisa e segue
 (a lista fica em `/tmp/nula-iso/faltando.txt`).
 
+Segundo estágio: os pacotes marcados com `+` no `pacotes.txt` (Steam e as
+bibliotecas de 32 bits) entram na ISO quando o repositório nonfree/multilib
+sincroniza. Se não sincronizar, o build segue sem eles, grava a lista em
+`/etc/nula/segundo-estagio.txt` e o sistema instalado baixa tudo sozinho no
+primeiro boot com internet (serviço `nula-segundo-estagio`, log em
+`/var/log/nula-segundo-estagio.log`). `ADIAR=0` faz faltar virar erro.
+
 ## Instalar
 
 Grave a ISO num pendrive, boote, abra um terminal (Super+Enter) e rode

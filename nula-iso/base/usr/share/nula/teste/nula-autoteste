@@ -55,6 +55,10 @@ checar som-pulse como_u "pactl info"
 checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' | grep -A3 Sinks | grep -q '[0-9]\\.'"
 
 # jogos
+if [ -s /etc/nula/segundo-estagio.txt ]; then
+	if esperar 1200 test -e /var/lib/nula/segundo-estagio.ok; then ok segundo-estagio
+	else falha segundo-estagio "$(tail -c 300 /var/log/nula-segundo-estagio.log 2>/dev/null | tr '\n' ' ')"; fi
+fi
 checar steam xbps-query steam
 checar vulkan-amd-32 sh -c 'xbps-query mesa-vulkan-radeon-32bit >/dev/null'
 checar xwayland-satellite command -v xwayland-satellite

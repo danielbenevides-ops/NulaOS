@@ -51,24 +51,41 @@ export NULA_REPO="$REPO"
 REPOS="-r $MIRROR/current -r $MIRROR/current/nonfree -r $MIRROR/current/multilib -r $MIRROR/current/multilib/nonfree -r $REPO"
 
 # 4. confere a lista de pacotes antes de gastar tempo
-PKGS= FALTA= FALTA_ESSENCIAL=
+PKGS= FALTA= FALTA_ESSENCIAL= ADIADOS=
 RQ=
 for r in $REPOS; do [ "$r" = -r ] || RQ="$RQ --repository=$r"; done
 # shellcheck disable=SC2086
 xbps-install -S $RQ -n xbps >/dev/null 2>&1 || true
 for linha in $(sed -e 's/#.*//' "$AQUI/pacotes.txt"); do
-	p=${linha#!}
+	p=${linha#!}; p=${p#+}
 	# shellcheck disable=SC2086
 	if xbps-query -i $RQ -R "$p" >/dev/null 2>&1 || xbps-query $RQ -R "$p" >/dev/null 2>&1; then
 		PKGS="$PKGS $p"
 	else
-		FALTA="$FALTA $p"
-		[ "$linha" != "$p" ] && FALTA_ESSENCIAL="$FALTA_ESSENCIAL $p"
+		case $linha in
+		!*) FALTA_ESSENCIAL="$FALTA_ESSENCIAL $p" ;;
+		+*) if [ "${ADIAR:-1}" = 1 ]; then ADIADOS="$ADIADOS $p"; else FALTA_ESSENCIAL="$FALTA_ESSENCIAL $p"; fi ;;
+		*) FALTA="$FALTA $p" ;;
+		esac
 	fi
 done
 [ -z "$FALTA" ] || echo "aviso: não estão no repositório (ficam de fora):$FALTA" >&2
 [ -z "$FALTA_ESSENCIAL" ] || { echo "ERRO: faltam pacotes essenciais:$FALTA_ESSENCIAL" >&2; exit 1; }
+[ -z "$ADIADOS" ] || echo "aviso: segundo estágio (o sistema instala no primeiro boot com internet):$ADIADOS" >&2
 echo "$FALTA" >"$TRABALHO/faltando.txt"
+echo "$ADIADOS" | tr ' ' '\n' | sed '/^$/d' >"$TRABALHO/segundo-estagio.txt"
+export NULA_SEGUNDO="$TRABALHO/segundo-estagio.txt"
+
+# repositório extra (nonfree/multilib) que o xbps não conseguiu sincronizar fica
+# fora do mklive, pra não travar o build; o que vinha dele vai pro segundo estágio
+REPOS_ISO="-r $MIRROR/current -r $REPO"
+for u in "$MIRROR/current/nonfree" "$MIRROR/current/multilib" "$MIRROR/current/multilib/nonfree"; do
+	n=$(xbps-query -i --repository="$u" -L 2>/dev/null | awk '{print $1; exit}')
+	case $n in
+	""|-*|0) echo "aviso: repositório $u não sincronizou, fica fora da ISO" >&2 ;;
+	*) REPOS_ISO="$REPOS_ISO -r $u" ;;
+	esac
+done
 
 # 5. ISO
 CMDLINE="quiet"
@@ -77,7 +94,7 @@ SV="dbus elogind NetworkManager nula-greetd nula-auto"
 case " $PKGS " in *" chrony "*) SV="$SV chronyd" ;; esac
 cd "$MKLIVE"
 # shellcheck disable=SC2086
-./mklive.sh -a x86_64 $REPOS -c "$TRABALHO/cache" \
+./mklive.sh -a x86_64 $REPOS_ISO -c "$TRABALHO/cache" \
 	-k br-abnt2 -l pt_BR.UTF-8 -T "NulaOS $VERSAO" -C "$CMDLINE" \
 	-p "$PKGS" -S "$SV" -x "$AQUI/pos-mklive.sh" -o "$SAIDA"
 

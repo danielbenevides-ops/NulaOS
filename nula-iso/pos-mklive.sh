@@ -10,6 +10,11 @@ mkdir -p "$R/opt/nula/repo" "$R/etc/xbps.d"
 cp "$NULA_REPO"/*.xbps "$NULA_REPO"/*-repodata "$R/opt/nula/repo/"
 echo "repository=/opt/nula/repo" >"$R/etc/xbps.d/20-nula.conf"
 
+# pacotes que não vieram no build (ex.: Steam e 32 bits); o instalado baixa no 1º boot
+if [ -s "${NULA_SEGUNDO:-}" ]; then
+	mkdir -p "$R/etc/nula"; cp "$NULA_SEGUNDO" "$R/etc/nula/segundo-estagio.txt"
+fi
+
 # live: entra sozinho no niri com o usuário da live; depois do logout, tuigreet
 G=_greeter
 chroot "$R" getent passwd _greeter >/dev/null 2>&1 || G=greeter

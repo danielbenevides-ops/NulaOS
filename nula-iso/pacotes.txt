@@ -1,6 +1,9 @@
 # NulaOS: pacotes da ISO (e do sistema instalado, que é uma cópia dela).
 # Linha com "!" na frente: essencial, o build para se faltar no repositório.
-# Sem "!": se faltar, o construir.sh avisa e segue sem ele.
+# Linha com "+": essencial, mas se faltar na hora do build vai pro "segundo
+#   estágio": o sistema instalado baixa sozinho no primeiro boot com internet
+#   (serviço nula-segundo-estagio). ADIAR=0 no construir.sh faz faltar = erro.
+# Sem "!" nem "+": se faltar, o construir.sh avisa e segue sem ele.
 
 # base, disco e boot
 !base-system
@@ -67,14 +70,14 @@ linux-firmware-amd
 !void-repo-nonfree
 !void-repo-multilib
 !void-repo-multilib-nonfree
-!steam
-!libgcc-32bit
-!libstdc++-32bit
-!libdrm-32bit
-!libglvnd-32bit
-!mesa-dri-32bit
-!mesa-vulkan-radeon-32bit
-vulkan-loader-32bit
++steam
++libgcc-32bit
++libstdc++-32bit
++libdrm-32bit
++libglvnd-32bit
++mesa-dri-32bit
++mesa-vulkan-radeon-32bit
++vulkan-loader-32bit
 MangoHud
 flatpak
 

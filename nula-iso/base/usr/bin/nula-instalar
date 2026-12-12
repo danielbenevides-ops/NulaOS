@@ -294,6 +294,8 @@ dizer "[7/7] ligando os serviços"
 SVDIR="$ALVO/etc/runit/runsvdir/default"
 mkdir -p "$SVDIR"
 for s in nula-auto dhcpcd wpa_supplicant; do rm -f "$SVDIR/$s"; done
+# segundo estágio: pacotes que a ISO não trouxe, baixados no primeiro boot com internet
+[ -s "$ALVO/etc/nula/segundo-estagio.txt" ] && ln -sf /etc/sv/nula-segundo-estagio "$SVDIR/"
 for s in dbus elogind NetworkManager chronyd nula-greetd nula-gamer nula-zram earlyoom acpid; do
 	[ -d "$ALVO/etc/sv/$s" ] && ln -sfn "/etc/sv/$s" "$SVDIR/$s"
 done
