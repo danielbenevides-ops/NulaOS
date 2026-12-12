@@ -1,0 +1,3 @@
+# login no tty1, sobe primeiro que tudo
+exec = agetty --noclear tty1 38400 linux
+prioridade = 100

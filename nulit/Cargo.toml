@@ -1,0 +1,15 @@
+[package]
+name = "nulit"
+version = "0.1.0"
+edition = "2021"
+description = "NulaOS: Nulit, PID 1 em Rust com grafo de serviços pré-compilado, paralelismo máximo e ativação sob demanda"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

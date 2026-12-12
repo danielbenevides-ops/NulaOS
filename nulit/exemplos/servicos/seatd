@@ -1,0 +1,4 @@
+exec = seatd -n 3
+pronto = fd:3
+depende = udev-dispositivos
+reiniciar = sim

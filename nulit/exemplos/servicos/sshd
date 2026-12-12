@@ -1,0 +1,3 @@
+# ativação por socket: o Nulit abre a porta, o sshd só sobe na 1ª conexão
+exec = /usr/bin/sshd -i
+socket = tcp:22
