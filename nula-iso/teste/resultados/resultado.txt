@@ -1,0 +1,13 @@
+CONSTRUIR: FALHOU (rc=1) — ISO não gerada
+Ambiente: chroot do Void (glibc), SERIAL=1, MIRROR=http://127.0.0.1:8080 (relay local -> repo-default)
+Causa: construir.sh parou na checagem de pacotes essenciais:
+  ERRO: faltam pacotes essenciais: steam libgcc-32bit libstdc++-32bit libdrm-32bit libglvnd-32bit mesa-dri-32bit mesa-vulkan-radeon-32bit
+Diagnóstico: os repositórios current/nonfree, current/multilib e current/multilib/nonfree
+  são aceitos pelo xbps (-S --repository=...), mas o xbps marca o repo como "removed" e não
+  sincroniza o índice (só current/ entra em /var/db/xbps). Os nomes existem nos índices
+  (buscados direto: xbps-fetch baixa current/multilib/x86_64-repodata, 729 KB; indexado
+  localmente tem 32bit). Não é nome errado em pacotes.txt; é o caminho de sync no ambiente de teste.
+  (Relay: corrigido o header Content-Length vazio, não resolveu.)
+Não testado: testar-vm.sh (depende da ISO).
+Próximo passo sugerido: rodar o construir num Void com acesso direto a repo-default (sem relay)
+  ou no host com xbps 0.60+ e mirror completo.
