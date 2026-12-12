@@ -1,0 +1,6 @@
+# /etc/nulit/servicos/nula-guarda — mede uma vez por boot e volta se a última
+# atualização piorou. Ninguém depende dele, então não atrasa o boot.
+exec = nula-guarda servico
+tipo = unico
+reiniciar = nao
+log = /var/log/nula-guarda.log

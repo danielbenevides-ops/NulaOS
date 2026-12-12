@@ -23,6 +23,7 @@ uso:
   volta criar [descrição]     tira um ponto agora (manual, nunca é apagado sozinho)
   volta auto [descrição]      igual, mas automático: entra na limpeza (o gancho do xbps usa este)
   volta listar                mostra os pontos
+  volta ultimo                o último ponto, numa linha só pra script: N<tab>data<tab>tipo<tab>descrição
   volta mudou <N>             pacotes que mudaram desde o ponto N
   volta voltar <N>            troca a raiz pelo ponto N (vale depois de reiniciar)
   volta apagar <N>            apaga um ponto
@@ -174,6 +175,15 @@ fn criar(c: &Ctx, desc: &str, tipo: &str) -> Result<u32, String> {
         limpar(c, false)?;
     }
     Ok(n)
+}
+
+/// Pra outros programas (o gancho do nula-guarda): o último ponto numa linha só.
+fn ultimo(c: &Ctx) -> Result<(), String> {
+    let t = Topo::abrir(c)?;
+    let p = ler_pontos(&t.pontos(c)).pop().ok_or("nenhum ponto ainda")?;
+    let g = |k: &str| p.info.get(k).cloned().unwrap_or_default();
+    println!("{}\t{}\t{}\t{}", p.n, g("data"), g("tipo"), g("desc"));
+    Ok(())
 }
 
 fn data(epoch: &str) -> String {
@@ -372,6 +382,7 @@ fn main() -> ExitCode {
         "criar" => criar(&c, if resto.is_empty() { "manual" } else { &resto }, "manual").map(|_| ()),
         "auto" => criar(&c, if resto.is_empty() { "automático" } else { &resto }, "auto").map(|_| ()),
         "listar" | "lista" => listar(&c),
+        "ultimo" | "último" => ultimo(&c),
         "mudou" => num().and_then(|n| mudou(&c, n)),
         "voltar" => num().and_then(|n| voltar(&c, n, op.sim)),
         "apagar" => num().and_then(|n| apagar(&c, n)),

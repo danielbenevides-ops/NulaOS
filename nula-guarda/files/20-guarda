@@ -1,0 +1,6 @@
+#!/bin/sh
+# NulaOS: gancho do xbps-install, roda depois do 10-volta. Anota o ponto de volta
+# que acabou de ser criado e os pacotes, pro nula-guarda medir no próximo boot.
+# Nunca impede a instalação. NULA_GUARDA=0 xbps-install … desliga uma vez.
+command -v nula-guarda >/dev/null 2>&1 || exit 0
+exec nula-guarda gancho

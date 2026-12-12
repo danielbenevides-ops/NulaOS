@@ -1,0 +1,7 @@
+#!/bin/sh
+# mede uma vez por boot (espera o sistema assentar) e, se a última atualização
+# piorou, volta pro ponto de antes. Depois fica parado sem gastar nada.
+exec 2>&1
+nula-guarda servico
+command -v pause >/dev/null 2>&1 && exec chpst -b nula-guarda pause
+exec sleep 2147483647

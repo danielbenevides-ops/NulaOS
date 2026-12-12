@@ -1,6 +1,6 @@
 # Template file for 'nula-gamer'
 pkgname=nula-gamer
-version=0.3.0
+version=0.3.1
 revision=1
 build_style=cargo
 short_desc="NulaOS: modo economia por padrão, modo jogo quando um jogo abre"

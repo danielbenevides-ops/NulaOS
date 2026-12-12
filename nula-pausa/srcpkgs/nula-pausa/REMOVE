@@ -1,0 +1,7 @@
+# antes de remover: solta qualquer coisa pausada
+case "${ACTION}" in
+pre)
+	[ -x usr/bin/nula-pausa ] && usr/bin/nula-pausa voltar --tudo >/dev/null 2>&1
+	rm -f etc/runit/runsvdir/default/nula-pausa
+	;;
+esac

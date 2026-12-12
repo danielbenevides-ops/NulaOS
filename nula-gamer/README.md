@@ -1,3 +1,5 @@
+> **0.3.1:** publica os jogos abertos em `/run/nula-gamer/jogos` (uma linha `PID NOME` por jogo, troca atômica, vazio sem jogo, apagado ao sair). Quem lê: `nula-pausa` e o caçador de engasgos.
+>
 > **Branch `nula-gamer-leve`, versão 0.3.0.** O que mudou e os números medidos estão em
 > `pesquisa/README.md`. Testes: `CARGO_TARGET_DIR=/tmp/t cargo build --release && bash teste/teste.sh && bash teste/teste-rodada2.sh`.
 > O texto abaixo é o README do nula-gamer original.

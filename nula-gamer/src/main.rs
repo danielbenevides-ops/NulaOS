@@ -56,6 +56,8 @@ struct Jogo {
     parado_desde: Option<Instant>,
     /// pidfd: fica legível quando o processo termina (kernel 5.3+). -1 se não deu.
     pidfd: i32,
+    /// nome do processo (/proc/PID/comm), publicado em /run/nula-gamer/jogos
+    nome: String,
 }
 
 fn pidfd_abrir(pid: i32) -> i32 {
@@ -119,9 +121,26 @@ impl Daemon {
             self.nivel_inicial = chave.as_deref().and_then(|k| self.mem.nivel(k));
         }
         let pidfd = pidfd_abrir(pid);
-        self.jogos.insert(pid, Jogo { motivo, chave, por_comportamento, parado_desde: None, pidfd });
+        let nome = fs::read_to_string(format!("/proc/{}/comm", pid)).unwrap_or_default();
+        let nome = nome.trim_end_matches('\n').replace(['\n', '\r'], "?");
+        self.jogos.insert(pid, Jogo { motivo, chave, por_comportamento, parado_desde: None, pidfd, nome });
         self.saida_em = None;
         self.prioridade(pid);
+        self.publicar_jogos();
+    }
+
+    /// /run/nula-gamer/jogos: uma linha "PID NOME" por jogo (NOME pode ter espaço: separe
+    /// no primeiro). Escrita atômica (tmp + rename) a cada mudança; vazio quando não há jogo.
+    /// Quem lê: nula-pausa e o caçador de engasgos.
+    fn publicar_jogos(&self) {
+        let mut s = String::new();
+        for (p, j) in &self.jogos {
+            s.push_str(&format!("{} {}\n", p, j.nome));
+        }
+        let tmp = dir_run().join("jogos.tmp");
+        if fs::write(&tmp, s).is_ok() {
+            fs::rename(tmp, dir_run().join("jogos")).ok();
+        }
     }
 
     fn olhar(&mut self, pid: i32) {
@@ -244,6 +263,7 @@ impl Daemon {
             if self.jogos.is_empty() {
                 self.saida_em = Some(Instant::now() + Duration::from_secs(self.cfg.espera_saida_s));
             }
+            self.publicar_jogos();
         }
     }
 
@@ -505,6 +525,7 @@ fn daemon() -> i32 {
     };
     log(&d.nuc.descrever());
     log(&format!("{} dispositivo(s) de entrada, {} jogo(s) aprendido(s)", d.entrada.quantos(), d.mem.len()));
+    d.publicar_jogos();
     d.varrer();
     d.amostrar();
     let m = d.querido(true);
@@ -636,6 +657,7 @@ fn daemon() -> i32 {
     }
     let _ = fs::remove_file(&ctl_path);
     let _ = fs::remove_file(dir_run().join("estado"));
+    let _ = fs::remove_file(dir_run().join("jogos"));
     0
 }
 

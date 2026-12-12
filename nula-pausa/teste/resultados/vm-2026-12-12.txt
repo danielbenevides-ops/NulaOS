@@ -1,0 +1,93 @@
+c[?7l[2J== VM: 6.8.0-155-generic, 2 CPU, 1967 MB, cgroup2: cpuset cpu io memory hugetlb pids rdma misc
+== 1. jogo aberto pelo 'nula-pausa rodar' (adotado antes de alocar)
+  ok  jogo no cgroup dele = /nula-pausa/108
+  memory.current: 601 MB
+  ok  cgroup congelado = frozen 1
+  ok  pausou (cgroup-adotado-lzo-rle)
+    pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 218 MB
+    RAM do jogo 630 MB → 0 MB (zram guardou em 371 MB) | congelou em 38 ms, tudo em 5,1 s
+    memory.current do cgroup 631 MB → 2 MB
+  ok  nenhum quadro parado (cgroup-adotado-lzo-rle) = 560
+  ok  voltou (cgroup-adotado-lzo-rle)
+  ok  continua do quadro seguinte (cgroup-adotado-lzo-rle) = 561
+cgroup-adotado-lzo-rle | MemAvailable +208 MB | zram 600/350 MB | pausar 5158 ms | voltar 3299 ms | 1o quadro 3287 ms | ritmo 3287 ms | pior quadro 8.2 ms
+  ok  continua no cgroup dele = /nula-pausa/108
+  ok  pausou (cgroup-adotado-lz4)
+    pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 199 MB
+    RAM do jogo 630 MB → 0 MB (zram guardou em 393 MB) | congelou em 35 ms, tudo em 5,5 s
+    memory.current do cgroup 631 MB → 2 MB
+  ok  nenhum quadro parado (cgroup-adotado-lz4) = 1119
+  ok  voltou (cgroup-adotado-lz4)
+  ok  continua do quadro seguinte (cgroup-adotado-lz4) = 1120
+cgroup-adotado-lz4 | MemAvailable +189 MB | zram 600/369 MB | pausar 5551 ms | voltar 3400 ms | 1o quadro 3380 ms | ritmo 3386 ms | pior quadro 8.3 ms
+  ok  pausou (cgroup-adotado-zstd)
+    pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 286 MB
+    RAM do jogo 630 MB → 0 MB (zram guardou em 300 MB) | congelou em 16 ms, tudo em 17,4 s
+    memory.current do cgroup 631 MB → 1 MB
+  ok  nenhum quadro parado (cgroup-adotado-zstd) = 1675
+  ok  voltou (cgroup-adotado-zstd)
+  ok  continua do quadro seguinte (cgroup-adotado-zstd) = 1676
+cgroup-adotado-zstd | MemAvailable +272 MB | zram 600/281 MB | pausar 17468 ms | voltar 6998 ms | 1o quadro 6971 ms | ritmo 6971 ms | pior quadro 8.7 ms
+  ok  dados intactos (jogo 1)
+== 2. jogo aberto normal (memória contada na raiz; movido só na pausa)
+  ok  jogo na raiz = /
+  ok  pausou (cgroup-movido-na-pausa)
+    pausei jogo_falso (PID 266, 1 processo(s)) por cgroup: liberou 208 MB
+    RAM do jogo 629 MB → 0 MB (zram guardou em 371 MB) | congelou em 34 ms, tudo em 5,4 s
+    memória contada no cgroup de antes (jogo não foi adotado ao abrir): quem devolveu foi o process_madvise
+  ok  nenhum quadro parado (cgroup-movido-na-pausa) = 199
+  ok  voltou (cgroup-movido-na-pausa)
+  ok  continua do quadro seguinte (cgroup-movido-na-pausa) = 200
+cgroup-movido-na-pausa | MemAvailable +203 MB | zram 600/350 MB | pausar 5529 ms | voltar 3966 ms | 1o quadro 3935 ms | ritmo 3935 ms | pior quadro 7.1 ms
+  ok  voltou pra raiz = /
+  ok  cgroup da pausa apagado = apagado
+== 3. método sinal na mesma VM (comparação)
+  ok  pausou (sinal)
+    pausei jogo_falso (PID 266, 1 processo(s)) por sinal: liberou 212 MB
+    RAM do jogo 630 MB → 0 MB (zram guardou em 371 MB) | congelou em 16 ms, tudo em 4,8 s
+  ok  nenhum quadro parado (sinal) = 721
+  ok  voltou (sinal)
+  ok  continua do quadro seguinte (sinal) = 722
+sinal | MemAvailable +202 MB | zram 600/350 MB | pausar 4903 ms | voltar 4627 ms | 1o quadro 4602 ms | ritmo 4611 ms | pior quadro 8.9 ms
+== 4. daemon cai com o jogo congelado
+  ok  congelado = frozen 1
+  ok  segue congelado sem daemon = frozen 1
+  ok  daemon novo descongelou e devolveu = /
+  ok  quadros andando de novo
+  ok  dados intactos (jogo 2)
+== 5. adoção pela lista do nula-gamer
+  ok  adotado pelo inotify = /nula-pausa/383
+  ok  cgroup vazio apagado = apagado
+== 6. RAM do daemon parado
+VmHWM:	     756 kB VmRSS:	     756 kB 
+  ok  daemon sem pânico = 0
+== log do daemon
+nula-pausa: pronto (método: cgroup v2 com memory (/sys/fs/cgroup))
+nula-pausa: uid 0 pediu 'adotar 108': 108 no cgroup /sys/fs/cgroup/nula-pausa/108
+nula-pausa: uid 0 pediu 'pausar 108': pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 204 MB | RAM do jogo 629 MB → 0 MB (zram guardou em 371 MB) | congelou em 44 ms, tudo em 5,9 s | memory.current do cgroup 631 MB → 2 MB
+nula-pausa: uid 0 pediu 'voltar 108': voltou jogo_falso (PID 108): rodando de novo em 3361 ms
+nula-pausa: uid 0 pediu 'pausar 108': pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 218 MB | RAM do jogo 630 MB → 0 MB (zram guardou em 371 MB) | congelou em 38 ms, tudo em 5,1 s | memory.current do cgroup 631 MB → 2 MB
+nula-pausa: uid 0 pediu 'voltar 108': voltou jogo_falso (PID 108): rodando de novo em 3261 ms
+nula-pausa: uid 0 pediu 'pausar 108': pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 199 MB | RAM do jogo 630 MB → 0 MB (zram guardou em 393 MB) | congelou em 35 ms, tudo em 5,5 s | memory.current do cgroup 631 MB → 2 MB
+nula-pausa: uid 0 pediu 'voltar 108': voltou jogo_falso (PID 108): rodando de novo em 3361 ms
+nula-pausa: uid 0 pediu 'pausar 108': pausei jogo_falso (PID 108, 1 processo(s)) por cgroup: liberou 286 MB | RAM do jogo 630 MB → 0 MB (zram guardou em 300 MB) | congelou em 16 ms, tudo em 17,4 s | memory.current do cgroup 631 MB → 1 MB
+nula-pausa: uid 0 pediu 'voltar 108': voltou jogo_falso (PID 108): rodando de novo em 6946 ms
+nula-pausa: uid 0 pediu 'pausar 266': pausei jogo_falso (PID 266, 1 processo(s)) por cgroup: liberou 208 MB | RAM do jogo 629 MB → 0 MB (zram guardou em 371 MB) | congelou em 34 ms, tudo em 5,4 s | memória contada no cgroup de antes (jogo não foi adotado ao abrir): quem devolveu foi o process_madvise
+nula-pausa: uid 0 pediu 'voltar 266': voltou jogo_falso (PID 266): rodando de novo em 3907 ms
+nula-pausa: config relido
+nula-pausa: uid 0 pediu 'pausar 266': pausei jogo_falso (PID 266, 1 processo(s)) por sinal: liberou 212 MB | RAM do jogo 630 MB → 0 MB (zram guardou em 371 MB) | congelou em 16 ms, tudo em 4,8 s
+nula-pausa: uid 0 pediu 'voltar 266': voltou jogo_falso (PID 266): rodando de novo em 4569 ms
+nula-pausa: config relido
+nula-pausa: uid 0 pediu 'pausar 266': pausei jogo_falso (PID 266, 1 processo(s)) por cgroup: liberou 210 MB | RAM do jogo 630 MB → 0 MB (zram guardou em 371 MB) | congelou em 33 ms, tudo em 5,7 s | memória contada no cgroup de antes (jogo não foi adotado ao abrir): quem devolveu foi o process_madvise
+nula-pausa: na partida: voltou jogo_falso (PID 266): rodando de novo em 1 ms
+nula-pausa: pronto (método: cgroup v2 com memory (/sys/fs/cgroup))
+nula-pausa: jogo 383 (init) no cgroup /sys/fs/cgroup/nula-pausa/383
+nula-pausa: saindo: nada pausado
+== resultado VM: 35 ok, 0 falha(s)
+== medições VM:
+cgroup-adotado-lzo-rle | MemAvailable +208 MB | zram 600/350 MB | pausar 5158 ms | voltar 3299 ms | 1o quadro 3287 ms | ritmo 3287 ms | pior quadro 8.2 ms
+cgroup-adotado-lz4 | MemAvailable +189 MB | zram 600/369 MB | pausar 5551 ms | voltar 3400 ms | 1o quadro 3380 ms | ritmo 3386 ms | pior quadro 8.3 ms
+cgroup-adotado-zstd | MemAvailable +272 MB | zram 600/281 MB | pausar 17468 ms | voltar 6998 ms | 1o quadro 6971 ms | ritmo 6971 ms | pior quadro 8.7 ms
+cgroup-movido-na-pausa | MemAvailable +203 MB | zram 600/350 MB | pausar 5529 ms | voltar 3966 ms | 1o quadro 3935 ms | ritmo 3935 ms | pior quadro 7.1 ms
+sinal | MemAvailable +202 MB | zram 600/350 MB | pausar 4903 ms | voltar 4627 ms | 1o quadro 4602 ms | ritmo 4611 ms | pior quadro 8.9 ms
+FIM-VM

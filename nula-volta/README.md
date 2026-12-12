@@ -8,6 +8,7 @@ como estava, em segundos.
 ```
 volta listar              # pontos, com data e o que ia ser instalado
 volta mudou 3             # pacotes que mudaram desde o ponto 3
+volta ultimo              # o último ponto numa linha (pro gancho do nula-guarda)
 volta voltar 3            # troca a raiz pelo ponto 3; vale depois de reiniciar
 volta criar "antes de mexer no kernel"   # ponto manual (nunca é apagado sozinho)
 volta limpar              # apaga automáticos além do limite e raízes antigas

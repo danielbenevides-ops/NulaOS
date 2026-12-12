@@ -1,0 +1,5 @@
+// Trecho pro config do niri (~/.config/niri/config.kdl), dentro do bloco binds { }.
+// Super+Shift+P pausa o jogo aberto e devolve a RAM; de novo, volta do mesmo quadro.
+binds {
+    Mod+Shift+P hotkey-overlay-title="Pausar/voltar o jogo (devolve a RAM)" { spawn "nula-pausa" "alternar"; }
+}

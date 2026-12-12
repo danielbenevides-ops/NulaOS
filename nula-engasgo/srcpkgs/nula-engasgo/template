@@ -1,0 +1,33 @@
+# Template file for 'nula-engasgo'
+pkgname=nula-engasgo
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: dedo-duro do engasgo (aponta quem fez o jogo travar)"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/nulaos"
+depends="runit-void"
+conf_files="/etc/nula-engasgo.conf"
+# Ainda não testado num xbps-src de verdade (mirror do Void bloqueado na nuvem).
+# no NulaOS: compila com o perfil Nula (nula-rust/perfil); fonte local em ../../nula-engasgo
+distfiles=""
+
+# O programa eBPF (bpf/engasgo.bpf.c) NÃO é compilado aqui: o .o já vem pronto no repo
+# (bpf/engasgo.bpf.o) e o src/bpf.rs embute ele no binário com include_bytes!.
+# Por isso não precisa de clang nem de libbpf no build, só do cargo.
+# Quem mexer no .c roda bpf/gerar.sh (clang -target bpf) e commita o .o novo.
+# Sem dependência de execução além da libc; notify-send (libnotify) é opcional.
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-engasgo/{Cargo.toml,Cargo.lock,src,bpf} .
+}
+
+post_install() {
+	vmkdir var/lib/nula-engasgo
+	vconf ${FILESDIR}/../../../nula-engasgo/files/nula-engasgo.conf
+	vmkdir etc/sv
+	cp -r ${FILESDIR}/../../../nula-engasgo/files/sv/nula-engasgo ${DESTDIR}/etc/sv/
+	vinstall ${FILESDIR}/../../../nula-engasgo/files/nulit/nula-engasgo 644 usr/share/nula-engasgo/nulit
+	vinstall ${FILESDIR}/../../../nula-engasgo/files/MangoHud.conf.exemplo 644 usr/share/nula-engasgo
+}

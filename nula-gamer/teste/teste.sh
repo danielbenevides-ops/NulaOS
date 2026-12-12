@@ -62,10 +62,12 @@ confere compaction "$(v proc/sys/vm/compaction_proactiveness)" 0
 confere sv_down "$(grep -c 'down cronie' $T/sv.log)" 1
 confere nice "$(ps -o ni= -p $J | tr -d ' ')" -5
 confere scx "$(grep -c 'inicio --performance' $T/scx.log)" 1
+confere "lista de jogos (0.3.1)" "$(cat $T/run/jogos)" "$J sleep"
 
 echo "== jogo fecha (espera 2 s)"
 kill $J; wait $J 2>/dev/null
 sleep 1; confere "ainda jogo após 1 s" "$(head -1 $T/run/estado)" modo=jogo
+confere "lista vazia sem jogo" "$(wc -c < $T/run/jogos)" 0
 sleep 1.6
 confere modo "$(head -1 $T/run/estado)" modo=eco
 confere epp "$(v $C/cpu0/cpufreq/energy_performance_preference)" balance_power
@@ -107,6 +109,7 @@ $B daemon 2>> $T/daemon.log & D=$!
 sleep 0.5
 $B daemon 2>/dev/null; confere segunda_instancia "$?" 1
 kill $D; wait $D; sleep 0.2
+confere "lista apagada na saída" "$(test -e $T/run/jogos && echo ficou || echo apagada)" apagada
 confere epp "$(v $C/cpu3/cpufreq/energy_performance_preference)" balance_performance
 confere gpu_perfil "$(cur)" 0
 confere diario_apagado "$(test -f $T/run/originais && echo sim || echo nao)" nao

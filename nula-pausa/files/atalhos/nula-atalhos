@@ -1,0 +1,5 @@
+# Trecho pro /etc/nula/atalhos (ou ~/.config/nula/atalhos) do nula-atalhos.
+# Funciona até fora do niri (modo ASCII, TTY): o nula-atalhos lê o teclado direto.
+
+super + shift + p
+    nula-pausa alternar

@@ -1,0 +1,6 @@
+# o histórico em /var/lib/nula-engasgo fica (é do usuário)
+case "${ACTION}" in
+pre)
+	rm -f etc/runit/runsvdir/default/nula-engasgo
+	;;
+esac

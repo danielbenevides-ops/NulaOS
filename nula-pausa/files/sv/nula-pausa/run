@@ -1,0 +1,4 @@
+#!/bin/sh
+# pausa que devolve a RAM: atende o atalho (nula-pausa alternar) pelo socket em /run/nula-pausa
+exec 2>&1
+exec nula-pausa daemon

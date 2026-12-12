@@ -1,0 +1,6 @@
+# Nulit: /etc/nulit/servicos/nula-pausa
+# O Nulit não tem "finish": o próprio daemon solta tudo ao receber TERM e, se caiu com -9,
+# solta na partida seguinte (reiniciar = sim sobe ele de novo em 100 ms).
+exec = nula-pausa daemon
+reiniciar = sim
+log = console

@@ -1,0 +1,7 @@
+# /etc/nulit/servicos/nula-engasgo — dedo-duro do engasgo.
+# Fica parado (acorda 1x por segundo) até o nula-gamer gravar um jogo em /run/nula-gamer/jogos.
+# Sem dependência dura: se o nula-gamer não estiver de pé, ele só espera o arquivo aparecer.
+exec = nula-engasgo daemon
+tipo = longo
+reiniciar = sim
+log = /var/log/nula-engasgo.log

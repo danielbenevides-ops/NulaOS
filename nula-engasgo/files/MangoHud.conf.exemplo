@@ -1,0 +1,17 @@
+# Trecho pro MangoHud mandar o tempo de cada quadro pro nula-engasgo.
+# Ponha em ~/.config/MangoHud/MangoHud.conf (ou no arquivo do jogo).
+# NÃO TESTADO num MangoHud de verdade ainda: confira no PC com `nula-engasgo estado`
+# (a linha "quadros:" tem que mostrar um .csv dessa pasta).
+# Comentário sempre em linha própria: o MangoHud pode não aceitar # no fim da linha.
+
+# pasta que o nula-engasgo lê (tmpfs, criada pelo serviço com permissão de /tmp)
+output_folder=/run/nula-engasgo/mangohud
+# começa a gravar 1 s depois que o jogo abre, sem apertar Shift+F2
+autostart_log=1
+# uma linha por quadro (com intervalo de 100 ms o engasgo some na média)
+log_interval=0
+# grava até o jogo fechar
+log_duration=0
+
+# Mostrar o último culpado no canto da tela (ideia, não testado):
+# exec=cat /run/nula-engasgo/overlay

@@ -1,6 +1,6 @@
 [package]
 name = "nula-gamer"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 description = "NulaOS: troca sozinho entre modo economia e modo jogo"
 license = "BSD-2-Clause"

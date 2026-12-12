@@ -15,6 +15,9 @@ Base Void Linux, reescrita em Rust. Arquivos de trabalho:
 - `nula-jogos/` — ajustes opcionais pra RX 580 e Ryzen 5 4600G no Windows 11 e no NulaOS, com roteiro de medição. Veja `nula-jogos/COMECE-AQUI.md`.
 - `nula-nuvem/` — cloud gaming grátis com o próprio PC (Sunshine + Moonlight). Veja `nula-nuvem/README.md`.
 - `nula-base-rust/` — troca do base-system do Void por Rust, peça por peça (procps, lspci, dmesg, which, gzip, ping, acpid...). O runit em Rust ficou de fora do main. Veja `nula-base-rust/README.md`.
+- `nula-pausa/` — pausa que devolve a RAM: congela o jogo e manda a memória dele pro zram; volta do mesmo quadro. Veja `nula-pausa/README.md`.
+- `nula-guarda/` — atualização que não pode piorar: mede boot, RAM parada e 3 microtestes depois de cada update e volta sozinho com o `volta` se piorou. Veja `nula-guarda/README.md`.
+- `nula-engasgo/` — dedo-duro do engasgo: eBPF aponta quem tirou a CPU ou o disco do jogo quando um quadro trava. Veja `nula-engasgo/README.md`.
 - `DIFERENCIAIS.md` — propostas de diferenciais úteis que nenhum SO entrega pronto.
 
 Próximo passo: testar no Void de verdade e montar a ISO.

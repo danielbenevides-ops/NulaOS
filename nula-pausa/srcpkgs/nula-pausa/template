@@ -1,0 +1,28 @@
+# Template file for 'nula-pausa'
+pkgname=nula-pausa
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: pausa o jogo e devolve a RAM dele ao sistema (volta do mesmo quadro)"
+maintainer="dani"
+license="BSD-2-Clause"
+homepage="https://github.com/danielbenevides-ops/nulaos"
+depends="runit-void"
+conf_files="/etc/nula-pausa.conf"
+# Ainda não testado num xbps-src de verdade (mirror do Void bloqueado na nuvem).
+# O .xbps em ../../pacote sai do pacote/fazer_xbps.sh (mesmo resultado do post_install).
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-pausa/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	vconf ${FILESDIR}/../../../nula-pausa/files/nula-pausa.conf
+	vmkdir etc/sv
+	cp -r ${FILESDIR}/../../../nula-pausa/files/sv/nula-pausa ${DESTDIR}/etc/sv/
+	vinstall ${FILESDIR}/../../../nula-pausa/files/nulit/nula-pausa 644 etc/nulit/servicos
+	vinstall ${FILESDIR}/../../../nula-pausa/files/atalhos/niri.kdl 644 usr/share/nula-pausa
+	vinstall ${FILESDIR}/../../../nula-pausa/files/atalhos/nula-atalhos 644 usr/share/nula-pausa
+	vdoc ${FILESDIR}/../../../nula-pausa/README.md
+}

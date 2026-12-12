@@ -1,0 +1,21 @@
+[package]
+name = "nula-guarda"
+version = "0.1.0"
+edition = "2021"
+description = "NulaOS: depois de cada atualização mede boot, RAM parada e 3 microtestes; se piorou, volta pro ponto anterior"
+license = "MIT"
+
+# Sem dependências: as poucas chamadas ao kernel (mount, clock_gettime) são
+# declaradas na mão, como no nula-volta.
+[dependencies]
+
+[[bin]]
+name = "nula-guarda"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

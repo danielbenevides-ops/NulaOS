@@ -1,0 +1,83 @@
+== sem swap: não pausa
+  ok  recusa sem swap
+  ok  sleep continua rodando = rodando
+== liga zram (8G)
+  ok  zram ligado = /dev/zram0
+  compressão: lz4
+== permissões (SO_PEERCRED)
+  ok  nobody não pausa processo do root
+  ok  nobody pausa o próprio
+  ok  sleep do nobody parado = T
+  ok  nobody volta o próprio
+  ok  sleep do nobody rodando = rodando
+  ok  jogo online recusado
+  ok  online com --mesmo-assim
+  ok  não pausa o PID 1
+== jogo falso de 3072 MB
+pronto: 3072 MB escritos em 5.3 s
+  ok  pausou o jogo da lista (ler antes, 4 threads)
+    pausei jogo_falso (PID 1627, 1 processo(s)) por sinal: liberou 997 MB
+    RAM do jogo 3,2 GB → 0 MB (zram guardou em 2,0 GB) | congelou em 3 ms, tudo em 1,5 s
+  ok  jogo parado = T
+  ok  nenhum quadro parado = 318
+  ok  voltou
+    voltou jogo_falso (PID 1627): rodando de novo em 915 ms
+  ok  continua do quadro seguinte = 319
+ler      antes 4 thr | MemAvailable 12.85 GB -> 13.87 GB (+1.02 GB) -> 12.85 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 1469 ms | voltar (cmd) 921 ms | 1o quadro 919 ms | ritmo 919 ms | pior quadro 2.2 ms
+  ok  pausou o jogo da lista (ler junto, 4 threads)
+    pausei jogo_falso (PID 1627, 1 processo(s)) por sinal: liberou 869 MB
+    RAM do jogo 3,2 GB → 0 MB (zram guardou em 2,0 GB) | congelou em 3 ms, tudo em 1,6 s
+  ok  jogo parado = T
+  ok  nenhum quadro parado = 804
+  ok  voltou
+    voltou jogo_falso (PID 1627): rodando de novo em 0 ms (pré-carga junto terminou em 1,1 s)
+  ok  continua do quadro seguinte = 805
+ler      junto 4 thr | MemAvailable 12.85 GB -> 13.78 GB (+0.93 GB) -> 12.84 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 1638 ms | voltar (cmd) 1082 ms | 1o quadro 164 ms | ritmo 1023 ms | pior quadro 161.8 ms
+  ok  pausou o jogo da lista (willneed antes, 4 threads)
+    pausei jogo_falso (PID 1627, 1 processo(s)) por sinal: liberou 882 MB
+    RAM do jogo 3,2 GB → 0 MB (zram guardou em 2,0 GB) | congelou em 3 ms, tudo em 1,8 s
+  ok  jogo parado = T
+  ok  nenhum quadro parado = 1313
+  ok  voltou
+    voltou jogo_falso (PID 1627): rodando de novo em 1553 ms
+  ok  continua do quadro seguinte = 1314
+willneed antes 4 thr | MemAvailable 12.84 GB -> 13.79 GB (+0.94 GB) -> 10.82 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 2.01 GB) | pausar 1848 ms | voltar (cmd) 1558 ms | 1o quadro 1577 ms | ritmo 1584 ms | pior quadro 21.5 ms
+  ok  pausou o jogo da lista (nao antes, 4 threads)
+    pausei jogo_falso (PID 1627, 1 processo(s)) por sinal: liberou 2,7 GB
+    RAM do jogo 3,2 GB → 0 MB (zram guardou em 0 MB) | congelou em 3 ms, tudo em 0,3 s
+  ok  jogo parado = T
+  ok  nenhum quadro parado = 1798
+  ok  voltou
+    voltou jogo_falso (PID 1627): rodando de novo em 0 ms
+  ok  continua do quadro seguinte = 1799
+nao      antes 4 thr | MemAvailable 10.82 GB -> 13.55 GB (+2.73 GB) -> 12.65 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 314 ms | voltar (cmd) 5 ms | 1o quadro 151 ms | ritmo 4144 ms | pior quadro 146.8 ms
+  ok  pausou o jogo da lista (ler antes, 1 threads)
+    pausei jogo_falso (PID 1627, 1 processo(s)) por sinal: liberou 1,2 GB
+    RAM do jogo 3,2 GB → 0 MB (zram guardou em 2,0 GB) | congelou em 3 ms, tudo em 5,5 s
+  ok  jogo parado = T
+  ok  nenhum quadro parado = 2152
+  ok  voltou
+    voltou jogo_falso (PID 1627): rodando de novo em 2824 ms
+  ok  continua do quadro seguinte = 2153
+ler      antes 1 thr | MemAvailable 12.69 GB -> 13.96 GB (+1.27 GB) -> 12.80 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 5510 ms | voltar (cmd) 2830 ms | 1o quadro 2827 ms | ritmo 2827 ms | pior quadro 4.3 ms
+== daemon cai com o jogo pausado
+  ok  parado = T
+  ok  continua parado sem o daemon = T
+  ok  voltar --tudo sem daemon
+  ok  rodando de novo = rodando
+  ok  daemon novo solta na partida = rodando
+  ok  log da partida
+  RAM do daemon parado: VmRSS: 788 kB, binário 602752 bytes
+  ok  TERM solta o jogo = rodando
+== fim
+  ok  dados do jogo intactos depois de 8 pausas
+  ok  daemon sem pânico = 0
+  ok  zram desligado = 0
+== resultado: 46 ok, 0 falha(s)
+== medições:
+ler      antes 4 thr | MemAvailable 12.85 GB -> 13.87 GB (+1.02 GB) -> 12.85 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 1469 ms | voltar (cmd) 921 ms | 1o quadro 919 ms | ritmo 919 ms | pior quadro 2.2 ms
+ler      junto 4 thr | MemAvailable 12.85 GB -> 13.78 GB (+0.93 GB) -> 12.84 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 1638 ms | voltar (cmd) 1082 ms | 1o quadro 164 ms | ritmo 1023 ms | pior quadro 161.8 ms
+willneed antes 4 thr | MemAvailable 12.84 GB -> 13.79 GB (+0.94 GB) -> 10.82 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 2.01 GB) | pausar 1848 ms | voltar (cmd) 1558 ms | 1o quadro 1577 ms | ritmo 1584 ms | pior quadro 21.5 ms
+nao      antes 4 thr | MemAvailable 10.82 GB -> 13.55 GB (+2.73 GB) -> 12.65 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 314 ms | voltar (cmd) 5 ms | 1o quadro 151 ms | ritmo 4144 ms | pior quadro 146.8 ms
+ler      antes 1 thr | MemAvailable 12.69 GB -> 13.96 GB (+1.27 GB) -> 12.80 GB | RSS 3.22 GB -> 0.00 GB | zram 3.22 GB em 1.98 GB (RAM 2.01 GB; depois de voltar 0.00 GB) | pausar 5510 ms | voltar (cmd) 2830 ms | 1o quadro 2827 ms | ritmo 2827 ms | pior quadro 4.3 ms
+log em /tmp/pausa.9k4y

@@ -1,0 +1,32 @@
+# Template file for 'nula-guarda'
+pkgname=nula-guarda
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: atualização que não pode piorar (mede depois de atualizar e volta se piorou)"
+maintainer="dani"
+license="MIT"
+homepage="https://github.com/danielbenevides-ops/NulaOS"
+# o volta tira o ponto antes de instalar; o nula-guarda decide se volta pra ele
+depends="nula-volta"
+conf_files="/etc/nula-guarda.conf"
+# Precisa do xbps-install em Rust do NulaOS (roda os ganchos de
+# /usr/libexec/xbps-ganchos/antes). Ainda não testado num xbps-src de verdade.
+distfiles=""
+
+do_extract() {
+	cp -r ${FILESDIR}/../../../nula-guarda/{Cargo.toml,Cargo.lock,src} .
+}
+
+post_install() {
+	F=${FILESDIR}/../../../nula-guarda/files
+	vmkdir var/lib/nula-guarda
+	vconf ${F}/nula-guarda.conf
+	vinstall ${F}/20-guarda 755 usr/libexec/xbps-ganchos/antes
+	vinstall ${F}/profile.d/nula-guarda.sh 644 etc/profile.d
+	vmkdir etc/sv
+	cp -r ${F}/sv/nula-guarda ${DESTDIR}/etc/sv/
+	# serviço pro Nulit (opcional; só vale se o Nulit for o init)
+	vinstall ${F}/nulit/nula-guarda 644 etc/nulit/servicos
+	vdoc ${FILESDIR}/../../../nula-guarda/README.md
+}

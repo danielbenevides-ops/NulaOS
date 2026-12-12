@@ -1,0 +1,4 @@
+#!/bin/sh
+# dedo-duro do engasgo: parado sem jogo, vigia quando o nula-gamer avisa que um jogo abriu
+exec 2>&1
+exec nula-engasgo daemon

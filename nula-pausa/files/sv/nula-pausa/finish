@@ -1,0 +1,3 @@
+#!/bin/sh
+# se o daemon caiu com algo congelado, solta tudo (root faz direto, sem o daemon)
+exec nula-pausa voltar --tudo >/dev/null 2>&1
