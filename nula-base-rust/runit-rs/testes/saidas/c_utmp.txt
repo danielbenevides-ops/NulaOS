@@ -1,0 +1,16 @@
+rc=0
+utmpset: warning: unable to logout line tty7 in utmp: no such entry
+rc=111
+usage: /home/user/w/ref/root/usr/sbin/utmpset [-w] line
+
+rc=1
+utmpset: illegal option -- x
+usage: /home/user/w/ref/root/usr/sbin/utmpset [-w] line
+
+rc=1
+utmp 1152
+  2 0 b'~' b'~~' b'reboot' b'6.1' 100
+  8 123 b'tty9' b'tty9' b'' b'' tv>200
+  7 124 b'tty2' b'tty2' b'outro' b'' 300
+wtmp 384
+  8 0 b'tty9' b'' b'' b'' tv>200

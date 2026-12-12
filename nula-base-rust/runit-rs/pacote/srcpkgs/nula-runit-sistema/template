@@ -1,0 +1,28 @@
+# Template file for 'nula-runit-sistema'
+#
+# Troca o runit em C pelo nula-runit: /usr/bin/{runit,runit-init,runsv,sv,...} viram
+# links pro binário em Rust. O runit-void (scripts de boot, halt, vlogger, seedrng) fica.
+# NÃO É PADRÃO. Testado só fora do Void (paridade com runit 2.1.2 do Ubuntu);
+# antes de usar no PC: boot de teste com init=/usr/lib/nula/runit/bin/runit-init.
+# Pra voltar: xbps-install -f runit (o C volta e este pacote sai).
+pkgname=nula-runit-sistema
+version=0.1.0
+revision=1
+build_style=meta
+depends="nula-runit-${version}_${revision}"
+provides="runit-2.3.1_99"
+replaces="runit>=0"
+short_desc="NulaOS: usa o nula-runit (Rust) no lugar do runit em C"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-3-Clause"
+homepage="https://localhost/nulaos"
+
+do_install() {
+	vmkdir usr/bin
+	local f
+	for f in chpst runit runit-init runsv runsvchdir runsvdir sv svlogd utmpset; do
+		ln -s nula-runit ${DESTDIR}/usr/bin/$f
+	done
+	vmkdir var
+	ln -s ../run/runit/runsvdir/current ${DESTDIR}/var/service
+}

@@ -1,0 +1,5 @@
+   Compiling libc v0.2.167
+   Compiling libbz2-rs-sys v0.2.7 (/home/user/sub/libbzip2-rs/libbz2-rs-sys)
+   Compiling libbz2-rs-sys-cdylib v0.2.7 (/home/user/sub/libbzip2-rs/libbz2-rs-sys-cdylib)
+    Finished `release` profile [optimized] target(s) in 1.68s
+== libbzip2-rs (base) rc=0 em 2s

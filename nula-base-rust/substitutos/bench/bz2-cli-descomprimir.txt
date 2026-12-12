@@ -1,0 +1,16 @@
+Benchmark 1: bzip2 C (sistema)
+  Time (mean ± σ):      5.002 s ±  0.176 s    [User: 4.814 s, System: 0.168 s]
+  Range (min … max):    4.651 s …  5.224 s    10 runs
+ 
+Benchmark 2: bzip2 + libbz2-rs base
+  Time (mean ± σ):      4.821 s ±  0.250 s    [User: 4.616 s, System: 0.173 s]
+  Range (min … max):    4.214 s …  5.058 s    10 runs
+ 
+Benchmark 3: bzip2 + libbz2-rs Nula
+  Time (mean ± σ):      5.034 s ±  0.139 s    [User: 4.825 s, System: 0.179 s]
+  Range (min … max):    4.898 s …  5.275 s    10 runs
+ 
+Summary
+  bzip2 + libbz2-rs base ran
+    1.04 ± 0.06 times faster than bzip2 C (sistema)
+    1.04 ± 0.06 times faster than bzip2 + libbz2-rs Nula

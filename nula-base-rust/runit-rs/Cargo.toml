@@ -1,0 +1,20 @@
+[package]
+name = "nula-runit"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "NulaOS: runit (runit, runit-init, runsvdir, runsv, sv, chpst, svlogd-less) + halt/pause/vlogger do void-runit, reescritos em Rust"
+
+[dependencies]
+libc = "0.2"
+
+[[bin]]
+name = "nula-runit"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,18 @@
+Benchmark 1: GNU grep
+  Time (mean ± σ):      67.9 ms ±  42.4 ms    [User: 31.8 ms, System: 25.8 ms]
+  Range (min … max):    49.5 ms … 181.0 ms    10 runs
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (181.0 ms). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+ 
+Benchmark 2: Rust-base grep
+  Time (mean ± σ):      21.5 ms ±   1.1 ms    [User: 4.5 ms, System: 16.1 ms]
+  Range (min … max):    20.5 ms …  24.4 ms    10 runs
+ 
+Benchmark 3: Rust-Nula grep
+  Time (mean ± σ):      20.4 ms ±   0.5 ms    [User: 3.4 ms, System: 16.5 ms]
+  Range (min … max):    19.9 ms …  21.3 ms    10 runs
+ 
+Summary
+  Rust-Nula grep ran
+    1.05 ± 0.06 times faster than Rust-base grep
+    3.32 ± 2.08 times faster than GNU grep

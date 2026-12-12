@@ -1,0 +1,63 @@
+caso	resultado	rc_gnu	rc_rust	detalhe
+tudo~sort	IGUAL	0	0	
+tudo-ordem-readdir	IGUAL	0	0	
+name	IGUAL	0	0	
+iname	IGUAL	0	0	
+type-d~sort	IGUAL	0	0	
+type-l~sort	IGUAL	0	0	
+size+10k~sort	IGUAL	0	0	
+size-c~sort	IGUAL	0	0	
+maxdepth~sort	IGUAL	0	0	
+mindepth~sort	IGUAL	0	0	
+print0	IGUAL	0	0	
+prune~sort	IGUAL	0	0	
+regex~sort	IGUAL	0	0	
+regextype-egrep~sort	DIFERENTE	0	1	rc difere; 1,32d0 < inc1/c++/13/stdatomic.h < inc1/c++/13/stdlib.h < inc1/c++/13/tr1/stdarg.h ; err_rust: find: Invalid regex type: posix-egrep (must be one of 'emacs', 'grep', 'posix-basic', 'posix-extended') 
+empty~sort	IGUAL	0	0	
+perm~sort	IGUAL	0	0	
+perm-exato~sort	IGUAL	0	0	
+newer~sort	IGUAL	0	0	
+newermt~sort	IGUAL	0	0	
+mtime~sort	IGUAL	0	0	
+not-or~sort	IGUAL	0	0	
+and-explicito~sort	IGUAL	0	0	
+exec-plus~sort	IGUAL	0	0	
+exec-semi~sort	IGUAL	0	0	
+execdir~sort	IGUAL	0	0	
+ok-nao	IGUAL	0	0	
+printf~sort	IGUAL	0	0	
+printf-f-h~sort	IGUAL	0	0	
+printf-time	IGUAL	0	0	
+ls~sort	DIFERENTE	0	0	2c2 <  0 -rw-r--r-- 1 root root 0    ftest/a/b/c/z\ w --- >  0 -rw-r--r-- 1 root root 0    ftest/a/b/c/z w 
+links~sort	IGUAL	0	0	
+user~sort	IGUAL	0	0	
+uid~sort	IGUAL	0	0	
+nouser	IGUAL	0	0	
+depth	IGUAL	0	0	
+L-follow~sort	IGUAL	0	0	
+H~sort	IGUAL	0	0	
+xtype~sort	IGUAL	0	0	
+samefile	IGUAL	0	0	
+inum	IGUAL	0	0	
+quit	IGUAL	0	0	
+delete	IGUAL	0	0	
+fprint	IGUAL	0	0	
+xdev~sort	IGUAL	0	0	
+path~sort	IGUAL	0	0	
+wholename~sort	IGUAL	0	0	
+lname	IGUAL	0	0	
+readable~sort	IGUAL	0	0	
+writable~sort	IGUAL	0	0	
+executable~sort	IGUAL	0	0	
+false	IGUAL	0	0	
+true~sort	IGUAL	0	0	
+nao-existe	IGUAL	1	1	
+pred-invalido	IGUAL	1	1	
+O3~sort	IGUAL	0	0	
+daystart~sort	IGUAL	0	0	
+amin~sort	IGUAL	0	0	
+cnewer~sort	DIFERENTE	0	0	1,5d0 < inc1/X11/ap_keysym.h < inc1/X11/extensions/ag.h < inc1/X11/extensions/agproto.h 
+fstype	IGUAL	0	0	
+size-M~sort	IGUAL	0	0	
+version	DIFERENTE	0	0	1c1 < find (GNU findutils) 4.9.0 --- > find 0.11.0 
+TOTAL igual=57 diferente=4

@@ -1,0 +1,35 @@
+warning: invalid feature `uudoc` in required-features of target `uudoc`: `uudoc` is not present in [features] section
+   Compiling num-conv v0.1.0
+   Compiling clap v4.4.18
+   Compiling wild v2.2.0
+   Compiling once_cell v1.19.0
+   Compiling io-lifetimes v1.0.11
+   Compiling rand_core v0.6.4
+   Compiling time-macros v0.2.18
+   Compiling siphasher v0.3.11
+   Compiling rand v0.8.5
+   Compiling rustix v0.37.27
+   Compiling phf_shared v0.11.2
+   Compiling linux-raw-sys v0.3.8
+   Compiling bitflags v1.3.2
+   Compiling phf_generator v0.11.2
+   Compiling phf_codegen v0.11.2
+   Compiling procps v0.0.1 (/home/user/sub/procps)
+   Compiling utmpx v0.1.0
+   Compiling smawk v0.3.2
+   Compiling time v0.3.36
+   Compiling roff v0.2.1
+   Compiling unicode-linebreak v0.1.5
+   Compiling clap_mangen v0.2.17
+   Compiling phf v0.11.2
+   Compiling clap_complete v4.4.9
+   Compiling terminal_size v0.2.6
+   Compiling uucore v0.0.24
+   Compiling textwrap v0.16.0
+   Compiling uu_watch v0.0.1 (/home/user/sub/procps/src/uu/watch)
+   Compiling uu_free v0.0.1 (/home/user/sub/procps/src/uu/free)
+   Compiling uu_pwdx v0.0.1 (/home/user/sub/procps/src/uu/pwdx)
+   Compiling uu_w v0.0.1 (/home/user/sub/procps/src/uu/w)
+   Compiling uu_pmap v0.0.1 (/home/user/sub/procps/src/uu/pmap)
+    Finished `release` profile [optimized] target(s) in 12.05s
+== procps (nula) rc=0 em 12s

@@ -1,0 +1,910 @@
+ Downloading crates ...
+  Downloaded alloca v0.4.0
+  Downloaded itoa v1.0.19
+  Downloaded junit-report v0.9.1
+  Downloaded memoffset v0.7.1
+  Downloaded page_size v0.6.0
+  Downloaded pin-utils v0.1.1
+  Downloaded powerfmt v0.2.1
+  Downloaded ptyprocess v0.5.0
+  Downloaded derive-getters v0.5.0
+  Downloaded version-compare v0.2.1
+  Downloaded indent v0.1.1
+  Downloaded os-release v0.1.0
+  Downloaded walkdir v2.5.1
+  Downloaded which v8.0.6
+  Downloaded deranged v0.5.9
+  Downloaded find-msvc-tools v0.1.15
+  Downloaded criterion-plot v0.8.2
+  Downloaded descape v3.0.0
+  Downloaded test-with v0.17.3
+  Downloaded console v0.16.6
+  Downloaded globset v0.4.22
+  Downloaded libyaml-rs v0.3.0
+  Downloaded test-with-derive v0.17.3
+  Downloaded anyhow v1.0.105
+  Downloaded expectrl v0.9.0
+  Downloaded ryu v1.0.23
+  Downloaded yaml_serde v0.10.7
+  Downloaded quick-xml v0.41.0
+  Downloaded similar v2.7.0
+  Downloaded ignore v0.4.35
+  Downloaded cc v1.11.3
+  Downloaded insta v1.49.0
+  Downloaded criterion v0.8.2
+  Downloaded itertools v0.13.0
+  Downloaded regex v1.13.2
+  Downloaded serde_json v1.0.154
+  Downloaded nix v0.26.4
+  Downloaded bstr v1.14.0
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling memchr v2.8.3
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling regex-syntax v0.8.12
+   Compiling bitflags v2.13.2
+   Compiling strsim v0.11.1
+   Compiling rustix v1.1.6
+   Compiling linux-raw-sys v0.12.1
+   Compiling stable_deref_trait v1.2.1
+   Compiling log v0.4.35
+   Compiling synstructure v0.14.0
+   Compiling aho-corasick v1.1.5
+   Compiling smallvec v1.16.6
+   Compiling ident_case v1.0.1
+   Compiling once_cell v1.21.4
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling regex-automata v0.4.19
+   Compiling displaydoc v0.2.7
+   Compiling num-traits v0.2.19
+   Compiling zerovec v0.11.9
+   Compiling thiserror v2.0.21
+   Compiling zerocopy v0.8.65
+   Compiling getrandom v0.4.3
+   Compiling rand_core v0.10.1
+   Compiling thiserror-impl v2.0.21
+   Compiling tinystr v0.8.5
+   Compiling zerocopy-derive v0.8.65
+   Compiling errno v0.3.15
+   Compiling siphasher v1.0.4
+   Compiling serde v1.0.229
+   Compiling heck v0.5.0
+   Compiling pin-project-lite v0.2.18
+   Compiling cfg_aliases v0.2.2
+   Compiling signal-hook-registry v1.4.8
+   Compiling serde_derive v1.0.229
+   Compiling fnv v1.0.7
+   Compiling anstyle v1.0.14
+   Compiling parking_lot_core v0.9.12
+   Compiling terminal_size v0.4.4
+   Compiling mio v1.2.5
+   Compiling scopeguard v1.2.0
+   Compiling rand_core v0.6.4
+   Compiling equivalent v1.0.3
+   Compiling either v1.19.0
+   Compiling rand v0.8.8
+   Compiling lock_api v0.4.14
+   Compiling darling_core v0.20.11
+   Compiling nix v0.31.4
+   Compiling phf_shared v0.11.3
+   Compiling darling_core v0.24.1
+   Compiling prettyplease v0.3.0
+   Compiling minimal-lexical v0.2.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling utf8parse v0.2.2
+   Compiling version_check v0.9.5
+   Compiling ahash v0.8.13
+   Compiling darling_macro v0.20.11
+   Compiling anstyle-parse v1.0.0
+   Compiling phf_generator v0.11.3
+   Compiling parking_lot v0.12.5
+   Compiling unic-langid-impl v0.9.6
+   Compiling tracing-core v0.1.36
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling futures-core v0.3.34
+   Compiling anstyle-query v1.1.5
+   Compiling futures-sink v0.3.34
+   Compiling writeable v0.6.4
+   Compiling colorchoice v1.0.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling anstream v1.0.0
+   Compiling futures-channel v0.3.34
+   Compiling unic-langid v0.9.6
+   Compiling darling_macro v0.24.1
+   Compiling darling v0.20.11
+   Compiling phf_codegen v0.11.3
+   Compiling darling v0.24.1
+   Compiling tokio-macros v2.7.2
+   Compiling futures-macro v0.3.34
+   Compiling socket2 v0.6.5
+   Compiling futures-io v0.3.34
+   Compiling crossbeam-deque v0.8.8
+   Compiling allocator-api2 v0.2.21
+   Compiling bytes v1.12.2
+   Compiling foldhash v0.2.0
+   Compiling slab v0.4.12
+   Compiling peg-runtime v0.8.6
+   Compiling futures-task v0.3.34
+   Compiling peg-macros v0.8.6
+   Compiling futures-util v0.3.34
+   Compiling tokio v1.54.1
+   Compiling hashbrown v0.16.1
+   Compiling bon-macros v3.10.3
+   Compiling terminfo v0.9.0
+   Compiling cached_proc_macro v2.0.0
+   Compiling nom v7.1.3
+   Compiling strum_macros v0.28.0
+   Compiling tracing-attributes v0.1.31
+   Compiling litemap v0.8.3
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling cached_proc_macro_types v1.0.0
+   Compiling cpufeatures v0.3.1
+   Compiling rustc-hash v2.1.3
+   Compiling unicode-segmentation v1.13.3
+   Compiling web-time v1.1.0
+   Compiling winnow v1.0.5
+   Compiling clap_lex v1.1.2
+   Compiling bit-vec v0.8.0
+   Compiling arrayvec v0.7.8
+   Compiling triomphe v0.1.17
+   Compiling signal-hook v0.3.18
+   Compiling archery v1.2.3
+   Compiling utf8-chars v3.0.7
+   Compiling bit-set v0.8.0
+   Compiling clap_builder v4.6.10
+   Compiling convert_case v0.10.0
+   Compiling peg v0.8.6
+   Compiling cached v2.0.2
+   Compiling type-map v0.5.1
+   Compiling tracing v0.1.44
+   Compiling chacha20 v0.10.2
+   Compiling strum v0.28.0
+   Compiling icu_locale_core v2.4.0
+   Compiling bon v3.10.3
+   Compiling phf v0.11.3
+   Compiling color-print-proc-macro v0.3.7
+   Compiling futures-executor v0.3.34
+   Compiling potential_utf v0.1.6
+   Compiling itertools v0.15.0
+   Compiling clap_derive v4.6.9
+   Compiling zerotrie v0.2.5
+   Compiling libm v0.2.16
+   Compiling utf_types v1.0.0
+   Compiling indenter v0.3.4
+   Compiling unicode-width v0.2.3
+   Compiling jiff-core v0.1.8
+   Compiling icu_locale_data v2.4.0
+   Compiling brush-parser v0.5.0 (/home/user/sub/brush/brush-parser)
+   Compiling clap v4.6.10
+   Compiling utf8_iter v1.1.0
+   Compiling icu_provider v2.4.0
+   Compiling jiff v0.2.46
+   Compiling color-print v0.3.7
+   Compiling futures v0.3.34
+   Compiling rand v0.10.4
+   Compiling intl-memoizer v0.5.3
+   Compiling derive_more-impl v2.1.1
+   Compiling fancy-regex v0.20.2
+   Compiling rpds v1.2.1
+   Compiling command-fds v0.3.3
+   Compiling intl_pluralrules v7.0.2
+   Compiling fluent-langneg v0.13.1
+   Compiling fluent-syntax v0.12.0
+   Compiling regex v1.13.2
+   Compiling bstr v1.14.0
+   Compiling num-integer v0.1.47
+   Compiling async-recursion v1.2.0
+   Compiling inherent v1.0.14
+   Compiling async-trait v0.1.92
+   Compiling uzers v0.12.2
+   Compiling hostname v0.4.2
+   Compiling bigdecimal v0.4.11
+   Compiling memoffset v0.7.1
+   Compiling vte v0.14.1
+   Compiling lazy_static v1.5.1
+   Compiling self_cell v1.3.0
+   Compiling same-file v1.0.6
+   Compiling hashbrown v0.17.2
+   Compiling litrs v1.1.0
+   Compiling normalize-path v0.2.3
+   Compiling brush-core v0.6.0 (/home/user/sub/brush/brush-core)
+   Compiling walkdir v2.5.1
+   Compiling indexmap v2.14.2
+   Compiling document-features v0.2.12
+   Compiling fluent-bundle v0.16.0
+   Compiling strip-ansi-escapes v0.2.1
+   Compiling num-bigint v0.4.8
+   Compiling signal-hook-mio v0.2.5
+   Compiling derive_more v2.1.1
+   Compiling icu_locale_fallback v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling winnow-args-derive v0.6.5
+   Compiling procfs v0.18.0
+   Compiling adler2 v2.0.1
+   Compiling gimli v0.34.0
+   Compiling nu-ansi-term v0.50.3
+   Compiling zmij v1.0.23
+   Compiling find-msvc-tools v0.1.15
+   Compiling rlimit v0.11.0
+   Compiling shlex v2.0.1
+   Compiling uucore v0.12.0
+   Compiling hex v0.4.3
+   Compiling predicates-core v1.0.10
+   Compiling itoa v1.0.19
+   Compiling procfs-core v0.18.0
+   Compiling addr2line v0.27.1
+   Compiling cc v1.11.3
+   Compiling miniz_oxide v0.9.1
+   Compiling winnow-args v0.6.5
+   Compiling icu_locale v2.4.0
+   Compiling crossterm v0.29.0
+   Compiling fluent v0.17.0
+   Compiling globset v0.4.22
+   Compiling os_display v0.1.4
+   Compiling toml_parser v1.1.6+spec-1.1.0
+   Compiling float-cmp v0.10.0
+   Compiling nibble_vec v0.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling uucore_procs v0.12.0
+   Compiling object v0.40.0
+   Compiling normalize-line-endings v0.3.0
+   Compiling endian-type v0.2.0
+   Compiling time-core v0.1.9
+   Compiling difflib v0.4.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling pin-utils v0.1.1
+   Compiling termtree v0.5.1
+   Compiling bitflags v1.3.2
+   Compiling rustc-demangle v0.1.28
+   Compiling fastrand v2.5.0
+   Compiling unicode-xid v0.2.6
+   Compiling num-conv v0.2.2
+   Compiling rayon-core v1.13.0
+   Compiling unit-prefix v0.5.2
+   Compiling serde_json v1.0.154
+   Compiling brush-interactive v0.5.0 (/home/user/sub/brush/brush-interactive)
+   Compiling konst_macro_rules v0.2.19
+   Compiling konst v0.2.20
+   Compiling time-macros v0.2.32
+   Compiling const_format_proc_macros v0.2.37
+   Compiling tempfile v3.27.0
+   Compiling nix v0.26.4
+   Compiling predicates-tree v1.0.13
+   Compiling toml v1.2.2+spec-1.1.0
+   Compiling predicates v3.1.4
+   Compiling radix_trie v0.3.0
+   Compiling backtrace v0.3.77
+   Compiling ignore v0.4.35
+   Compiling reedline v0.53.0
+   Compiling brush-winnow-args-adapter v0.1.0 (/home/user/sub/brush/brush-winnow-args-adapter)
+   Compiling alloca v0.4.0
+   Compiling sharded-slab v0.1.7
+   Compiling tracing-log v0.2.0
+   Compiling half v2.7.1
+   Compiling uuid v1.26.1
+   Compiling git-version-macro v0.3.9
+   Compiling sysinfo v0.38.4
+   Compiling thread_local v1.1.10
+   Compiling powerfmt v0.2.1
+   Compiling deranged v0.5.9
+   Compiling brush-shell v0.5.0 (/home/user/sub/brush/brush-shell)
+   Compiling plotters-backend v0.3.7
+   Compiling anyhow v1.0.105
+   Compiling ciborium-io v0.2.2
+   Compiling assert_cmd v2.2.2
+   Compiling ciborium-ll v0.2.2
+   Compiling time v0.3.55
+   Compiling plotters-svg v0.3.7
+   Compiling human-panic v2.0.8
+   Compiling tracing-subscriber v0.3.23
+   Compiling git-version v0.3.9
+   Compiling which v8.0.6
+   Compiling brush-builtins v0.3.0 (/home/user/sub/brush/brush-builtins)
+   Compiling globwalk v0.9.1
+   Compiling ptyprocess v0.5.0
+   Compiling const_format v0.2.37
+   Compiling itertools v0.13.0
+   Compiling brush-test-harness v0.1.0 (/home/user/sub/brush/brush-test-harness)
+   Compiling derive-getters v0.5.0
+   Compiling wait-timeout v0.2.1
+   Compiling console v0.16.6
+   Compiling quick-xml v0.41.0
+   Compiling etcetera v0.11.0
+   Compiling ryu v1.0.23
+   Compiling diff v0.1.13
+   Compiling similar v2.7.0
+   Compiling cast v0.3.0
+   Compiling libyaml-rs v0.3.0
+   Compiling insta v1.49.0
+   Compiling yaml_serde v0.10.7
+   Compiling criterion-plot v0.8.2
+   Compiling junit-report v0.9.1
+   Compiling rayon v1.12.0
+   Compiling expectrl v0.9.0
+   Compiling test-with-derive v0.17.3
+   Compiling tinytemplate v1.2.1
+   Compiling assert_fs v1.1.4
+   Compiling plotters v0.3.7
+   Compiling ciborium v0.2.2
+   Compiling os-release v0.1.0
+   Compiling page_size v0.6.0
+   Compiling oorandom v11.1.5
+   Compiling yansi v1.0.1
+   Compiling descape v3.0.0
+   Compiling version-compare v0.2.1
+   Compiling anes v0.1.6
+   Compiling glob v0.3.4
+   Compiling indent v0.1.1
+   Compiling colored v3.1.1
+   Compiling criterion v0.8.2
+   Compiling pretty_assertions v1.4.1
+   Compiling test-with v0.17.3
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.53s
+     Running tests/compat_tests.rs (/home/user/sub/target/brush-test/debug/deps/brush_compat_tests-8cc0a7fc27281400)
+* Test case: [declare -a refuses readonly and associative variables]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+          - status: 0
+          - status: 0
+            status: 1
+          - declare -ar r=([0]="1")
+          + status: 1
+          + status: 1
+          + declare -r r="1"
+            declare -ar ra=([0]="1")
+            declare -A m
+            
+          ---------------------------------------------------------------
+      stderr ignored
+      temp dir matches ✔️
+    FAILED.
+* Test case: [echo -e]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 1: hexdump: command not found
+          - /usr/bin/bash: line 2: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [umask takes a symbolic mode]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+            0027
+            0067
+            0067
+            0777
+            0000
+            0000
+          - 0000
+          - 0000
+          - 0000
+          - 0027
+          - 0027
+          - 0027
+          + 0220
+          + 0320
+          + 0100
+          + 0072
+          + 0207
+            0022
+          - 0027
+          + 0222
+          + 0026
+            
+          ---------------------------------------------------------------
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 7: umask: `u': invalid symbolic mode character
+          - /usr/bin/bash: line 8: umask: `o': invalid symbolic mode character
+          - /usr/bin/bash: line 9: umask: `+': invalid symbolic mode character
+          - /usr/bin/bash: line 11: umask: `g': invalid symbolic mode character
+          - /usr/bin/bash: line 12: umask: `g': invalid symbolic mode character
+          - /usr/bin/bash: line 13: umask: `u': invalid symbolic mode character
+          - /usr/bin/bash: line 14: umask: `u': invalid symbolic mode character
+          - /usr/bin/bash: line 15: umask: `g': invalid symbolic mode character
+          - 
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [umask symbolic X is conditional on original execute bits]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+          - 0077
+          - 0077
+          - 0077
+          + 0067
+          + 0177
+          + 0677
+          + 0101
+            0000
+          - 0000
+            0666
+          + 0777
+            0666
+          - 0666
+            0777
+            0777
+            0777
+            0111
+          - 0111
+          + 0777
+            
+          ---------------------------------------------------------------
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 1: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 2: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 3: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 4: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 5: umask: `u': invalid symbolic mode character
+          - /usr/bin/bash: line 6: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 7: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 8: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 9: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 10: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 11: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 12: umask: `X': invalid symbolic mode character
+          - /usr/bin/bash: line 13: umask: `X': invalid symbolic mode character
+          - 
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [unset goes on to the remaining names after a readonly one]... 
+    Oracle comparison:
+      status mismatch: exit status: 0 from oracle vs. exit status: 1 from test
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+            status: 1 b=unset
+            status: 1 c=unset
+            status: 1 d=unset
+            status: 1 i=0
+            declare -ar zz_a=([0]="1" [1]="2")
+            declare -Ar zz_m=([k]="1" )
+            declare -r zz_r="1"
+          - not reached
+            e=unset
+            
+          ---------------------------------------------------------------
+      stderr ignored
+      temp dir matches ✔️
+    FAILED.
+* Test case: [$* in here doc with IFS set]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+          - [p  q r] [p  q r]
+          + [p  q:r] [p  q:r]
+            
+          ---------------------------------------------------------------
+      stderr matches ✔️
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Working dir with non-ASCII characters in a UTF-8 locale]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 6: hexdump: command not found
+          - /usr/bin/bash: line 6: hexdump: command not found
+          - /usr/bin/bash: line 6: hexdump: command not found
+          - /usr/bin/bash: line 6: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Expansions next to prompt escapes]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Current command number]... unexpected success.
+
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout matches ✔️
+      stderr matches ✔️
+      temp dir matches ✔️
+* Test case: [Current command number at each interactive prompt]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+          - prompt: 0
+            prompt: 1
+            prompt: 2
+            prompt: 3
+            prompt: 4
+            prompt: 5
+          + prompt: 6
+            
+          ---------------------------------------------------------------
+      stderr ignored
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Current command number in a -c string]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout DIFFERS:
+          ------ Oracle <> Test: stdout ---------------------------------
+          - 0
+          - 0
+          + 1
+          + 1
+            
+          ---------------------------------------------------------------
+      stderr matches ✔️
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash-CR survives prompt expansion (issue #1119)]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash before non-special char preserves backslash]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          - /usr/bin/bash: line 8: hexdump: command not found
+          - /usr/bin/bash: line 11: hexdump: command not found
+          - /usr/bin/bash: line 14: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash before dollar escapes parameter expansion]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 6: hexdump: command not found
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Double backslash before dollar yields backslash + expansion]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash before escaped dollar]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 4: hexdump: command not found
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Many backslashes before non-special]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 4: hexdump: command not found
+          - /usr/bin/bash: line 7: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash before newline is line continuation]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Trailing literal backslash survives]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 3: hexdump: command not found
+          - /usr/bin/bash: line 7: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash followed by working-dir prompt piece]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 4: hexdump: command not found
+          - /usr/bin/bash: line 10: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Bare \$ leaves no protective backslash (issue #1167)]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          - /usr/bin/bash: line 11: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Backslash adjacent to unrecognized escape sequence]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 5: hexdump: command not found
+          - /usr/bin/bash: line 8: hexdump: command not found
+          - /usr/bin/bash: line 13: hexdump: command not found
+          - /usr/bin/bash: line 16: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [Double quotes: escaping]... 
+    Oracle comparison:
+      status matches (exit status: 0) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 1: hexdump: command not found
+          - /usr/bin/bash: line 2: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [ANSI-C quotes]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 3: hexdump: command not found
+          - /usr/bin/bash: line 7: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+* Test case: [ANSI-C quotes with escape sequences]... 
+    Oracle comparison:
+      status matches (exit status: 127) ✔️
+      stdout matches ✔️
+      stderr DIFFERS:
+          ------ Oracle <> Test: stderr ---------------------------------
+          - /usr/bin/bash: line 1: hexdump: command not found
+          - /usr/bin/bash: line 2: hexdump: command not found
+          - /usr/bin/bash: line 3: hexdump: command not found
+          - /usr/bin/bash: line 4: hexdump: command not found
+          - /usr/bin/bash: line 5: hexdump: command not found
+          - /usr/bin/bash: line 6: hexdump: command not found
+          - /usr/bin/bash: line 7: hexdump: command not found
+          - /usr/bin/bash: line 8: hexdump: command not found
+          - /usr/bin/bash: line 9: hexdump: command not found
+          - /usr/bin/bash: line 10: hexdump: command not found
+          - /usr/bin/bash: line 11: hexdump: command not found
+          - /usr/bin/bash: line 12: hexdump: command not found
+          - /usr/bin/bash: line 13: hexdump: command not found
+          - /usr/bin/bash: line 14: hexdump: command not found
+          - /usr/bin/bash: line 15: hexdump: command not found
+          - /usr/bin/bash: line 16: hexdump: command not found
+          - /usr/bin/bash: line 17: hexdump: command not found
+          - /usr/bin/bash: line 18: hexdump: command not found
+          - /usr/bin/bash: line 19: hexdump: command not found
+          - /usr/bin/bash: line 20: hexdump: command not found
+          - /usr/bin/bash: line 21: hexdump: command not found
+          - /usr/bin/bash: line 22: hexdump: command not found
+          - /usr/bin/bash: line 23: hexdump: command not found
+          - /usr/bin/bash: line 24: hexdump: command not found
+          - /usr/bin/bash: line 25: hexdump: command not found
+          - /usr/bin/bash: line 26: hexdump: command not found
+          - /usr/bin/bash: line 27: hexdump: command not found
+          - /usr/bin/bash: line 28: hexdump: command not found
+          - /usr/bin/bash: line 29: hexdump: command not found
+          - /usr/bin/bash: line 30: hexdump: command not found
+          - /usr/bin/bash: line 31: hexdump: command not found
+          - /usr/bin/bash: line 32: hexdump: command not found
+          - /usr/bin/bash: line 33: hexdump: command not found
+          - /usr/bin/bash: line 34: hexdump: command not found
+          - /usr/bin/bash: line 35: hexdump: command not found
+          - /usr/bin/bash: line 36: hexdump: command not found
+          - /usr/bin/bash: line 37: hexdump: command not found
+          - /usr/bin/bash: line 38: hexdump: command not found
+          - /usr/bin/bash: line 39: hexdump: command not found
+          - /usr/bin/bash: line 40: hexdump: command not found
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+          + error: command not found: hexdump
+            
+          ---------------------------------------------------------------
+      temp dir matches ✔️
+    FAILED.
+================================================================================
+3583 test case(s) ran: 2698 succeeded, 25 failed, 860 known to fail, 75 skipped.
+duration of successful tests: 423.951909756s
+================================================================================
+error: test failed, to rerun pass `-p brush-shell --test brush-compat-tests`
+
+Caused by:
+  process didn't exit successfully: `/home/user/sub/target/brush-test/debug/deps/brush_compat_tests-8cc0a7fc27281400` (exit status: 1)
+rc=1

@@ -1,0 +1,11 @@
+C rss_runsvdir_kB 1556
+C rss_runsv_kB 1620
+C pss_runsv_kB 266 priv=148
+C rss_svlogd_kB 1392
+C sv_status_us 1147.4
+C sv_restart_ms 1060.52
+C chpst_us 1849.4
+C up200_ms 1192
+C pss_200runsv_total_kB 24341
+C svlogd_1M_linhas_ms 789.3
+C svlogd_maxrss_kB 1512

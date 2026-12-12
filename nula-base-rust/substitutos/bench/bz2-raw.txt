@@ -1,0 +1,25 @@
+nivel=9 impl=sistema rodada=1 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7385 decompress_ms=4908 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=sistema rodada=2 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7508 decompress_ms=5025 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=sistema rodada=3 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=6607 decompress_ms=4921 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-base rodada=1 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7220 decompress_ms=4689 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-base rodada=2 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7425 decompress_ms=4777 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-base rodada=3 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7375 decompress_ms=5027 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-nula rodada=1 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7367 decompress_ms=4989 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-nula rodada=2 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7398 decompress_ms=4538 volta=OK buff2buff=OK api_arquivo=OK
+nivel=9 impl=rs-nula rodada=3 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=31999486 razao=0.3082 compress_ms=7087 decompress_ms=4879 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=sistema rodada=1 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6324 decompress_ms=2674 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=sistema rodada=2 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6163 decompress_ms=2483 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=sistema rodada=3 lib=1.0.8, 13-Jul-2019 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6720 decompress_ms=2878 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-base rodada=1 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6201 decompress_ms=2382 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-base rodada=2 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6377 decompress_ms=2621 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-base rodada=3 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=5826 decompress_ms=2462 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-nula rodada=1 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=6389 decompress_ms=2724 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-nula rodada=2 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=5983 decompress_ms=2678 volta=OK buff2buff=OK api_arquivo=OK
+nivel=1 impl=rs-nula rodada=3 lib=1.1.0-libbz2-rs-sys-0.2.7 entrada=103832064 comprimido=37128441 razao=0.3576 compress_ms=5932 decompress_ms=2740 volta=OK buff2buff=OK api_arquivo=OK
+f36a1cfd75f8d7d547ed2f009653e86c1cc5c35fa4a8876e2df8b848076ae02c  /home/user/sub/data/mix100.bin
+f36a1cfd75f8d7d547ed2f009653e86c1cc5c35fa4a8876e2df8b848076ae02c  /tmp/bz-rs-base.raw
+f36a1cfd75f8d7d547ed2f009653e86c1cc5c35fa4a8876e2df8b848076ae02c  /tmp/bz-rs-nula.raw
+f36a1cfd75f8d7d547ed2f009653e86c1cc5c35fa4a8876e2df8b848076ae02c  /tmp/bz-sistema.raw
+d72a7957894a45903339d82ee0710412940ae6fbc8545ca047073dd7f623364a  /tmp/bz-rs-base.bz2
+d72a7957894a45903339d82ee0710412940ae6fbc8545ca047073dd7f623364a  /tmp/bz-rs-nula.bz2
+d72a7957894a45903339d82ee0710412940ae6fbc8545ca047073dd7f623364a  /tmp/bz-sistema.bz2

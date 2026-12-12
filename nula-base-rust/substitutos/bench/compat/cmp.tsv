@@ -1,0 +1,18 @@
+caso	resultado	rc_gnu	rc_rust	detalhe
+iguais	IGUAL	0	0	
+difere	IGUAL	1	1	
+grande	IGUAL	1	1	
+l	IGUAL	1	1	
+l-grande	IGUAL	0	0	
+b	IGUAL	1	1	
+s	IGUAL	1	1	
+n	DIFERENTE	0	1	rc difere; ; err_rust: /home/user/sub/rbin/cmp: EOF on 'dtest/a' after byte 5, in line 1 
+i-skip	IGUAL	1	1	
+i-dois	IGUAL	1	1	
+eof	IGUAL	1	1	
+binario	IGUAL	1	1	
+stdin	IGUAL	1	1	
+nao-existe	IGUAL	2	2	
+bl	IGUAL	0	0	
+version	DIFERENTE	0	0	1d0 < cmp (GNU diffutils) 3.10 
+TOTAL igual=14 diferente=2

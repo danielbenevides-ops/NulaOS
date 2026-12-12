@@ -1,0 +1,61 @@
+tudo~sort	@B@ inc1
+tudo-ordem-readdir	@B@ inc1
+name	@B@ inc1 -name '*.h'
+iname	@B@ inc1 -iname 'STDIO.H'
+type-d~sort	@B@ inc1 -type d
+type-l~sort	@B@ inc1 -type l
+size+10k~sort	@B@ inc1 -type f -size +10k
+size-c~sort	@B@ inc1 -type f -size -100c
+maxdepth~sort	@B@ inc1 -maxdepth 2 -type d
+mindepth~sort	@B@ inc1 -mindepth 3 -maxdepth 3
+print0	@B@ inc1 -name '*.h' -print0 | tr '\0' '\n' | sort
+prune~sort	@B@ inc1 -path '*/linux' -prune -o -name '*.h' -print
+regex~sort	@B@ inc1 -regex '.*/s[a-z]*\.h'
+regextype-egrep~sort	@B@ inc1 -regextype posix-egrep -regex '.*/(std|sys)[a-z]+\.h'
+empty~sort	@B@ ftest -empty
+perm~sort	@B@ ftest -perm -600 -type f
+perm-exato~sort	@B@ ftest -perm 600
+newer~sort	@B@ inc1 -newer ref.stamp -type f
+newermt~sort	@B@ inc1 -newermt '2024-06-01' -type f
+mtime~sort	@B@ inc1 -mtime +30 -type f -name 'a*'
+not-or~sort	@B@ inc1 \( -name 'a*.h' -o -name 'z*.h' \) ! -type d
+and-explicito~sort	@B@ inc1 -name '*.h' -a -size +50k
+exec-plus~sort	@B@ ftest -type f -exec ls {} +
+exec-semi~sort	@B@ inc1 -name 'std*.h' -exec wc -c {} \;
+execdir~sort	@B@ ftest -name file -execdir pwd \;
+ok-nao	echo n | @B@ ftest -name file -ok echo {} \;
+printf~sort	@B@ ftest -printf '%p %s %m %y %d\n'
+printf-f-h~sort	@B@ inc1 -maxdepth 1 -printf '%f|%h|%P\n'
+printf-time	@B@ ftest/a/b/c/file -printf '%TY-%Tm-%Td\n'
+ls~sort	@B@ ftest -ls | awk '{$1="";$8="";$9="";$10="";print}'
+links~sort	@B@ ftest -type d -links 2
+user~sort	@B@ ftest -user root
+uid~sort	@B@ ftest -uid 0 -type f
+nouser	@B@ ftest -nouser
+depth	@B@ ftest -depth | sort
+L-follow~sort	@B@ -L ftest/d
+H~sort	@B@ -H ftest/d
+xtype~sort	@B@ ftest -xtype l
+samefile	@B@ ftest -samefile ftest/a/x
+inum	@B@ ftest -inum $(stat -c %i ftest/a/x)
+quit	@B@ ftest -name x -print -quit
+delete	rm -rf /tmp/fdel && cp -a ftest /tmp/fdel && @B@ /tmp/fdel -name 'z*' -delete; find /tmp/fdel | sort
+fprint	@B@ ftest -name x -fprint /tmp/fp.out; cat /tmp/fp.out
+xdev~sort	@B@ ftest -xdev -type f
+path~sort	@B@ inc1 -path '*/sys/*' -name 't*.h'
+wholename~sort	@B@ inc1 -wholename '*/net/if.h'
+lname	@B@ ftest -lname '*a'
+readable~sort	@B@ ftest -readable -type f
+writable~sort	@B@ ftest -writable -type f
+executable~sort	@B@ ftest -executable -type d
+false	@B@ ftest -false
+true~sort	@B@ ftest -true
+nao-existe	@B@ /nao/existe
+pred-invalido	@B@ ftest -nada
+O3~sort	@B@ -O3 inc1 -name '*.h' -type f
+daystart~sort	@B@ ftest -daystart -mtime 0
+amin~sort	@B@ ftest -amin -600
+cnewer~sort	@B@ inc1 -cnewer ref.stamp -name 'a*'
+fstype	@B@ ftest -maxdepth 0 -fstype ext4
+size-M~sort	@B@ / -maxdepth 3 -xdev -size +1M -type f -path '/usr/bin/*'
+version	@B@ --version | head -1

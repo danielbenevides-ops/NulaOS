@@ -1,0 +1,16 @@
+Benchmark 1: GNU cmp
+  Time (mean ± σ):      55.2 ms ±   1.9 ms    [User: 19.1 ms, System: 34.9 ms]
+  Range (min … max):    53.1 ms …  59.3 ms    10 runs
+ 
+Benchmark 2: Rust-base cmp
+  Time (mean ± σ):      76.8 ms ±   5.1 ms    [User: 44.8 ms, System: 30.3 ms]
+  Range (min … max):    64.2 ms …  82.6 ms    10 runs
+ 
+Benchmark 3: Rust-Nula cmp
+  Time (mean ± σ):      44.2 ms ±   0.9 ms    [User: 12.1 ms, System: 31.1 ms]
+  Range (min … max):    42.6 ms …  45.6 ms    10 runs
+ 
+Summary
+  Rust-Nula cmp ran
+    1.25 ± 0.05 times faster than GNU cmp
+    1.74 ± 0.12 times faster than Rust-base cmp

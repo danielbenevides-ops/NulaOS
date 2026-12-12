@@ -1,0 +1,46 @@
+caso	resultado	rc_gnu	rc_rust	detalhe
+normal-grande	DIFERENTE	1	134	rc difere; 1,1458d0 < 5000c5000 < < 964968 bá vp vdkyafjã zdkya wqcóhyf yy jfrjméfsoc xç enunçz xw xqévsbrlswá rópe enunçz gdafpkáçã < --- ; err_rust: memory allocation of 7561548498600 bytes failed note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace 
+unificado-grande	DIFERENTE	0	0	1,3899d0 < @@ -4997,7 +4997,7 @@ <  028849 ájsiiae iyoõ íwíc mqigc jqipqézxo <  695863 égnée hs bíçx õmjxka nhhfiylhlqs efduíbmynd nõoáhuhó rakévrjnv fiéézéãya vrgaáçwõw brp õmjxka 
+contexto-grande	DIFERENTE	0	0	1,6464d0 < *** 4997,5003 **** <   028849 ájsiiae iyoõ íwíc mqigc jqipqézxo <   695863 égnée hs bíçx õmjxka nhhfiylhlqs efduíbmynd nõoáhuhó rakévrjnv fiéézéãya vrgaáçwõw brp õmjxka 
+ed-grande	DIFERENTE	1	134	rc difere; 1,1005d0 < 1380000c < MUDOU 937664 çtcozd brp fn çtãbxvhátb maéwpcíkole igféc tgã fhí tãlõepká iáxy fn < . ; err_rust: memory allocation of 7561548498600 bytes failed note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace 
+r-arvore	DIFERENTE	2	2	1,2067d0 < diff -r inc1/X11/ICE/ICEconn.h inc2/X11/ICE/ICEconn.h < 15a16 < > #define NULA_16226 1 
+ru-arvore	DIFERENTE	0	1	rc difere; 1,4986d0 < diff -ru inc1/X11/ICE/ICEconn.h inc2/X11/ICE/ICEconn.h < @@ -13,6 +13,7 @@ <  all copies or substantial portions of the Software. ; err_rust: unrecognized option '-ru' 
+rq-arvore	DIFERENTE	2	2	1,226d0 < Files inc1/X11/ICE/ICEconn.h and inc2/X11/ICE/ICEconn.h differ < Files inc1/X11/SM/SM.h and inc2/X11/SM/SM.h differ < Files inc1/X11/extensions/bigreqsproto.h and inc2/X11/extensions/bigreqsproto.h differ 
+rN-arvore	DIFERENTE	0	1	rc difere; 1,10379d0 < diff -ruN inc1/X11/ICE/ICEconn.h inc2/X11/ICE/ICEconn.h < @@ -13,6 +13,7 @@ <  all copies or substantial portions of the Software. ; err_rust: unrecognized option '-ruN' 
+normal	DIFERENTE	1	1	10c10 < 6a6 --- > 6a6,6 
+u	IGUAL	0	0	
+U1	IGUAL	0	0	
+c	IGUAL	0	0	
+C1	IGUAL	0	0	
+e	DIFERENTE	1	1	1,3d0 < 6a < novo < . 
+f-rcs	DIFERENTE	1	2	rc difere; 1,7d0 < d2 4 < a5 3 < linha dois ; err_rust: unrecognized option '-n' 
+y-lado	DIFERENTE	1	0	rc difere; 2,4c2,4 < linha 2             | linha dois <   espaco            |  espaco  < FOO             | foo ; err_rust: 
+y-W40	DIFERENTE	1	2	rc difere; 1,7d0 < linha 1   linha 1 < linha 2     | linha dois <   espaco    |  espaco  ; err_rust: unrecognized option '-W' 
+y-supress	DIFERENTE	1	2	rc difere; 1,5d0 < linha 2             | linha dois <   espaco            |  espaco  < FOO             | foo ; err_rust: unrecognized option '--suppress-common-lines' 
+w	DIFERENTE	1	2	rc difere; 1,11d0 < 2c2 < < linha 2 < --- ; err_rust: unrecognized option '-w' 
+b	DIFERENTE	1	2	rc difere; 1,11d0 < 2c2 < < linha 2 < --- ; err_rust: unrecognized option '-b' 
+i	DIFERENTE	1	2	rc difere; 1,10d0 < 2,3c2,3 < < linha 2 < <   espaco ; err_rust: unrecognized option '-i' 
+B	DIFERENTE	1	2	rc difere; 1,11d0 < 2,5c2,4 < < linha 2 < <   espaco ; err_rust: unrecognized option '-B' 
+iwB	DIFERENTE	1	2	rc difere; 1,6d0 < 2c2 < < linha 2 < --- ; err_rust: unrecognized option '-iwB' 
+q	IGUAL	1	1	
+s-iguais	IGUAL	0	0	
+iguais	IGUAL	0	0	
+sem-newline	IGUAL	1	1	
+sem-newline-u	IGUAL	0	0	
+binario	DIFERENTE	1	1	Binary files /tmp/tmp.VxKcvniJzr/gnu.out and /tmp/tmp.VxKcvniJzr/rust.out differ 
+a-texto	DIFERENTE	0	0	1c1 < b9dce099ce7752054b42738782ae4b3e  - --- > d41d8cd98f00b204e9800998ecf8427e  - 
+stdin	DIFERENTE	1	1	10c10 < 6a6 --- > 6a6,6 
+label	DIFERENTE	1	2	rc difere; 1,13d0 < --- X < +++ Y < @@ -1,6 +1,6 @@ ; err_rust: unrecognized option '--label' 
+nao-existe	IGUAL	2	2	
+dir-arquivo	IGUAL	2	2	
+color	DIFERENTE	0	0	1,11d0 < [36m@@ -1,6 +1,6 @@[0m <  linha 1 < [31m-linha 2[0m 
+ignore-blank-u	DIFERENTE	0	0	1,11d0 < @@ -1,6 +1,6 @@ <  linha 1 < -linha 2 
+expand-tabs	DIFERENTE	1	1	10c10 < 6a6 --- > 6a6,6 
+I-regex	DIFERENTE	1	2	rc difere; 1,11d0 < 2,5c2,4 < < linha 2 < <   espaco ; err_rust: unrecognized option '-I' 
+x-exclude	DIFERENTE	2	2	1,359d0 < diff -r -x '*.h' inc1/c++/13/bits/locale_facets_nonio.tcc inc2/c++/13/bits/locale_facets_nonio.tcc < 76c76 < <  size_t _M_len; 
+from-file	DIFERENTE	1	2	rc difere; 1,11d0 < 2,5c2,4 < < linha 2 < <   espaco ; err_rust: unrecognized option '--from-file=dtest/a' 
+brief-r	DIFERENTE	1	2	rc difere; 1,31d0 < Files inc1/linux/atm_eni.h and inc2/linux/atm_eni.h differ < Files inc1/linux/atmdev.h and inc2/linux/atmdev.h differ < Only in inc1/linux: blkzoned.h ; err_rust: unrecognized option '-r' 
+strip-trailing-cr	DIFERENTE	0	2	rc difere; ; err_rust: unrecognized option '--strip-trailing-cr' 
+p-funcao	IGUAL	0	0	
+version	DIFERENTE	0	0	1d0 < diff (GNU diffutils) 3.10 
+TOTAL igual=12 diferente=32

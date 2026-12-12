@@ -1,0 +1,535 @@
+ Downloading crates ...
+  Downloaded rlimit v0.10.1
+  Downloaded xattr v1.3.1
+  Downloaded lazy_static v1.4.0
+  Downloaded tempfile v3.9.0
+  Downloaded yansi v0.5.1
+  Downloaded fastrand v2.0.1
+  Downloaded procfs-core v0.16.0
+  Downloaded memchr v2.7.1
+  Downloaded pretty_assertions v1.4.0
+  Downloaded procfs v0.16.0
+  Downloaded aho-corasick v1.1.2
+  Downloaded regex-syntax v0.8.2
+  Downloaded regex v1.10.3
+  Downloaded regex-automata v0.4.5
+warning: invalid feature `uudoc` in required-features of target `uudoc`: `uudoc` is not present in [features] section
+   Compiling libc v0.2.152
+   Compiling bitflags v2.4.2
+   Compiling rustix v0.38.30
+   Compiling linux-raw-sys v0.4.13
+   Compiling cfg-if v1.0.0
+   Compiling utf8parse v0.2.1
+   Compiling anstyle-query v1.0.2
+   Compiling anstyle-parse v0.2.3
+   Compiling colorchoice v1.0.0
+   Compiling anstyle v1.0.4
+   Compiling proc-macro2 v1.0.78
+   Compiling anstream v0.6.11
+   Compiling strsim v0.10.0
+   Compiling clap_lex v0.6.0
+   Compiling unicode-ident v1.0.12
+   Compiling powerfmt v0.2.0
+   Compiling unicode-width v0.1.11
+   Compiling time-core v0.1.2
+   Compiling num-conv v0.1.0
+   Compiling socket2 v0.5.5
+   Compiling time-macros v0.2.18
+   Compiling quote v1.0.35
+   Compiling deranged v0.3.11
+   Compiling num_threads v0.1.6
+   Compiling uuhelp_parser v0.0.24
+   Compiling itoa v1.0.10
+   Compiling siphasher v0.3.11
+   Compiling time v0.3.36
+   Compiling uucore_procs v0.0.24
+   Compiling dns-lookup v2.0.4
+   Compiling nix v0.27.1
+   Compiling terminal_size v0.3.0
+   Compiling clap_builder v4.4.18
+   Compiling os_display v0.1.3
+   Compiling wild v2.2.0
+   Compiling once_cell v1.19.0
+   Compiling glob v0.3.1
+   Compiling io-lifetimes v1.0.11
+   Compiling rand_core v0.6.4
+   Compiling rand v0.8.5
+   Compiling phf_shared v0.11.2
+   Compiling rustix v0.37.27
+   Compiling clap v4.4.18
+   Compiling uucore v0.0.24
+   Compiling linux-raw-sys v0.3.8
+   Compiling phf_generator v0.11.2
+   Compiling bitflags v1.3.2
+   Compiling phf_codegen v0.11.2
+   Compiling getrandom v0.2.12
+   Compiling memchr v2.7.1
+   Compiling procps v0.0.1 (/home/user/sub/procps)
+   Compiling aho-corasick v1.1.2
+   Compiling terminal_size v0.2.6
+   Compiling utmpx v0.1.0
+   Compiling procfs v0.16.0
+   Compiling ppv-lite86 v0.2.17
+   Compiling regex-syntax v0.8.2
+   Compiling smawk v0.3.2
+   Compiling hex v0.4.3
+   Compiling unicode-linebreak v0.1.5
+   Compiling roff v0.2.1
+   Compiling rlimit v0.10.1
+   Compiling clap_mangen v0.2.17
+   Compiling textwrap v0.16.0
+   Compiling procfs-core v0.16.0
+   Compiling rand_chacha v0.3.1
+   Compiling regex-automata v0.4.5
+   Compiling uu_w v0.0.1 (/home/user/sub/procps/src/uu/w)
+   Compiling phf v0.11.2
+   Compiling uu_free v0.0.1 (/home/user/sub/procps/src/uu/free)
+   Compiling uu_pmap v0.0.1 (/home/user/sub/procps/src/uu/pmap)
+   Compiling uu_pwdx v0.0.1 (/home/user/sub/procps/src/uu/pwdx)
+   Compiling uu_watch v0.0.1 (/home/user/sub/procps/src/uu/watch)
+   Compiling clap_complete v4.4.9
+   Compiling lazy_static v1.4.0
+   Compiling fastrand v2.0.1
+   Compiling diff v0.1.13
+   Compiling yansi v0.5.1
+   Compiling regex v1.10.3
+   Compiling pretty_assertions v1.4.0
+   Compiling tempfile v3.9.0
+   Compiling xattr v1.3.1
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2815:11
+     |
+2815 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2826:11
+     |
+2826 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2836:11
+     |
+2836 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2846:11
+     |
+2846 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2861:11
+     |
+2861 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2869:11
+     |
+2869 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2877:11
+     |
+2877 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2885:11
+     |
+2885 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2893:11
+     |
+2893 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:2901:11
+     |
+2901 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:2909:11
+     |
+2909 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:2923:11
+     |
+2923 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:2951:11
+     |
+2951 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `whoami`
+    --> tests/common/util.rs:3050:11
+     |
+3050 |     #[cfg(feature = "whoami")]
+     |           ^^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `whoami` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `tail`
+    --> tests/common/util.rs:3079:11
+     |
+3079 |     #[cfg(feature = "tail")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `tail` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:3096:11
+     |
+3096 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:3108:11
+     |
+3108 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `cat`
+    --> tests/common/util.rs:3153:11
+     |
+3153 |     #[cfg(feature = "cat")]
+     |           ^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `cat` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `rm`
+    --> tests/common/util.rs:3164:11
+     |
+3164 |     #[cfg(feature = "rm")]
+     |           ^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `rm` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `tail`
+    --> tests/common/util.rs:3223:11
+     |
+3223 |     #[cfg(feature = "tail")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `tail` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `cat`
+    --> tests/common/util.rs:3241:11
+     |
+3241 |     #[cfg(feature = "cat")]
+     |           ^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `cat` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3269:11
+     |
+3269 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3288:11
+     |
+3288 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3302:11
+     |
+3302 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3317:11
+     |
+3317 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3328:11
+     |
+3328 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `sleep`
+    --> tests/common/util.rs:3341:11
+     |
+3341 |     #[cfg(feature = "sleep")]
+     |           ^^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `sleep` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:3349:11
+     |
+3349 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `echo`
+    --> tests/common/util.rs:3370:11
+     |
+3370 |     #[cfg(feature = "echo")]
+     |           ^^^^^^^^^^^^^^^^
+     |
+     = note: expected values for `feature` are: `default`, `feat_common_core`, `free`, `pmap`, `pwdx`, `w`, and `watch`
+     = help: consider adding `echo` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: eliding a lifetime that's named elsewhere is confusing
+   --> tests/common/util.rs:174:59
+    |
+174 |     pub fn stdout_check<'a, F>(&'a self, predicate: F) -> &Self
+    |                                 --                        ^^^^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is named here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: consistently use `'a`
+    |
+174 |     pub fn stdout_check<'a, F>(&'a self, predicate: F) -> &'a Self
+    |                                                            ++
+
+warning: eliding a lifetime that's named elsewhere is confusing
+   --> tests/common/util.rs:189:63
+    |
+189 |     pub fn stdout_str_check<'a, F>(&'a self, predicate: F) -> &Self
+    |                                     --                        ^^^^^ the same lifetime is elided here
+    |                                     |
+    |                                     the lifetime is named here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: consistently use `'a`
+    |
+189 |     pub fn stdout_str_check<'a, F>(&'a self, predicate: F) -> &'a Self
+    |                                                                ++
+
+warning: eliding a lifetime that's named elsewhere is confusing
+   --> tests/common/util.rs:204:59
+    |
+204 |     pub fn stderr_check<'a, F>(&'a self, predicate: F) -> &Self
+    |                                 --                        ^^^^^ the same lifetime is elided here
+    |                                 |
+    |                                 the lifetime is named here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: consistently use `'a`
+    |
+204 |     pub fn stderr_check<'a, F>(&'a self, predicate: F) -> &'a Self
+    |                                                            ++
+
+warning: eliding a lifetime that's named elsewhere is confusing
+   --> tests/common/util.rs:219:63
+    |
+219 |     pub fn stderr_str_check<'a, F>(&'a self, predicate: F) -> &Self
+    |                                     --                        ^^^^^ the same lifetime is elided here
+    |                                     |
+    |                                     the lifetime is named here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: consistently use `'a`
+    |
+219 |     pub fn stderr_str_check<'a, F>(&'a self, predicate: F) -> &'a Self
+    |                                                                ++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+    --> tests/common/util.rs:1890:27
+     |
+1890 |     pub fn make_assertion(&mut self) -> UChildAssertion {
+     |                           ^^^^^^^^^     ^^^^^^^^^^^^^^^ the same lifetime is hidden here
+     |                           |
+     |                           the lifetime is elided here
+     |
+     = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+     |
+1890 |     pub fn make_assertion(&mut self) -> UChildAssertion<'_> {
+     |                                                        ++++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+    --> tests/common/util.rs:1895:38
+     |
+1895 |     pub fn make_assertion_with_delay(&mut self, millis: u64) -> UChildAssertion {
+     |                                      ^^^^^^^^^                  ^^^^^^^^^^^^^^^ the same lifetime is hidden here
+     |                                      |
+     |                                      the lifetime is elided here
+     |
+     = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+     |
+1895 |     pub fn make_assertion_with_delay(&mut self, millis: u64) -> UChildAssertion<'_> {
+     |                                                                                ++++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+    --> tests/common/util.rs:2354:33
+     |
+2354 | pub fn host_name_for(util_name: &str) -> Cow<str> {
+     |                                 ^^^^     ^^^^^^^^ the same lifetime is hidden here
+     |                                 |
+     |                                 the lifetime is elided here
+     |
+     = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+     |
+2354 | pub fn host_name_for(util_name: &str) -> Cow<'_, str> {
+     |                                              +++
+
+warning: `procps` (test "tests") generated 36 warnings (run `cargo fix --test "tests" -p procps` to apply 7 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.44s
+     Running unittests src/bin/procps.rs (/home/user/sub/target/procps-test/debug/deps/procps-39b1cb786186a6c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tests.rs (/home/user/sub/target/procps-test/debug/deps/tests-190f05b5f4491161)
+
+running 32 tests
+test common::random::tests::test_generate_with_delimiter_with_greater_length ... ok
+test common::random::tests::test_random_string_generate ... ok
+test common::random::tests::test_random_string_generate_with_delimiter_should_end_with_delimiter ... ok
+test common::random::tests::test_random_string_generate_with_delimiter_should_not_end_with_delimiter ... ok
+test common::random::tests::test_random_string_generate_with_delimiter_when_length_is_zero ... ok
+test common::random::tests::test_random_string_generate_with_delimiter_when_num_delimiter_is_greater_than_length ... ok
+test common::util::tests::test_command_result_when_exit_0_then_failure_panics - should panic ... ok
+test common::util::tests::test_command_result_when_exit_0_then_silent_failure_panics - should panic ... ok
+test common::util::tests::test_command_result_when_no_output_with_exit_0 ... ok
+test common::util::tests::test_check_coreutil_version ... ok
+test common::util::tests::test_command_result_when_exit_32_then_success_panic - should panic ... ok
+test common::util::tests::test_command_result_when_stderr_with_exit_0 ... ok
+test common::util::tests::test_command_result_when_no_output_with_exit_32 ... ok
+test common::util::tests::test_compare_xattrs ... ok
+test common::util::tests::test_host_name_for ... ok
+test common::util::tests::test_parse_coreutil_version ... ok
+test common::util::tests::test_command_result_when_stdout_with_exit_0 ... ok
+test common::util::tests::test_expected_result ... ok
+test common::util::tests::test_std_does_not_contain ... ok
+test common::util::tests::test_stderr_does_not_contain_fail - should panic ... ok
+test common::util::tests::test_stdout_does_not_contain_fail - should panic ... ok
+test common::util::tests::test_stdout_matches_fail - should panic ... ok
+test common::util::tests::test_stdout_matches ... ok
+test common::random::tests::test_generate_random_strings_when_length_is_around_critical_buffer_sizes ... ok
+test common::util::tests::test_stdout_not_matches_fail - should panic ... ok
+test test_free::test_free ... ok
+test test_free::test_free_wide ... ok
+test test_free::test_invalid_arg ... ok
+test test_pmap::test_invalid_arg ... ok
+test test_watch::test_invalid_arg ... ok
+test test_w::test_invalid_arg ... ok
+test test_pwdx::test_invalid_arg ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+== procps testes rc=0 em 15s

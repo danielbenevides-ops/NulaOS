@@ -1,0 +1,18 @@
+Benchmark 1: GNU grep
+  Time (mean ± σ):      39.5 ms ±   0.8 ms    [User: 31.2 ms, System: 7.6 ms]
+  Range (min … max):    38.8 ms …  40.9 ms    10 runs
+ 
+Benchmark 2: Rust-base grep
+  Time (mean ± σ):     165.9 ms ±   9.8 ms    [User: 156.4 ms, System: 7.2 ms]
+  Range (min … max):   141.4 ms … 176.5 ms    10 runs
+ 
+Benchmark 3: Rust-Nula grep
+  Time (mean ± σ):     145.1 ms ±  10.1 ms    [User: 140.3 ms, System: 3.6 ms]
+  Range (min … max):   117.8 ms … 156.4 ms    10 runs
+ 
+  Warning: Statistical outliers were detected. Consider re-running this benchmark on a quiet system without any interferences from other programs. It might help to use the '--warmup' or '--prepare' options.
+ 
+Summary
+  GNU grep ran
+    3.67 ± 0.26 times faster than Rust-Nula grep
+    4.20 ± 0.26 times faster than Rust-base grep

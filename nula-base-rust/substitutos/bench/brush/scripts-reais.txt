@@ -1,0 +1,19 @@
+DIFERENTE ldd /bin/ls
+1,5c1,5
+< 	linux-vdso.so.1 (0x00007fe1be317000)
+< 	libselinux.so.1 => /lib/x86_64-linux-gnu/libselinux.so.1 (0x00007fe1be2b2000)
+< 	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fe1be000000)
+< 	libpcre2-8.so.0 => /lib/x86_64-linux-gnu/libpcre2-8.so.0 (0x00007fe1be218000)
+< 	/lib64/ld-linux-x86-64.so.2 (0x00007fe1be319000)
+IGUAL  zgrep
+IGUAL  zcat-script
+IGUAL  which
+IGUAL  gunzip -t
+IGUAL  zdiff
+IGUAL  zmore-nao-tty
+IGUAL  runit-functions
+IGUAL  rc.conf
+IGUAL  /etc/profile
+IGUAL  bash.bashrc
+IGUAL  update-ca-dry
+IGUAL  dpkg-maintscript-like

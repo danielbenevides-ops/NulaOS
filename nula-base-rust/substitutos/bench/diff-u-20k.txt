@@ -1,0 +1,22 @@
+Benchmark 1: GNU diff
+  Time (mean ± σ):       5.7 ms ±   0.5 ms    [User: 3.7 ms, System: 1.7 ms]
+  Range (min … max):     5.2 ms …   6.7 ms    10 runs
+ 
+  Warning: Ignoring non-zero exit code.
+ 
+Benchmark 2: Rust-base diff
+  Time (mean ± σ):     965.4 ms ±  70.8 ms    [User: 643.2 ms, System: 316.4 ms]
+  Range (min … max):   837.6 ms … 1050.4 ms    10 runs
+ 
+  Warning: Ignoring non-zero exit code.
+ 
+Benchmark 3: Rust-Nula diff
+  Time (mean ± σ):     982.4 ms ±  50.6 ms    [User: 629.0 ms, System: 342.0 ms]
+  Range (min … max):   883.3 ms … 1057.7 ms    10 runs
+ 
+  Warning: Ignoring non-zero exit code.
+ 
+Summary
+  GNU diff ran
+  168.19 ± 18.51 times faster than Rust-base diff
+  171.14 ± 16.58 times faster than Rust-Nula diff

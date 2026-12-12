@@ -1,0 +1,15 @@
+## normal
+1
+2
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...

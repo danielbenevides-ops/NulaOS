@@ -1,0 +1,69 @@
+s-g-grande	@B@ 's/a/A/g' text100.txt | md5sum
+s-regex-grande	@B@ -E 's/([0-9]+) ([a-z]+)/\2:\1/' text100.txt | md5sum
+del-grande	@B@ '/^0/d' text100.txt | md5sum
+p-n	@B@ -n '/^00/p' s.txt
+s-1	@B@ 's/a/X/' s.txt
+s-3o	@B@ 's/a/X/3' s.txt
+s-amp	@B@ 's/[0-9]\+/<&>/' s.txt
+s-backref-BRE	@B@ 's/\([0-9]*\) \(.*\)/\2 \1/' s.txt
+s-E	@B@ -E 's/^([0-9]{3})/[\1]/' s.txt
+s-I	@B@ 's/CHAVE/K/I' conf.txt
+s-U-L	@B@ -E 's/(\w+) (\w+)/\U\1\E \L\2/' conf.txt
+s-u-l	@B@ 's/\w\+/\u&/g' conf.txt
+s-newline-repl	@B@ 's/=/\n=/' conf.txt
+s-p-w	@B@ -n 's/=/:/pw /tmp/sedw.out' conf.txt; cat /tmp/sedw.out
+s-e-flag	@B@ 's/.*/echo X&/e' conf.txt | head -3
+s-m-flag	@B@ 'N;s/^x/X/Mg' conf.txt
+addr-n	@B@ -n '3p' conf.txt
+addr-$	@B@ -n '$p' conf.txt
+addr-range	@B@ -n '/\[secao\]/,/\[outra\]/p' conf.txt
+addr-0re	@B@ '0,/=/s//:/' conf.txt
+addr-step	@B@ -n '1~3p' conf.txt
+addr-plus	@B@ -n '/USER/,+2p' conf.txt
+addr-tilde	@B@ -n '/USER/,~4p' conf.txt
+neg	@B@ '/^#/!d' conf.txt
+y	@B@ 'y/abc/XYZ/' conf.txt
+a-i-c	@B@ -e '/USER/a depois' -e '/PATH/i antes' -e '/x=1/c trocado' conf.txt
+a-gnu-1linha	@B@ '2a\  com espaco' conf.txt
+eq	@B@ -n '/=/=' conf.txt
+l	@B@ -n 'l' dtest/bin1 | head -5
+l-n	@B@ -n 'l 20' conf.txt
+q-code	@B@ '3q5' conf.txt
+Q	@B@ '3Q' conf.txt
+hold	@B@ -n 'h;n;G;p' conf.txt
+tac	@B@ -n '1!G;h;$p' conf.txt
+N-join	@B@ ':a;N;$!ba;s/\n/,/g' conf.txt
+D-P	@B@ '$!N;P;D' conf.txt
+t-branch	@B@ ':a;s/^\(\s*\)\s/\1_/;ta' conf.txt
+T-branch	@B@ 's/x/X/;T;s/$/!/' conf.txt
+r-file	@B@ '/USER/r dtest/a' conf.txt
+R-file	@B@ 'R dtest/a' conf.txt
+w-file	@B@ -n '/=/w /tmp/sedw2.out' conf.txt; cat /tmp/sedw2.out
+W-file	@B@ -n 'N;W /tmp/sedw3.out' conf.txt; cat /tmp/sedw3.out
+z-cmd	@B@ '/USER/z' conf.txt
+F-cmd	@B@ -n '1F' conf.txt
+e-cmd	@B@ '1e echo oi' conf.txt
+v-cmd	@B@ 'v 4.2' conf.txt
+i-inplace	cp conf.txt /tmp/ci.txt; @B@ -i 's/=/:/' /tmp/ci.txt; cat /tmp/ci.txt
+i-sufixo	cp conf.txt /tmp/cs.txt; @B@ -i.bak 's/=/:/' /tmp/cs.txt; cat /tmp/cs.txt /tmp/cs.txt.bak
+s-separado	@B@ -s -n '$p' conf.txt dtest/a
+multi-arquivo	@B@ -n '$p' conf.txt dtest/a
+z-null	printf 'a\0b\0' | @B@ -z 's/^/x/' | tr '\0' '\n'
+f-script	printf 's/a/b/\n/^#/d\n' > /tmp/sc.sed; @B@ -f /tmp/sc.sed conf.txt
+n-shebang	printf '#n\n/USER/p\n' > /tmp/sc2.sed; @B@ -f /tmp/sc2.sed conf.txt
+E-r	@B@ -r 's/(a|e)+/V/g' conf.txt
+classes	@B@ 's/[[:digit:]][[:space:]]*/D/g; s/[[:upper:]]/U/g' conf.txt
+bre-plus-q	@B@ 's/a\+/A/; s/x\?=/Q/' conf.txt
+bre-alt	@B@ 's/USER\|PATH/V/' conf.txt
+wordb	@B@ 's/\bx\b/WORD/; s/\<y/Y/' conf.txt
+backref-regex	printf 'aa bb cd\n' | @B@ -E 's/(.)\1/<&>/g'
+vazio-regex-reuso	@B@ '/=/s//==/' conf.txt
+chaves	@B@ '/\[/{s/\[/</;s/\]/>/}' conf.txt
+utf8	printf 'ação ÇA\n' | LC_ALL=C.UTF-8 @B@ 's/./X/2; s/ç/c/I'
+posix	@B@ --posix 's/a\+/A/' conf.txt
+erro-sintaxe	@B@ 's/a/b' conf.txt
+erro-cmd	@B@ 'k' conf.txt
+nao-existe	@B@ p /nao/existe
+debug	@B@ --debug 's/a/b/' conf.txt | head -5
+u-unbuf	@B@ -u 's/a/b/' conf.txt
+version	@B@ --version | head -1

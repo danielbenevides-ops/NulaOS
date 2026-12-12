@@ -1,0 +1,251 @@
+   Compiling test-libbz2-rs-sys v0.2.7 (/home/user/sub/libbzip2-rs/test-libbz2-rs-sys)
+   Compiling bzip2-cli v0.2.7 (/home/user/sub/libbzip2-rs)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.74s
+     Running unittests bzip2.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/bzip2-70dbf66fe4220615)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests bzip2recover.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/bzip2recover-833aa5b8150222ee)
+
+running 3 tests
+test test::read_error ... ok
+test test::too_many_blocks ... ok
+test test::write ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/quick.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/quick-35a0040d50a10dff)
+
+running 59 tests
+test bad_flag ... ok
+test compress_command::input_file_cannot_be_read_f2o ... FAILED
+test compress_command::input_file_cannot_be_read_f2f ... FAILED
+test compress_command::input_file_does_not_exist ... ok
+test compress_command::input_file_has_hard_links ... ok
+test compress_command::input_file_is_a_symlink ... ok
+test compress_command::input_file_is_a_directory ... ok
+test compress_command::input_has_bz2_extension ... ok
+test compress_command::compress_sample1_log ... ok
+test compress_command::io_error ... ok
+test compress_command::output_clears_setuid_and_setgid ... ok
+test compress_command::stdout_is_terminal_f2o ... ok
+test compress_command::stdout_is_terminal_i2o ... ok
+test compress_command::test_comp_decomp_sample_ref1 ... ok
+test compress_command::test_comp_decomp_sample_ref2 ... ok
+test decompress_command::cannot_guess_file_name ... ok
+test decompress_command::file_to_file_bz2 ... ok
+test decompress_command::file_to_file_tar ... ok
+test decompress_command::input_file_cannot_be_read_f2f ... FAILED
+test decompress_command::input_file_cannot_be_read_f2o ... FAILED
+test decompress_command::input_file_does_not_exist ... ok
+test decompress_command::input_file_has_hard_links ... ok
+test compress_command::compression_stderr_output ... ok
+test decompress_command::input_file_is_a_directory ... ok
+test decompress_command::input_file_is_a_symlink ... ok
+test decompress_command::input_file_is_not_bzip2_data_force_overwrite ... ok
+test decompress_command::input_file_is_not_bzip2_data_less_verbose ... ok
+test decompress_command::input_file_is_not_bzip2_data_verbose ... ok
+test decompress_command::output_clears_setuid_and_setgid ... ok
+test decompress_command::output_file_cannot_be_written ... FAILED
+test decompress_command::second_input_file_is_not_bzip2_data ... ok
+test decompress_command::stdin_is_terminal ... ok
+test decompress_command::stdin_to_stdout ... ok
+test decompress_command::stdin_to_stdout_crc_error_f2f ... ok
+test decompress_command::stdin_to_stdout_crc_error_i2o ... ok
+test decompress_command::stdin_to_stdout_unexpected_eof ... ok
+test flags_after_double_dash ... ok
+test flags_from_env ... ok
+test flags_from_env_ordering ... ok
+test license ... ok
+test redundant_flag ... ok
+test sample1 ... ok
+test sample2 ... ok
+test sample3 ... ok
+test test_command::file ... ok
+test test_command::files ... ok
+test test_command::input_file_cannot_be_read ... FAILED
+test test_command::input_file_does_not_exist ... ok
+test test_command::input_file_is_a_directory ... ok
+test compress_command::test_comp_decomp_sample_ref3 ... ok
+test test_command::invalid_stdin ... ok
+test test_command::stdin_is_terminal ... ok
+test test_command::stdout_and_test ... ok
+test test_command::valid_stdin ... ok
+test version ... ok
+test very_long_file_name ... ok
+test compress_command::output_file_exists ... ok
+test decompress_command::output_file_exists ... ok
+test test_command::interim_output_is_protected ... ok
+
+failures:
+
+---- compress_command::input_file_cannot_be_read_f2o stdout ----
+
+thread 'compress_command::input_file_cannot_be_read_f2o' (22390) panicked at tests/quick.rs:1685:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: ""
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- compress_command::input_file_cannot_be_read_f2f stdout ----
+
+thread 'compress_command::input_file_cannot_be_read_f2f' (22383) panicked at tests/quick.rs:1653:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: "  /tmp/.tmpjGsUMu/sample1.tar: \n    block 1: crc = 0xccf1b5a5, combined CRC = 0xccf1b5a5, size = 98170\n      431 work, 98170 block, ratio  0.00\n      98170 in block, 59500 after MTF & 1-2 coding, 256+2 syms in use\n      initial group 6, [0 .. 0], has 12672 syms (21.3%)\n      initial group 5, [1 .. 1], has 5883 syms ( 9.9%)\n      initial group 4, [2 .. 3], has 15621 syms (26.3%)\n      initial group 3, [4 .. 6], has 7857 syms (13.2%)\n      initial group 2, [7 .. 15], has 8958 syms (15.1%)\n      initial group 1, [16 .. 257], has 8509 syms (14.3%)\n      pass 1: size is 72279, grp uses are 219 211 68 486 13 193 \n      pass 2: size is 31631, grp uses are 193 273 94 385 62 183 \n      pass 3: size is 31524, grp uses are 190 256 131 361 67 185 \n      pass 4: size is 31510, grp uses are 179 256 139 355 69 192 \n      bytes: mapping 37, selectors 324, code lengths 463, codes 31498\n    final combined CRC = 0xccf1b5a5\n    3.051:1,  2.622 bits/byte, 67.22% saved, 98696 in, 32348 out.\n"
+
+---- decompress_command::input_file_cannot_be_read_f2f stdout ----
+
+thread 'decompress_command::input_file_cannot_be_read_f2f' (22450) panicked at tests/quick.rs:783:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: "  /tmp/.tmpqm4bZS/sample1.bz2: \n    [1: huff+mtf rt+rld {0xccf1b5a5, 0xccf1b5a5}]\n    combined CRCs: stored = 0xccf1b5a5, computed = 0xccf1b5a5\n    done\n"
+
+---- decompress_command::input_file_cannot_be_read_f2o stdout ----
+
+thread 'decompress_command::input_file_cannot_be_read_f2o' (22453) panicked at tests/quick.rs:808:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: ""
+
+---- decompress_command::output_file_cannot_be_written stdout ----
+
+thread 'decompress_command::output_file_cannot_be_written' (22479) panicked at tests/quick.rs:832:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: "  /tmp/.tmpDgQGPg/sample1.bz2: \n    [1: huff+mtf rt+rld {0xccf1b5a5, 0xccf1b5a5}]\n    combined CRCs: stored = 0xccf1b5a5, computed = 0xccf1b5a5\n    done\n"
+
+---- test_command::input_file_cannot_be_read stdout ----
+
+thread 'test_command::input_file_cannot_be_read' (22528) panicked at tests/quick.rs:1221:9:
+status is success (expected failure): ExitStatus(unix_wait_status(0)) stderr: "  /tmp/.tmpsuUjKt/sample1.bz2: \n    [1: huff+mtf rt+rld {0xccf1b5a5, 0xccf1b5a5}]\n    combined CRCs: stored = 0xccf1b5a5, computed = 0xccf1b5a5\nok\n"
+
+
+failures:
+    compress_command::input_file_cannot_be_read_f2f
+    compress_command::input_file_cannot_be_read_f2o
+    decompress_command::input_file_cannot_be_read_f2f
+    decompress_command::input_file_cannot_be_read_f2o
+    decompress_command::output_file_cannot_be_written
+    test_command::input_file_cannot_be_read
+
+test result: FAILED. 53 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.07s
+
+error: test failed, to rerun pass `-p bzip2-cli --test quick`
+     Running tests/recover.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/recover-8aeb4f34fbda234a)
+
+running 7 tests
+test no_input_file ... ok
+test nonexistent_input_file ... ok
+test random_input_data ... ok
+test very_long_file_name ... ok
+test basic_valid_file ... ok
+test basic_invalid_file ... ok
+test does_not_overwrite_recovered_files ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/libbz2_rs_sys-4df46921b50aa64f)
+
+running 6 tests
+test high_level::tests::bz_error_file_is_null_ptr ... ok
+test high_level::tests::bzclose_read ... ok
+test high_level::tests::bz_error_errnum_is_null_ptr ... ok
+test high_level::tests::bzclose_write ... ok
+test high_level::tests::error_messages ... ok
+test test::print_assert_fail_coverage ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/user/sub/target/libbzip2-rs-test/debug/deps/test_libbz2_rs_sys-8d5692ba5db71283)
+
+running 77 tests
+test buf_to_buf_compress_verbosity ... ok
+test buff_to_buff_decompress ... ok
+test buff_to_buff_decompress_fast_randomized ... ok
+test buff_to_buff_decompress_small_randomized ... ok
+test bzip2_testfiles::dotnetzip_sample1 ... ok
+test bzip2_testfiles::dotnetzip_sample2 ... ok
+test buff_to_buff_compress ... ok
+test bzip2_testfiles::go_compress_e ... ok
+test bzip2_testfiles::go_compress_pass_random1 ... ok
+test bzip2_testfiles::go_compress_pass_random2 ... ok
+test bzip2_testfiles::go_compress_pass_sawtooth ... ok
+test bzip2_testfiles::go_compress_random ... ok
+test bzip2_testfiles::go_compress_Isaac ... ok
+test bzip2_testfiles::go_crypto_SigVer ... ok
+test bzip2_testfiles::go_crypto_pss_vect ... ok
+test bzip2_testfiles::lbzip2_32767 ... ok
+test bzip2_testfiles::dotnetzip_dancing_color ... ok
+test bzip2_testfiles::lbzip2_fib ... ok
+test bzip2_testfiles::lbzip2_ch255 ... ok
+test bzip2_testfiles::lbzip2_repet ... ok
+test bzip2_testfiles::miri_commons_compress_COMPRESS_131 ... ok
+test bzip2_testfiles::miri_commons_compress_bla_tar ... ok
+test bzip2_testfiles::miri_commons_compress_bla_txt ... ok
+test bzip2_testfiles::miri_commons_compress_bla_xml ... ok
+test bzip2_testfiles::miri_commons_compress_multiple ... ok
+test bzip2_testfiles::miri_lbzip2_codelen20 ... ok
+test bzip2_testfiles::miri_lbzip2_concat ... ok
+test bzip2_testfiles::miri_lbzip2_empty ... ok
+test bzip2_testfiles::miri_lbzip2_gap ... ok
+test bzip2_testfiles::miri_lbzip2_incomp_1 ... ok
+test bzip2_testfiles::miri_lbzip2_incomp_2 ... ok
+test bzip2_testfiles::miri_lbzip2_rand ... ok
+test bzip2_testfiles::miri_lbzip2_trash ... ok
+test bzip2_testfiles::miri_pyflate_510B ... ok
+test bzip2_testfiles::miri_pyflate_765B ... ok
+test bzip2_testfiles::miri_pyflate_aaa ... ok
+test bzip2_testfiles::miri_pyflate_empty ... ok
+test bzip2_testfiles::miri_pyflate_hello_world ... ok
+test bzip2_testfiles::lbzip2_idx899999 ... ok
+test bzip2_testfiles::pyflate_45MB_00 ... ok
+test chunked::compress_chunked_input ... ok
+test bzip2_testfiles::pyflate_45MB_fb ... ok
+test chunked::decompress_chunked_input ... ok
+test chunked::decompress_chunked_output ... ok
+test chunked::fuzzer_short ... ok
+test chunked::issue_154 ... ok
+test chunked::compress_chunked_output ... ok
+test compress_sample1 ... ok
+test decompress_sample1 ... ok
+test decompress_sample2 ... ok
+test decompress_small_mode_ll4_alloc_failure_no_leak ... ok
+test decompress_zero_avail_out ... ok
+test high_level_interface::bzdopen_write_new_file ... ok
+test high_level_interface::bzopen_write_new_file ... ok
+test compress_sample2 ... ok
+test high_level_interface::high_level_read ... ok
+test high_level_interface::open_and_close ... ok
+test high_level_interface::test_bzflush ... ok
+test high_level_interface::high_level_write ... ok
+test miri_buff_to_buff_compress_small ... ok
+test miri_buff_to_buff_decompress_fast ... ok
+test miri_buff_to_buff_decompress_small ... ok
+test miri_compress_64_bit_arithmetic_edge_cases ... ok
+test miri_compress_action_edge_cases ... ok
+test miri_compress_edge_cases ... ok
+test miri_compress_end_edge_cases ... ok
+test miri_compress_init_edge_cases ... ok
+test miri_compress_sample3 ... ok
+test miri_decompress_edge_cases ... ok
+test miri_decompress_end_edge_cases ... ok
+test miri_decompress_init_edge_cases ... ok
+test miri_decompress_sample3 ... ok
+test miri_version ... ok
+test orig_ptr_bounds_check_off_by_1 ... ok
+test bzip2_testfiles::go_regexp_re2_exhaustive ... ok
+test issue_137 ... ok
+test bzip2_testfiles::commons_compress_zip64support ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s
+
+   Doc-tests libbz2_rs_sys
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests test_libbz2_rs_sys
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 1 target failed:
+    `-p bzip2-cli --test quick`
+== libbzip2-rs testes rc=101 em 18s
+[como nobody] test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 0.01s
+[como nobody] 

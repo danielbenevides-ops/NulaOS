@@ -1,0 +1,16 @@
+Benchmark 1: dash
+  Time (mean ± σ):     454.4 ms ±  16.9 ms    [User: 397.1 ms, System: 46.9 ms]
+  Range (min … max):   430.9 ms … 483.2 ms    10 runs
+ 
+Benchmark 2: bash
+  Time (mean ± σ):     542.3 ms ±   9.2 ms    [User: 447.9 ms, System: 99.8 ms]
+  Range (min … max):   525.1 ms … 559.1 ms    10 runs
+ 
+Benchmark 3: brush
+  Time (mean ± σ):     763.1 ms ±  16.1 ms    [User: 587.7 ms, System: 241.6 ms]
+  Range (min … max):   737.7 ms … 789.8 ms    10 runs
+ 
+Summary
+  dash ran
+    1.19 ± 0.05 times faster than bash
+    1.68 ± 0.07 times faster than brush

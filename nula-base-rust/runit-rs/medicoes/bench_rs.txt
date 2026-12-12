@@ -1,0 +1,11 @@
+Rust rss_runsvdir_kB 2288
+Rust rss_runsv_kB 2244
+Rust pss_runsv_kB 417 priv=156
+Rust rss_svlogd_kB 2172
+Rust sv_status_us 1401.1
+Rust sv_restart_ms 1253.21
+Rust chpst_us 2214.5
+Rust up200_ms 196
+Rust pss_200runsv_total_kB 32079
+Rust svlogd_1M_linhas_ms 901.8
+Rust svlogd_maxrss_kB 2144

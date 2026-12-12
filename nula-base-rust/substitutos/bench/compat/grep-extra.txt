@@ -1,0 +1,9 @@
+IGUAL --exclude=*.h -r NULA_ inc2
+IGUAL --binary-files=text -c ELF /usr/bin/ls
+IGUAL -d skip x inc1
+IGUAL -D skip x /dev/null
+IGUAL -U -c x conf.txt
+IGUAL -y CHAVE conf.txt
+IGUAL --exclude-from=pats.txt -r -l NULA_ inc2
+IGUAL --no-ignore-case x conf.txt
+IGUAL -r -l NULA_ inc2

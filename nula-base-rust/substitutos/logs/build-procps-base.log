@@ -1,0 +1,70 @@
+ Downloading crates ...
+  Downloaded num-conv v0.1.0
+  Downloaded time v0.3.36
+  Downloaded time-macros v0.2.18
+warning: invalid feature `uudoc` in required-features of target `uudoc`: `uudoc` is not present in [features] section
+   Compiling libc v0.2.152
+   Compiling rustix v0.38.30
+   Compiling bitflags v2.4.2
+   Compiling utf8parse v0.2.1
+   Compiling linux-raw-sys v0.4.13
+   Compiling anstyle-parse v0.2.3
+   Compiling colorchoice v1.0.0
+   Compiling anstyle-query v1.0.2
+   Compiling anstyle v1.0.4
+   Compiling proc-macro2 v1.0.78
+   Compiling anstream v0.6.11
+   Compiling strsim v0.10.0
+   Compiling terminal_size v0.3.0
+   Compiling clap_lex v0.6.0
+   Compiling unicode-ident v1.0.12
+   Compiling cfg-if v1.0.0
+   Compiling time-core v0.1.2
+   Compiling clap_builder v4.4.18
+   Compiling powerfmt v0.2.0
+   Compiling num-conv v0.1.0
+   Compiling unicode-width v0.1.11
+   Compiling time-macros v0.2.18
+   Compiling quote v1.0.35
+   Compiling deranged v0.3.11
+   Compiling socket2 v0.5.5
+   Compiling num_threads v0.1.6
+   Compiling uuhelp_parser v0.0.24
+   Compiling itoa v1.0.10
+   Compiling dns-lookup v2.0.4
+   Compiling uucore_procs v0.0.24
+   Compiling time v0.3.36
+   Compiling os_display v0.1.3
+   Compiling nix v0.27.1
+   Compiling wild v2.2.0
+   Compiling glob v0.3.1
+   Compiling clap v4.4.18
+   Compiling once_cell v1.19.0
+   Compiling uucore v0.0.24
+   Compiling io-lifetimes v1.0.11
+   Compiling rand_core v0.6.4
+   Compiling siphasher v0.3.11
+   Compiling rand v0.8.5
+   Compiling phf_shared v0.11.2
+   Compiling rustix v0.37.27
+   Compiling phf_generator v0.11.2
+   Compiling linux-raw-sys v0.3.8
+   Compiling bitflags v1.3.2
+   Compiling phf_codegen v0.11.2
+   Compiling procps v0.0.1 (/home/user/sub/procps)
+   Compiling utmpx v0.1.0
+   Compiling unicode-linebreak v0.1.5
+   Compiling roff v0.2.1
+   Compiling smawk v0.3.2
+   Compiling clap_mangen v0.2.17
+   Compiling uu_w v0.0.1 (/home/user/sub/procps/src/uu/w)
+   Compiling phf v0.11.2
+   Compiling uu_free v0.0.1 (/home/user/sub/procps/src/uu/free)
+   Compiling uu_pmap v0.0.1 (/home/user/sub/procps/src/uu/pmap)
+   Compiling terminal_size v0.2.6
+   Compiling uu_pwdx v0.0.1 (/home/user/sub/procps/src/uu/pwdx)
+   Compiling textwrap v0.16.0
+   Compiling uu_watch v0.0.1 (/home/user/sub/procps/src/uu/watch)
+   Compiling clap_complete v4.4.9
+    Finished `release` profile [optimized] target(s) in 18.99s
+== procps (base) rc=0 em 19s

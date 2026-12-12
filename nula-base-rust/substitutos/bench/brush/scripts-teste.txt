@@ -1,0 +1,17 @@
+t01_expansao IGUAL
+t02_controle IGUAL
+t03_redir IGUAL
+t04_trap_sete IGUAL
+t05_bashismos IGUAL
+t06_jobs DIFERENTE
+2,3c2
+< rc=4
+< 2
+---
+> rc=0
+4a4
+> 2
+8c8
+< 1
+---
+t07_posix_sh IGUAL

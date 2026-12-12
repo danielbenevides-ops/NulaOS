@@ -1,0 +1,41 @@
+# Template file for 'nula-runit'
+#
+# runit + utilitários em C do void-runit (halt, pause, vlogger) reescritos em Rust,
+# num binário só (multicall). Só depende da libc (crate libc), sem crates de terceiros.
+# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+#
+# OPT-IN: este pacote NÃO mexe no runit do sistema. Os nomes ficam em
+# /usr/lib/nula/runit/bin. Pra trocar de verdade, instale nula-runit-sistema.
+pkgname=nula-runit
+version=0.1.0
+revision=1
+build_style=cargo
+short_desc="NulaOS: runit (runsv, sv, runsvdir, chpst, svlogd...) reescrito em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="BSD-3-Clause"
+homepage="https://localhost/nulaos"
+
+# O código fica em runit-rs/ (Cargo.toml + src/). Ao copiar este template pro
+# void-packages, ponha uma cópia de runit-rs/ em srcpkgs/nula-runit/files/runit-rs.
+do_fetch() {
+	local r=${FILESDIR}/runit-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/src ${wrksrc}/
+}
+
+do_check() {
+	# testes de paridade com o C ficam em runit-rs/testes/ (precisam do runit em C e de root)
+	:
+}
+
+do_install() {
+	vbin target/${RUST_TARGET}/release/nula-runit
+	vmkdir usr/lib/nula/runit/bin
+	local f
+	for f in runit runit-init runsv runsvchdir runsvdir sv svlogd utmpset chpst \
+		envdir envuidgid pgrphack setuidgid setlock softlimit \
+		halt poweroff reboot pause vlogger; do
+		ln -s ../../../../bin/nula-runit ${DESTDIR}/usr/lib/nula/runit/bin/$f
+	done
+}

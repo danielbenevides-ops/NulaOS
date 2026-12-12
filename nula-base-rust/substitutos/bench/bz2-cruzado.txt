@@ -1,0 +1,9 @@
+== cruzado (CLI)
+rs comprime, C descomprime: f36a1cfd75f8d7d5  original: f36a1cfd75f8d7d5
+C comprime, rs descomprime: f36a1cfd75f8d7d5
+bzip2 -t (rs) no .bz2 do C: OK
+tamanho .bz2: C=31999486 rs=31999486 identicos=sim
+== max RSS (KB)
+sistema comprimir=7936 descomprimir=5120
+rs-nula comprimir=7996 descomprimir=5176
+== python3 bz2 (LD_LIBRARY_PATH rs-nula): compress/decompress 20 MB + decompressor incremental OK; .bz2 do python(rs) lido pelo bzip2 C: md5 igual

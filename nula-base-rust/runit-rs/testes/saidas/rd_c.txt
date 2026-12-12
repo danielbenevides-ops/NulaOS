@@ -1,0 +1,26 @@
+## inicial
+a 
+b 
+ruim 
+## estados
+run: /tmp/tmp.IOiFOqdLOD/sv/a: P
+run: /tmp/tmp.IOiFOqdLOD/sv/b: P
+## titulo
+ruim: fatal: unable to start 
+## novo c
+a 
+b 
+c 
+ruim 
+## remove b
+a 
+c 
+ruim 
+runsv b parou
+## mata runsv de a
+a 
+c 
+ruim 
+## SIGHUP
+runsvdir rc=111
+runsv todos saíram

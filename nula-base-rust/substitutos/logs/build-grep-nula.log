@@ -1,0 +1,5 @@
+   Compiling onig_sys v69.9.3
+   Compiling onig v6.5.3
+   Compiling uu_grep v0.2.0 (/home/user/sub/grep)
+    Finished `release` profile [optimized] target(s) in 16.52s
+== grep (nula) rc=0 em 17s
