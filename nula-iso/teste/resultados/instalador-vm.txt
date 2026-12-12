@@ -1,0 +1,4 @@
+instalador-em-vm.sh, 2026-12-12 15:02Z, QEMU TCG sem KVM, live de teste Ubuntu 24.04 (kernel 6.8) no lugar da ISO Void
+fase 1 (instalar no disco virtio 20G, UEFI/OVMF): NULA-INSTALAR ok, ~290 s
+fase 2 (boot só do disco, UEFI): GRUB NulaOS -> kernel -> login em ttyS0
+bug achado e consertado: grub.cfg com root=/dev/vdb3 (sem by-uuid no chroot) -> agora root=UUID=...

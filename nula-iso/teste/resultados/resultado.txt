@@ -1,0 +1,18 @@
+ISO: NulaOS-teste.iso — 1691189248 bytes (~1.6 GiB), construída com SERIAL=1 e MIRROR=http://127.0.0.1:8080 no chroot do Void
+(commit nula-iso 069d276, mklive-nula.patch aplicado). construir.sh: rc 0.
+Caminho na máquina de teste: /opt/NulaOS-teste.iso (chroot). SHA256 não gerado pelo script neste ambiente.
+
+TESTE NA VM (testar-vm.sh, QEMU TCG, qemu64+sse4):
+  fase 1 (instalar pela ISO): ok (NULA-INSTALAR ok, ~8 min)
+  fase 2 (primeiro boot do disco instalado): fim 24/25
+  ok:    uefi, raiz-btrfs-@, home-@home, servico-dbus, servico-elogind, servico-NetworkManager,
+         servico-nula-greetd, servico-nula-gamer, rede, atualizacao, niri-processo, niri-responde,
+         niri-config, som-wireplumber, som-pulse, som-saida, steam, vulkan-amd-32, xwayland-satellite,
+         nula-gamer-roda, volta-criar, volta-listar, acervo, nula-atualizar
+  falha: barra — waybar não está no repositório deste mirror (construir avisou "não estão no repositório: waybar"),
+         então nenhum processo waybar sobe. Não é bug do script; é pacote faltando no mirror.
+  tela.png: niri sobe (log do niri na tela), sem barra, como esperado com waybar fora.
+
+Segundo estágio (fica pro primeiro boot com internet): steam, libgcc-32bit, libstdc++-32bit, libdrm-32bit,
+  libglvnd-32bit, mesa-dri-32bit, mesa-vulkan-radeon-32bit, vulkan-loader-32bit (ver segundo-estagio.txt).
+  Nota: na VM steam e vulkan-amd-32 passaram; o teste não distingue se vieram na ISO ou no segundo estágio.

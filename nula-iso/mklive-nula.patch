@@ -1,0 +1,80 @@
+diff --git a/isolinux/isolinux.cfg.in b/isolinux/isolinux.cfg.in
+index 6094bd5..461b217 100644
+--- a/isolinux/isolinux.cfg.in
++++ b/isolinux/isolinux.cfg.in
+@@ -55,10 +55,6 @@ MENU LABEL Boot first HD found by BIOS
+ COM32 chain.c32
+ APPEND hd0
+ 
+-LABEL memtest
+-MENU LABEL Run ^Memtest86+ (RAM test)
+-LINUX /boot/memtest.bin
+-
+ LABEL reboot
+ MENU LABEL Re^boot
+ COM32 reboot.c32
+diff --git a/mklive.sh b/mklive.sh
+index 82ac4c7..b32bb75 100755
+--- a/mklive.sh
++++ b/mklive.sh
+@@ -133,7 +133,8 @@ install_prereqs() {
+ }
+ 
+ install_target_pkgs() {
+-    XBPS_ARCH=$TARGET_ARCH "$XBPS_INSTALL_CMD" -r "$VOIDTARGETDIR" ${XBPS_REPOSITORY} \
++    # NulaOS: só desempacota (os scripts de instalação falham no chroot de build)
++    XBPS_ARCH=$TARGET_ARCH "$XBPS_INSTALL_CMD" -U -r "$VOIDTARGETDIR" ${XBPS_REPOSITORY} \
+          -c "$XBPS_HOST_CACHEDIR" -y "${TARGET_PKGS[@]}"
+     [ $? -ne 0 ] && die "Failed to install required software, exiting..."
+ }
+@@ -285,7 +286,7 @@ generate_grub_efi_boot() {
+     cp -f grub/grub_void.cfg.pre "$GRUB_DIR"/grub_void.cfg
+ 
+     case "$TARGET_ARCH" in
+-        i686*|x86_64*) KERNEL_IMG=vmlinuz; WANT_MEMTEST=yes ;;
++        i686*|x86_64*) KERNEL_IMG=vmlinuz; WANT_MEMTEST=no ;;
+         aarch64*) KERNEL_IMG=vmlinux; WANT_MEMTEST=no ;;
+     esac
+ 
+@@ -391,20 +392,17 @@ EOF
+     truncate -s 32M "$GRUB_DIR"/efiboot.img >/dev/null 2>&1
+     mkfs.vfat -F12 -S 512 -n "grub_uefi" "$GRUB_DIR/efiboot.img" >/dev/null 2>&1
+ 
++    # NulaOS: monta a ESP com mtools, sem loop nem mount (o chroot de build não tem)
+     GRUB_EFI_TMPDIR="$(mktemp --tmpdir="$BUILDDIR" -dt grub-efi.XXXXX)"
+-    LOOP_DEVICE="$(losetup --show --find "${GRUB_DIR}"/efiboot.img)"
+-    mount -o rw,flush -t vfat "${LOOP_DEVICE}" "${GRUB_EFI_TMPDIR}" >/dev/null 2>&1
+ 
+ 	build_grub_image() {
+ 		local GRUB_ARCH="$1" EFI_ARCH="$2"
+-		xbps-uchroot "$VOIDTARGETDIR" grub-mkstandalone -- \
++		chroot "$VOIDTARGETDIR" grub-mkstandalone \
+ 			 --directory="/usr/lib/grub/${GRUB_ARCH}-efi" \
+ 			 --format="${GRUB_ARCH}-efi" \
+ 			 --output="/tmp/boot${EFI_ARCH,,}.efi" \
+ 			 "boot/grub/grub.cfg"
+ 		if [ $? -ne 0 ]; then
+-			umount "$GRUB_EFI_TMPDIR"
+-			losetup --detach "${LOOP_DEVICE}"
+ 			die "Failed to generate EFI loader"
+ 		fi
+ 		mkdir -p "${GRUB_EFI_TMPDIR}"/EFI/BOOT
+@@ -427,8 +425,7 @@ EOF
+ 			build_grub_image arm64 aa64
+             ;;
+     esac
+-    umount "$GRUB_EFI_TMPDIR"
+-    losetup --detach "${LOOP_DEVICE}"
++    mcopy -s -i "$GRUB_DIR"/efiboot.img "$GRUB_EFI_TMPDIR"/EFI ::/ || die "Failed to fill efiboot.img"
+     rm -rf "$GRUB_EFI_TMPDIR"
+ }
+ 
+@@ -556,7 +553,7 @@ case "$TARGET_ARCH" in
+ 	x86_64*|i686*)
+ 		BOOTLOADERS=(syslinux grub)
+ 		IMAGE_TYPE='hybrid'
+-		TARGET_PKGS+=(syslinux grub-i386-efi grub-x86_64-efi memtest86+)
++		TARGET_PKGS+=(syslinux grub-i386-efi grub-x86_64-efi)
+         PLATFORMS=() # arm only
+ 		;;
+ 	aarch64*)

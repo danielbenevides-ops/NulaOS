@@ -1,0 +1,8 @@
+steam
+libgcc-32bit
+libstdc++-32bit
+libdrm-32bit
+libglvnd-32bit
+mesa-dri-32bit
+mesa-vulkan-radeon-32bit
+vulkan-loader-32bit

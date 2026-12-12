@@ -1,0 +1,27 @@
+#!/bin/sh
+# NulaOS live: instalação automática quando há um disco com rótulo NULAAUTO
+# (usado no teste em VM). Sem o disco, fica parado sem gastar nada.
+exec 2>&1
+udevadm settle -t 30 2>/dev/null
+i=0
+while [ $i -lt 20 ]; do
+	dev=$(blkid -L NULAAUTO 2>/dev/null) && break
+	i=$((i+1)); sleep 1
+done
+[ -n "${dev:-}" ] || exec pause
+mkdir -p /run/nula-auto
+mount -o ro "$dev" /run/nula-auto || exec pause
+saida=/dev/console
+[ -c /dev/ttyS0 ] && saida=/dev/ttyS0
+if nula-instalar --auto /run/nula-auto/instalar.conf >"$saida" 2>&1; then
+	echo "NULA-INSTALAR ok" >"$saida"
+	sync
+	case "$(. /run/nula-auto/instalar.conf; echo "${DEPOIS:-desligar}")" in
+	reiniciar) reboot -f ;;
+	nada) ;;
+	*) poweroff -f ;;
+	esac
+else
+	echo "NULA-INSTALAR falha (veja /var/log/nula-instalar.log)" >"$saida"
+fi
+exec pause

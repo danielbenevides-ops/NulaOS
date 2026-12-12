@@ -1,0 +1,23 @@
+#!/bin/sh
+# NulaOS: instala os pacotes que a ISO não trouxe (lista em /etc/nula/segundo-estagio.txt),
+# assim que tiver internet. Tenta de novo a cada 10 min até dar certo; depois se desliga.
+exec >>/var/log/nula-segundo-estagio.log 2>&1
+L=/etc/nula/segundo-estagio.txt
+[ -s "$L" ] || { rm -f /var/service/nula-segundo-estagio /etc/runit/runsvdir/default/nula-segundo-estagio; exec sleep 3600; }
+if [ -r /etc/nula/teste-proxy.env ]; then set -a; . /etc/nula/teste-proxy.env; set +a; fi
+[ -r /etc/nula/teste-ca.crt ] && export SSL_CA_CERT_FILE=/etc/nula/teste-ca.crt
+echo "$(date) segundo estágio: $(tr '\n' ' ' <"$L")"
+i=0
+until nmcli -t -f STATE general 2>/dev/null | grep -q '^connected'; do
+	i=$((i+5)); [ $i -ge 300 ] && break; sleep 5
+done
+# shellcheck disable=SC2046
+if xbps-install -Sy $(cat "$L"); then
+	mkdir -p /var/lib/nula; date >/var/lib/nula/segundo-estagio.ok
+	mv "$L" "$L.feito"
+	echo "$(date) segundo estágio ok"
+	rm -f /var/service/nula-segundo-estagio /etc/runit/runsvdir/default/nula-segundo-estagio
+	exec sleep 3600
+fi
+echo "$(date) falhou, tento de novo em 10 min"
+exec sleep 600
