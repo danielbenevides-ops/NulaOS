@@ -25,6 +25,15 @@ if sys.argv[2] == "criar":
     w(h+"power1_cap_min", "0"); w(h+"power1_cap_max", "175000000")
     w("/sys/class/drm/card1-DP-1/status", "connected")
     w("/proc/sys/vm/compaction_proactiveness", "20")
+    # sinais novos
+    w(g+"gpu_busy_percent", "0")
+    w("/proc/pressure/cpu", "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0")
+    w("/proc/asound/card0/pcm0p/sub0/status", "closed")
+    os.makedirs(os.path.join(R, "dev/input"), exist_ok=True)
+    # event0 = teclado (EV_SYN|EV_KEY|EV_MSC|EV_LED|EV_REP), event1 = acelerômetro (EV_SYN|EV_ABS)
+    for n, ev in (("event0", "120013"), ("event1", "9")):
+        os.mkfifo(os.path.join(R, "dev/input", n))
+        w(f"/sys/class/input/{n}/device/capabilities/ev", ev)
     w("/proc/sys/vm/max_map_count", "65530")
 else:  # emular: número escrito vira tabela; perfil sem nível manual é erro
     p = os.path.join(R, "sys/class/drm/card1/device/pp_power_profile_mode")

@@ -1,3 +1,7 @@
+> **Protótipo `nula-gamer-leve`** (cópia do nula-gamer 0.1 com estados contínuos). O que mudou e os
+> números medidos estão em `../frente-auto.md`. Testes: `CARGO_TARGET_DIR=/tmp/t cargo build --release && bash teste/teste.sh`.
+> O texto abaixo é o README do nula-gamer original.
+
 # nula-gamer 0.1.0
 
 O NulaOS fica no **modo eco** o tempo todo e entra no **modo jogo** sozinho quando um jogo abre

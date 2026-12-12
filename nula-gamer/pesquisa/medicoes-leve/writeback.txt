@@ -1,0 +1,4 @@
+dirty_writeback=500 commit=5: 37 escritas em 85 s (26.1 por minuto)
+dirty_writeback=1500 commit=5: 35 escritas em 85 s (24.7 por minuto)
+dirty_writeback=500 commit=60: 6 escritas em 85 s (4.2 por minuto)
+dirty_writeback=1500 commit=60: 6 escritas em 85 s (4.2 por minuto)

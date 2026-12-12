@@ -1,13 +1,17 @@
-//! nula-gamer: modo economia por padrão, modo jogo quando um jogo abre.
+//! nula-gamer (protótipo "leve"): o sistema decide sozinho entre
+//! ausente < eco < ativo < jogo(nível 0..3), por comportamento, sem comando.
 //!
-//! Arquitetura defensiva: uma instância só (flock), memória travada (mlockall),
-//! diário dos valores originais em /run (restaura até depois de crash), tudo que
-//! falha vira aviso e o resto segue.
+//! Arquitetura defensiva igual à do nula-gamer: uma instância só (flock), memória travada
+//! (mlockall), diário dos valores originais em /run, tudo que falha vira aviso.
 
 mod ajustes;
 mod config;
 mod detecta;
+mod estado;
+mod gpuproc;
+mod memoria;
 mod netlink;
+mod sinais;
 
 use ajustes::{dir_run, Ajustes, Modo};
 use config::Config;
@@ -41,30 +45,76 @@ enum Forcar {
     Eco,
 }
 
+struct Jogo {
+    motivo: String,
+    chave: Option<String>,
+    /// achado pela GPU (não por nome): sai se ficar sem usar GPU muito tempo
+    por_comportamento: bool,
+    parado_desde: Option<Instant>,
+    /// pidfd: fica legível quando o processo termina (kernel 5.3+). -1 se não deu.
+    pidfd: i32,
+}
+
+fn pidfd_abrir(pid: i32) -> i32 {
+    unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) as i32 }
+}
+
 struct Daemon {
     cfg: Config,
     aj: Ajustes,
     modo: Modo,
     forcar: Forcar,
-    jogos: BTreeMap<i32, String>,
+    jogos: BTreeMap<i32, Jogo>,
     saida_em: Option<Instant>,
     scx: Option<Child>,
     scx_cmd: String,
+    maq: estado::Maquina,
+    entrada: sinais::Entrada,
+    gpuproc: gpuproc::GpuProc,
+    mem: memoria::Memoria,
+    gpu_media: f32,
+    gpu_pico: f32,
+    psi: f32,
+    audio: bool,
+    nivel_inicial: Option<u8>,
+    inicio: Instant,
 }
 
 impl Daemon {
-    fn querido(&self) -> Modo {
-        match self.forcar {
-            Forcar::Jogo => Modo::Jogo,
-            Forcar::Eco => Modo::Eco,
-            Forcar::Auto => {
-                if !self.jogos.is_empty() || self.saida_em.is_some() {
-                    Modo::Jogo
-                } else {
-                    Modo::Eco
-                }
-            }
+    fn entradas(&self) -> estado::Entradas {
+        estado::Entradas {
+            agora_s: self.inicio.elapsed().as_secs_f64(),
+            ocioso_s: self.entrada.ocioso_s(),
+            psi_cpu: self.psi,
+            gpu: self.gpu_media,
+            gpu_pico: self.gpu_pico,
+            audio: self.audio,
+            tem_jogo: !self.jogos.is_empty() || self.saida_em.is_some(),
+            nivel_inicial: self.nivel_inicial,
         }
+    }
+
+    /// `rodar`: dá um passo na máquina de estados (só em amostra, toque ou jogo abrindo/fechando;
+    /// um exec qualquer do sistema não conta como amostra, senão a histerese viraria bagunça).
+    fn querido(&mut self, rodar: bool) -> Modo {
+        let e = self.entradas();
+        let auto = if rodar || e.tem_jogo != self.maq.modo.eh_jogo() { self.maq.passo(&e, &self.cfg.lim) } else { self.maq.modo };
+        match self.forcar {
+            Forcar::Jogo => Modo::Jogo(estado::NIVEL_MAX),
+            Forcar::Eco => Modo::Eco,
+            Forcar::Auto => auto,
+        }
+    }
+
+    fn novo_jogo(&mut self, pid: i32, motivo: String, chave: Option<String>, por_comportamento: bool) {
+        log(&format!("jogo: pid {} ({})", pid, motivo));
+        if self.jogos.is_empty() && self.saida_em.is_none() {
+            self.nivel_inicial = chave.as_deref().and_then(|k| self.mem.nivel(k));
+        }
+        let pidfd = pidfd_abrir(pid);
+        self.jogos.insert(pid, Jogo { motivo, chave, por_comportamento, parado_desde: None, pidfd });
+        self.saida_em = None;
+        self.prioridade(pid);
     }
 
     fn olhar(&mut self, pid: i32) {
@@ -72,11 +122,12 @@ impl Daemon {
             return;
         }
         if let Some(p) = detecta::ler(pid) {
+            let chave = detecta::chave(&p);
             if let Some(motivo) = detecta::eh_jogo(&p, &self.cfg) {
-                log(&format!("jogo: pid {} ({})", pid, motivo));
-                self.jogos.insert(pid, motivo);
-                self.saida_em = None;
-                self.prioridade(pid);
+                self.novo_jogo(pid, motivo, chave, false);
+            } else if let Some(n) = chave.as_deref().and_then(|k| self.mem.nivel(k)) {
+                // aprendido: já entra no exec, no nível que costuma usar
+                self.novo_jogo(pid, format!("memória, nível {}", n), chave, false);
             }
         }
     }
@@ -118,12 +169,69 @@ impl Daemon {
     }
 
     fn saiu(&mut self, pid: i32) {
-        if let Some(m) = self.jogos.remove(&pid) {
-            log(&format!("saiu: pid {} ({})", pid, m));
+        if let Some(j) = self.jogos.remove(&pid) {
+            if j.pidfd >= 0 {
+                unsafe { libc::close(j.pidfd) };
+            }
+            log(&format!("saiu: pid {} ({})", pid, j.motivo));
+            if self.cfg.aprender {
+                if let (Some(k), Some(n)) = (j.chave.as_deref(), self.maq.nivel_tipico()) {
+                    self.mem.lembrar(k, n);
+                    log(&format!("aprendi: {} usa nível {}", k, n));
+                }
+            }
             if self.jogos.is_empty() {
                 self.saida_em = Some(Instant::now() + Duration::from_secs(self.cfg.espera_saida_s));
             }
         }
+    }
+
+    /// Lê os sinais (barato) e, se a GPU está ocupada sem jogo conhecido, procura quem é.
+    fn amostrar(&mut self) {
+        if self.modo != Modo::Ausente {
+            self.entrada.sondar();
+        }
+        let g = sinais::gpu_ocupada(&self.aj.hw.gpus).unwrap_or(0.0);
+        // média móvel curta: um quadro de carregamento não derruba nem sobe nível sozinho
+        self.gpu_media = 0.5 * self.gpu_media + 0.5 * g;
+        self.gpu_pico = g;
+        self.psi = sinais::psi_cpu();
+        self.audio = sinais::audio_tocando();
+
+        if self.cfg.detectar_comportamento {
+            if self.jogos.is_empty() && self.saida_em.is_none() && self.gpu_media >= self.cfg.comportamento_gatilho {
+                let achados = self.gpuproc.varrer(self.cfg.comportamento_gpu, 2, &self.cfg.ignorar_gpu);
+                for (pid, f, nome) in achados {
+                    let chave = detecta::ler(pid).and_then(|p| detecta::chave(&p));
+                    self.novo_jogo(pid, format!("comportamento: {} usa {:.0}% da GPU", nome, f), chave, true);
+                }
+            } else if self.jogos.is_empty() {
+                self.gpuproc.esquecer();
+            }
+            // jogo achado pela GPU que parou de usar GPU por 2 min (era render/Blender, fechou a cena...)
+            let cb: Vec<i32> = self.jogos.iter().filter(|(_, j)| j.por_comportamento).map(|(p, _)| *p).collect();
+            for p in cb {
+                let f = self.gpuproc.fatia(p).unwrap_or(0.0);
+                let j = self.jogos.get_mut(&p).unwrap();
+                if f < 5.0 {
+                    let d = *j.parado_desde.get_or_insert(Instant::now());
+                    if d.elapsed() >= Duration::from_secs(120) {
+                        self.saiu(p);
+                    }
+                } else {
+                    j.parado_desde = None;
+                }
+            }
+        }
+    }
+
+    fn intervalo(&self) -> Duration {
+        let s = match self.modo {
+            Modo::Jogo(_) => self.cfg.amostra_s / 4.0,
+            Modo::Ausente => self.cfg.amostra_s * 5.0,
+            _ => self.cfg.amostra_s,
+        };
+        Duration::from_secs_f64(s)
     }
 
     fn trocar_scx(&mut self, cmd: &str) {
@@ -158,7 +266,7 @@ impl Daemon {
         for l in self.aj.aplicar(m, &self.cfg) {
             log(&l);
         }
-        let cmd = if m == Modo::Jogo { self.cfg.scx_jogo.clone() } else { self.cfg.scx_eco.clone() };
+        let cmd = if m.eh_jogo() { self.cfg.scx_jogo.clone() } else { self.cfg.scx_eco.clone() };
         self.trocar_scx(&cmd);
         self.modo = m;
         self.escrever_estado();
@@ -170,15 +278,29 @@ impl Daemon {
             Forcar::Jogo => "jogo",
             Forcar::Eco => "eco",
         };
-        let jogos: Vec<String> = self.jogos.iter().map(|(p, m)| format!("{} {}", p, m)).collect();
+        let nivel = match self.modo {
+            Modo::Jogo(n) => n.to_string(),
+            _ => "-".into(),
+        };
+        let jogos: Vec<String> = self.jogos.iter().map(|(p, j)| format!("{} {}", p, j.motivo)).collect();
         let s = format!(
-            "modo={}\nforcado={}\n{}\njogos={}\n",
+            "modo={}\nnivel={}\nforcado={}\ngpu={:.0}% psi_cpu={:.1}% audio={} ocioso={:.0}s entradas={}\n{}\njogos={}\naprendidos={}\n",
             self.modo.nome(),
+            nivel,
             forcar,
+            self.gpu_media,
+            self.psi,
+            if self.audio { "sim" } else { "nao" },
+            self.entrada.ocioso_s(),
+            self.entrada.quantos(),
             self.aj.hw.descrever(),
-            jogos.join("; ")
+            jogos.join("; "),
+            self.mem.len()
         );
-        fs::write(dir_run().join("estado"), s).ok();
+        let tmp = dir_run().join("estado.tmp");
+        if fs::write(&tmp, s).is_ok() {
+            fs::rename(tmp, dir_run().join("estado")).ok();
+        }
     }
 }
 
@@ -244,13 +366,27 @@ fn daemon() -> i32 {
         saida_em: None,
         scx: None,
         scx_cmd: "-".into(),
+        maq: estado::Maquina::nova(),
+        entrada: sinais::Entrada::nova(),
+        gpuproc: Default::default(),
+        mem: memoria::Memoria::carregar(),
+        gpu_media: 0.0,
+        gpu_pico: 0.0,
+        psi: 0.0,
+        audio: false,
+        nivel_inicial: None,
+        inicio: Instant::now(),
     };
+    log(&format!("{} dispositivo(s) de entrada, {} jogo(s) aprendido(s)", d.entrada.quantos(), d.mem.len()));
     d.varrer();
-    let m = d.querido();
+    d.amostrar();
+    let m = d.querido(true);
     d.aplicar(m);
     log(&format!("pronto, modo {}", d.modo.nome()));
 
     let mut prox_varredura = Instant::now() + varredura;
+    let mut prox_amostra = Instant::now() + d.intervalo();
+    let mut prox_lista_entrada = Instant::now() + Duration::from_secs(30);
     let mut eventos = vec![];
     loop {
         match SINAL.swap(0, Ordering::SeqCst) {
@@ -262,13 +398,13 @@ fn daemon() -> i32 {
                 }
                 d.cfg = c;
                 log("config recarregada");
-                let m = d.querido();
+                let m = d.querido(true);
                 d.aplicar(m);
             }
             _ => break,
         }
         let agora = Instant::now();
-        let mut prazo = prox_varredura;
+        let mut prazo = prox_varredura.min(prox_amostra);
         if let Some(s) = d.saida_em {
             prazo = prazo.min(s);
         }
@@ -280,7 +416,30 @@ fn daemon() -> i32 {
         if let Some(c) = &ctl {
             fds.push(libc::pollfd { fd: c.as_raw_fd(), events: libc::POLLIN, revents: 0 });
         }
+        // fim de cada jogo pelo pidfd
+        let n_jogos0 = fds.len();
+        let pids_jogo: Vec<i32> = d.jogos.iter().filter(|(_, j)| j.pidfd >= 0).map(|(p, _)| *p).collect();
+        for p in &pids_jogo {
+            fds.push(libc::pollfd { fd: d.jogos[p].pidfd, events: libc::POLLIN, revents: 0 });
+        }
+        // ausente: teclado/mouse no poll principal, o primeiro toque acorda na hora
+        let n_fixos = fds.len();
+        if d.modo == Modo::Ausente {
+            for fd in d.entrada.fds() {
+                fds.push(libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
+            }
+        }
         unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, espera.max(0)) };
+        for (i, p) in pids_jogo.iter().enumerate() {
+            if fds[n_jogos0 + i].revents != 0 {
+                d.saiu(*p);
+            }
+        }
+        let mut acordou = false;
+        if fds[n_fixos..].iter().any(|p| p.revents != 0) {
+            d.entrada.sondar();
+            acordou = true;
+        }
 
         if let Some(n) = &nl {
             let mut perdeu = false;
@@ -315,10 +474,25 @@ fn daemon() -> i32 {
         if d.saida_em.is_some_and(|s| Instant::now() >= s) {
             d.saida_em = None;
         }
-        let q = d.querido();
+        if Instant::now() >= prox_lista_entrada {
+            d.entrada.atualizar_lista();
+            prox_lista_entrada = Instant::now() + Duration::from_secs(30);
+        }
+        let amostrou = Instant::now() >= prox_amostra;
+        if amostrou {
+            d.amostrar();
+        }
+        let q = d.querido(amostrou || acordou);
+        if amostrou || acordou {
+            prox_amostra = Instant::now() + d.intervalo();
+            if q == d.modo {
+                d.escrever_estado();
+            }
+        }
         if q != d.modo {
-            log(&format!("modo {} -> {}", d.modo.nome(), q.nome()));
+            log(&format!("modo {:?} -> {:?}", d.modo, q));
             d.aplicar(q);
+            prox_amostra = Instant::now() + d.intervalo();
         }
     }
     log("saindo, devolvendo tudo como estava");

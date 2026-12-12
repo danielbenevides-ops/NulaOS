@@ -12,7 +12,28 @@ const PROC_EVENT_EXEC: u32 = 0x0000_0002;
 const PROC_EVENT_COMM: u32 = 0x0000_0200;
 const PROC_EVENT_EXIT: u32 = 0x8000_0000;
 
+/// Com filtro, nem EXIT pede: thread que termina também gera EXIT, e um navegador cria e
+/// mata centenas por segundo. A saída do jogo vem por pidfd (um fd por jogo, acorda só quando ELE sai).
+const PROC_EVENT_EXEC_COMM: u32 = PROC_EVENT_EXEC | PROC_EVENT_COMM;
+
 const NLMSG_HDR: usize = 16;
+
+/// Kernel 6.6+ aceita filtro por tipo de evento no próprio pedido de inscrição
+/// (struct proc_input { mcast_op, event_type }). Sem filtro o kernel manda TODO fork
+/// e toda thread nova: num jogo com 100 threads isso é acordar o daemon à toa.
+fn kernel_filtra() -> bool {
+    if std::env::var_os("NULA_GAMER_SEM_FILTRO").is_some() {
+        return false;
+    }
+    let mut u: libc::utsname = unsafe { std::mem::zeroed() };
+    if unsafe { libc::uname(&mut u) } != 0 {
+        return false;
+    }
+    let rel: String = u.release.iter().take_while(|c| **c != 0).map(|c| *c as u8 as char).collect();
+    let mut n = rel.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse::<u32>().ok());
+    let (a, b) = (n.next().unwrap_or(0), n.next().unwrap_or(0));
+    (a, b) >= (6, 6)
+}
 const CN_MSG: usize = 20;
 
 pub enum Evento {
@@ -59,8 +80,10 @@ impl ProcConn {
                 &tam as *const _ as *const libc::c_void,
                 size_of::<libc::c_int>() as u32,
             );
-            // pede pra ouvir
-            let total = NLMSG_HDR + CN_MSG + 4;
+            // pede pra ouvir (só exec/comm/exit quando o kernel deixa filtrar)
+            let filtra = kernel_filtra();
+            let carga: usize = if filtra { 8 } else { 4 };
+            let total = NLMSG_HDR + CN_MSG + carga;
             let mut buf = vec![0u8; total];
             buf[0..4].copy_from_slice(&(total as u32).to_ne_bytes()); // nlmsg_len
             buf[4..6].copy_from_slice(&(libc::NLMSG_DONE as u16).to_ne_bytes()); // type
@@ -68,8 +91,11 @@ impl ProcConn {
             let c = NLMSG_HDR;
             buf[c..c + 4].copy_from_slice(&CN_IDX_PROC.to_ne_bytes());
             buf[c + 4..c + 8].copy_from_slice(&CN_VAL_PROC.to_ne_bytes());
-            buf[c + 16..c + 18].copy_from_slice(&4u16.to_ne_bytes()); // len
+            buf[c + 16..c + 18].copy_from_slice(&(carga as u16).to_ne_bytes()); // len
             buf[c + 20..c + 24].copy_from_slice(&PROC_CN_MCAST_LISTEN.to_ne_bytes());
+            if filtra {
+                buf[c + 24..c + 28].copy_from_slice(&PROC_EVENT_EXEC_COMM.to_ne_bytes());
+            }
             let mut dst: libc::sockaddr_nl = std::mem::zeroed();
             dst.nl_family = libc::AF_NETLINK as u16;
             let r = libc::sendto(
