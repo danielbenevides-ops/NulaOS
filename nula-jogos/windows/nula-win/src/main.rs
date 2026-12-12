@@ -2,7 +2,9 @@
 //! Roda em modo usuário (só registro e powercfg). Não instala driver de kernel e não mexe em assinatura.
 
 mod ajustes;
+mod cpu;
 mod diario;
+mod dxvk;
 mod hash;
 mod pacote;
 mod registro;
@@ -146,6 +148,40 @@ fn alvos_rebar(p: &Placa) -> Vec<Alvo> {
                                 explica: "libera o Resizable BAR no driver pra Polaris".into() }).collect()
 }
 
+// ---------------- interrupções MSI e resolução do timer ----------------
+const ENUM_PCI: &str = r"SYSTEM\CurrentControlSet\Enum\PCI";
+const MSI_SUB: &str = r"Device Parameters\Interrupt Management\MessageSignaledInterruptProperties";
+pub const KERNEL: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\kernel";
+
+/// Chaves de MSI das funções de vídeo de uma placa (DEV_xxxx), uma por instância.
+fn chaves_msi(reg: &dyn Registro, dev: &str) -> Vec<String> {
+    let pre = format!("ven_1002&dev_{}", dev.to_lowercase());
+    reg.subchaves(Raiz::Hklm, ENUM_PCI).into_iter().filter(|k| k.to_lowercase().starts_with(&pre))
+        .flat_map(|k| reg.subchaves(Raiz::Hklm, &format!(r"{ENUM_PCI}\{k}")).into_iter().map(move |i| format!(r"{ENUM_PCI}\{k}\{i}\{MSI_SUB}")))
+        .collect()
+}
+
+fn dev_da_placa(reg: &dyn Registro, p: &Placa) -> Option<String> {
+    let id = texto(reg.ler(Raiz::Hklm, &chave_placa(p), "MatchingDeviceId")).to_uppercase();
+    Some(id.split("DEV_").nth(1)?.get(0..4)?.to_string())
+}
+
+fn msi_estado(reg: &dyn Registro) -> String {
+    let mut s = String::new();
+    for p in placas(reg) {
+        let Some(dev) = dev_da_placa(reg, &p) else { continue };
+        for k in chaves_msi(reg, &dev) {
+            let v = reg.ler(Raiz::Hklm, &k, "MSISupported").map(|v| v.mostrar()).unwrap_or("(não tem: o driver decide)".into());
+            s += &format!("{} [{dev}]: MSISupported = {v}\n", p.desc);
+        }
+    }
+    if s.is_empty() { "não achei as placas em Enum\\PCI".into() } else { s }
+}
+
+fn windows_11(reg: &dyn Registro) -> bool {
+    texto(reg.ler(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber")).trim().parse::<u32>().map(|b| b >= 22000).unwrap_or(false)
+}
+
 // ---------------- tarefas AMD em segundo plano ----------------
 fn enxugar(tar: &mut dyn Tarefas, pasta: &Path, ensaio: bool) -> Result<String, String> {
     let alvo: Vec<(String, &str)> = tar.listar().into_iter().filter(|(_, l)| *l)
@@ -271,6 +307,14 @@ fn ajuda() {
   nula-win driver conferir INSTALADOR|PASTA  confere o pacote AMD: assinatura, INF intacto, se cobre tuas placas
   nula-win driver enxugar                 desliga as tarefas AMD de fundo (telemetria, atualizador, Link, ReLive)
   nula-win driver depois [nível]          depois de instalar: enxugar + aplicar o nível (padrão: seguro)
+  nula-win msi                            mostra se a placa usa interrupção MSI
+  nula-win msi ligar                      liga MSI na RX 580 se o driver deixou desligado (vai pro diário)
+  nula-win timer                          Windows 11: volta o timer global de 1 ms pra jogo que não pede sozinho (vai pro diário)
+  nula-win ccx                            mostra os grupos de núcleos (CCX) do processador
+  nula-win fixar NOME.exe [--ccx N] [--prioridade alta|acima|normal|abaixo|baixa] [--esperar]
+                                          prende um processo num CCX e/ou muda a prioridade, só enquanto ele roda
+  nula-win dxvk por JOGO.exe PASTA_DXVK [--forcar]  põe o DXVK 2.6.x (que você baixou) na pasta de um jogo DX8 a DX11
+  nula-win dxvk tirar PASTA_DO_JOGO       tira e devolve as DLLs originais
 
 Precisa de terminal de administrador pra mudar. Reinicie o PC depois de aplicar ou desfazer:
 os valores da placa só são lidos quando o driver sobe. Diários ficam em %ProgramData%\\NulaWin.");
@@ -313,6 +357,24 @@ fn executar(reg: &mut dyn Registro, tar: &mut dyn Tarefas, pasta: &Path, args: &
         i += 1;
     }
     let r: Vec<&str> = resto.iter().map(|s| s.as_str()).collect();
+    if r.first() == Some(&"fixar") {
+        let mut nome = None; let mut ccx_n = None; let mut prio = None; let mut esperar = false;
+        let mut k = 1;
+        while k < r.len() {
+            match r[k] {
+                "--ccx" => { ccx_n = r.get(k + 1).and_then(|x| x.parse::<usize>().ok()); if ccx_n.is_none() { eprintln!("erro: --ccx quer um número"); return 2; } k += 1; }
+                "--prioridade" => { prio = r.get(k + 1).copied(); k += 1; }
+                "--esperar" => esperar = true,
+                x if nome.is_none() => nome = Some(x),
+                x => { eprintln!("erro: não entendi {x}"); return 2; }
+            }
+            k += 1;
+        }
+        let Some(nome) = nome else { ajuda(); return 2; };
+        return match cpu::fixar(nome, ccx_n, prio, esperar) { Ok(m) => { println!("{m}"); 0 } Err(e) => { eprintln!("erro: {e}"); 1 } };
+    }
+    let forcar = r.contains(&"--forcar");
+    let r: Vec<&str> = r.into_iter().filter(|x| *x != "--forcar").collect();
     let placa_r = escolher(&placas(reg), forcada.as_deref());
     let placa = || placa_r.clone();
     let res: Result<String, String> = match r.as_slice() {
@@ -392,6 +454,30 @@ fn executar(reg: &mut dyn Registro, tar: &mut dyn Tarefas, pasta: &Path, args: &
             let arq = mudar(reg, pasta, &format!("aplicar-{}", nivel.nome()), format!("aplicar {} na placa {} ({})", nivel.nome(), p.sub, p.desc), &a, plano)?;
             Ok(format!("nível {} aplicado ({} ajustes). Diário: {}\nReinicie o PC. Pra voltar tudo: nula-win desfazer tudo", nivel.nome(), a.len(), arq.display()))
         })(),
+        ["msi"] => Ok(msi_estado(reg)),
+        ["msi", "ligar"] => (|| {
+            let p = placa()?;
+            let dev = dev_da_placa(reg, &p).ok_or("não achei o ID da placa (MatchingDeviceId)")?;
+            let ks: Vec<String> = chaves_msi(reg, &dev).into_iter().filter(|k| reg.ler(Raiz::Hklm, k, "MSISupported") != Some(Valor::dword(1))).collect();
+            if ks.is_empty() { return Ok(format!("{} já está em MSI (ou não achei a chave). Nada a fazer.\n{}", p.desc, msi_estado(reg))); }
+            let a: Vec<Alvo> = ks.iter().map(|k| Alvo { raiz: Raiz::Hklm, chave: k.clone(), nome: "MSISupported".into(), novo: Some(Valor::dword(1)), explica: "interrupção MSI".into() }).collect();
+            if ensaio { for k in &ks { println!("{k}\\MSISupported -> 1"); } return Ok("ensaio: nada foi gravado".into()); }
+            let d = mudar(reg, pasta, "msi", format!("msi na placa {} ({})", p.sub, p.desc), &a, None)?;
+            Ok(format!("MSI ligado na {}. Diário: {}. Reinicie.\nSe a tela não voltar: modo de segurança (Shift + Reiniciar) e `nula-win desfazer`.", p.desc, d.display()))
+        })(),
+        ["timer"] => (|| {
+            if !windows_11(reg) { return Err("isso só existe no Windows 11 (build 22000 ou maior)".into()); }
+            let a = [Alvo { raiz: Raiz::Hklm, chave: KERNEL.into(), nome: "GlobalTimerResolutionRequests".into(), novo: Some(Valor::dword(1)), explica: "timer global".into() }];
+            if ensaio { return Ok("ensaio: GlobalTimerResolutionRequests -> 1".into()); }
+            let d = mudar(reg, pasta, "timer", "timer global de 1 ms".into(), &a, None)?;
+            Ok(format!("timer global ligado. Diário: {}. Reinicie. Gasta um pouco mais de energia parado.", d.display()))
+        })(),
+        ["ccx"] => {
+            let g = cpu::ccx();
+            Ok(g.iter().enumerate().map(|(i, m)| format!("CCX {i}: {}", cpu::mostrar_mascara(*m))).collect::<Vec<_>>().join("\n"))
+        }
+        ["dxvk", "por", exe, dx] => dxvk::por(Path::new(exe), Path::new(dx), forcar, ensaio),
+        ["dxvk", "tirar", pasta_jogo] => dxvk::tirar(Path::new(pasta_jogo)),
         _ => { ajuda(); return 2; }
     };
     match res { Ok(m) => { println!("{m}"); 0 } Err(e) => { eprintln!("erro: {e}"); 1 } }
@@ -428,6 +514,11 @@ mod testes_apoio {
         m.escrever(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", &Valor::dword(20)).unwrap();
         m.escrever(Raiz::Hklm, &format!(r"{c}\0000"), "MatchingDeviceId", &Valor::sz("pci\\ven_1002&dev_1636&rev_c9")).unwrap();
         m.escrever(Raiz::Hklm, &format!(r"{c}\0001"), "MatchingDeviceId", &Valor::sz("pci\\ven_1002&dev_67df&rev_e7")).unwrap();
+        for (dev, inst) in [("67DF&SUBSYS_E3661DA2&REV_E7", "4&1a2b3c&0&0008"), ("1636&SUBSYS_D0001458&REV_C9", "4&9f8e7d&0&0041")] {
+            let k = format!(r"{ENUM_PCI}\VEN_1002&DEV_{dev}\{inst}\{MSI_SUB}");
+            m.escrever(Raiz::Hklm, &k, "MessageNumberLimit", &Valor::dword(1)).unwrap();
+        }
+        m.escrever(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", &Valor::sz("26100")).unwrap();
         m.escritas = 0;
         m
     }
@@ -629,5 +720,25 @@ mod testes {
         assert!(r.starts_with("pacote intacto"), "{r}");
         std::fs::write(d.join("u1.inf"), inf.replace("REV_E7", "REV_E8")).unwrap();
         assert!(driver_conferir(&m, &raiz).unwrap().starts_with("ATENÇÃO"));
+    }
+
+    #[test]
+    fn msi_e_timer_ligam_e_desfazem() {
+        let d = pasta();
+        let mut m = pc_falso();
+        let mut t = tarefas_falsas();
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["msi", "ligar"])), 0);
+        let k580 = chaves_msi(&m, "67DF");
+        assert_eq!(k580.len(), 1);
+        assert_eq!(m.ler(Raiz::Hklm, &k580[0], "MSISupported"), Some(Valor::dword(1)));
+        assert_eq!(m.ler(Raiz::Hklm, &chaves_msi(&m, "1636")[0], "MSISupported"), None, "não mexe na integrada");
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["msi", "ligar"])), 0, "segunda vez: nada a fazer");
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["timer"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, KERNEL, "GlobalTimerResolutionRequests"), Some(Valor::dword(1)));
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["desfazer", "tudo"])), 0);
+        assert_eq!(m.ler(Raiz::Hklm, &k580[0], "MSISupported"), None);
+        assert_eq!(m.ler(Raiz::Hklm, KERNEL, "GlobalTimerResolutionRequests"), None);
+        m.escrever(Raiz::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", &Valor::sz("19045")).unwrap();
+        assert_eq!(executar(&mut m, &mut t, &d, &a(&["timer"])), 1, "Windows 10 não tem");
     }
 }

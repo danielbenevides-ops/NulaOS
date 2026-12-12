@@ -43,7 +43,9 @@ Por que vale subir pro 26.3: o RADV ganhou `VK_AMD_anti_lag` (menos atraso de en
 ```
 nula-turbo --fsr 900 --gq 2 --radv %command%
 ```
-Quanto cada um vale e o que custa em latência: `META-50.md`. Pra voltar, é só tirar das opções do jogo.
+Também: `--ccx 0|1` (prende o jogo num grupo de núcleos) e `--ntsync` (NTSYNC no Proton, precisa de kernel 6.14+ com `/dev/ntsync`; no Void, `modprobe ntsync` e o nome `ntsync` em `/etc/modules-load.d/ntsync.conf` pra ficar no boot). O Proton 11 da Valve (jul 2026) já traz NTSYNC; no GE-Proton ele liga com `PROTON_USE_NTSYNC=1`, que é o que o `--ntsync` faz. Pra instalar o GE-Proton, o ProtonUp-Qt resolve.
+
+Quanto cada um vale e o que custa em latência: `META-50.md`. Perfis por jogo: `PERFIS.md`. Pra voltar, é só tirar das opções do jogo.
 
 ## 2. Cache de shader
 

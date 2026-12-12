@@ -73,6 +73,17 @@ No NulaOS, as mesmas camadas com o nula-turbo:
 | T2 | `nula-turbo --gq 2 --mango %command%` | desenhado cai 10 a 25%, mostrado +50 a 80% |
 | T3 | `nula-turbo --fsr 900 --gq 2 --radv --mango %command%` | o melhor dos dois |
 
+Camadas extras (uma por vez, em cima da melhor W):
+
+| # | Variante | Como | Espera (estimativa) |
+|---|---|---|---|
+| X1 | MSI | `nula-win msi`. Se a RX 580 já mostra 1, pule. Se não, `nula-win msi ligar` e reinicie | ~0; talvez 1% low um pouco melhor |
+| X2 | Timer | `nula-win timer`, reiniciar | ~0; só muda se o jogo travava em 64 FPS |
+| X3 | Fundo no CCX 1 | com o Discord e o navegador abertos: `nula-win fixar discord.exe --ccx 1 --prioridade abaixo` (o mesmo pro navegador) | 1% low um pouco melhor |
+| X4 | Jogo no CCX 0 | `nula-win fixar JOGO.exe --ccx 0 --esperar`, depois abra o jogo | −15 a +5%; teste só pra ver |
+| X5 | DXVK (só DX9 antigo e offline) | `nula-win dxvk por "C:\...\GTAIV.exe" C:\dxvk-2.6.x`; tirar: `nula-win dxvk tirar "C:\...\pasta"` | 0 a +50% e menos engasgo |
+| T4 | NTSYNC (NulaOS) | `nula-turbo --ntsync --mango %command%` (precisa de `/dev/ntsync`) | FPS quase igual; anote o tempo de carregamento |
+
 Regra pra dizer se bateu a meta: **+50% no mostrado com latência até 1 quadro a mais** conta pra jogo single-player. Em jogo competitivo, só vale o desenhado (C1, C2, W6), porque geração de quadros piora a resposta.
 
 Se a Vega não der conta no C3 (o "Draw FPS" mostra o mostrado menor que 2× o desenhado), baixe o "Flow scale" pra 50% ou ligue o modo desempenho do LSFG.
@@ -107,5 +118,11 @@ Se a Vega não der conta no C3 (o "Draw FPS" mostra o mostrado menor que 2× o d
 | T1 | | | | | | | | |
 | T2 | | | | | | | | |
 | T3 | | | | | | | | |
+| T4 | | | | | | | | |
+| X1 | | | | | | | | |
+| X2 | | | | | | | | |
+| X3 | | | | | | | | |
+| X4 | | | | | | | | |
+| X5 | | | | | | | | |
 
 Me manda a tabela que eu deixo o padrão do Nula em cima do que ganhou de verdade.

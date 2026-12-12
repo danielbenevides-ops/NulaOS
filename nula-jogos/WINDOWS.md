@@ -35,7 +35,13 @@ nula-win desfazer tudo           # volta todos, do mais novo pro mais velho
 nula-win driver conferir ARQ     # confere o instalador da AMD (assinatura, INF intacto, se cobre tuas placas)
 nula-win driver depois forte     # depois de instalar: desliga tarefas AMD de fundo + aplica o nível
 nula-win rebar                   # Resizable BAR pra RX 580 (precisa ligar na BIOS também)
+nula-win msi                     # confere se a placa usa interrupção MSI (msi ligar, se não usar)
+nula-win timer                   # Windows 11: timer global de 1 ms
+nula-win fixar discord.exe --ccx 1 --prioridade abaixo   # tira programa de fundo do caminho do jogo, só enquanto ele roda
+nula-win dxvk por JOGO.exe PASTA_DXVK   # DXVK 2.6.x num jogo DX9 antigo e offline; `dxvk tirar` volta
 ```
+
+Perfis por jogo: `PERFIS.md`.
 
 O que cada nível faz:
 

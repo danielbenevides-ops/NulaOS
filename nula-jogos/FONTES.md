@@ -26,6 +26,16 @@
 - GameGPU: Vega 8 de notebook segura o LSFG até cerca de 220 fps mostrados (26 nov 2026); teste com Vega 7 (4 jul 2026).
 - lsfg-vk 2.0 (7 set 2026) e a documentação em lsfg-vk.dev: variáveis `LSFGVK_*`, Vulkan 1.2, GPU dupla ainda em andamento, precisa do Lossless Scaling comprado na Steam.
 
+## Camadas extras
+- CapFrameX, "Game Cache vs. RAM Power, Matisse vs. Renoir" (10 ago 2020): no 4650G a troca entre CCX levou ~46 ns, menos que os ~64 ns do 3950X; 2 CCX com 4 MB de L3 cada.
+- DXVK 2.7 (5 jul 2025, notas no GitHub) e GameGPU (5 jul 2025): exige VK_KHR_maintenance5 e deixou de rodar em Polaris e Vega no driver do Windows; no Linux segue com RADV.
+- GamingOnLinux (26 jun 2026): DXVK 3.0 exige Vulkan 1.4.
+- DSOGaming (13 ago 2023): GTA IV sem engasgo a 60 FPS com DXVK.
+- Engadget (14 set 2026): modo MSI não deixa a placa mais rápida; a maioria dos drivers atuais da AMD já liga.
+- PCGamingWiki (arquivo "Global Timer Resolution Requests"): o timer por processo desde o Windows 10 2004 e o teto de 64 FPS em alguns jogos; a volta do comportamento antigo só existe no Windows 11.
+- GamingOnLinux (14 jul 2025): GE-Proton 10-9 com NTSYNC via `PROTON_USE_NTSYNC=1`, precisa de `/dev/ntsync`. Proton 11.0 da Valve saiu em 7 jul 2026 com NTSYNC (comss.ru, 8 jul 2026).
+- Fórum do CachyOS (abr 2025): NTSYNC x fsync em 5 jogos; FPS quase igual, carregamento bem mais rápido no The Last of Us, fsync um pouco melhor no Indiana Jones.
+
 ## Linux
 - Kernel, GPU Power/Thermal Controls (https://docs.kernel.org/gpu/amdgpu/thermal.html): `pp_od_clk_voltage` (comandos `s`, `c`, `r`) e `amdgpu.ppfeaturemask`.
 - Mesa 26.3 (9 nov 2026): `VK_AMD_anti_lag` no RADV e melhorias pra GCN antiga. Mesa 26.3.2 saiu em 9 dez 2026.

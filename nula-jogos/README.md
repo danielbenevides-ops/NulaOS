@@ -8,7 +8,9 @@ O que dá pra tirar a mais da RX 580 e do Ryzen 5 4600G em jogos, no Windows 11 
 |---|---|---|---|
 | `windows/bin/nula-win.exe` | Ajustes de registro em 3 níveis, com diário e `desfazer` | 0 a 5% no 1% low | Estimado (não rodei no Windows) |
 | `nula-win driver` / `rebar` | Confere o instalador oficial da AMD, corta as tarefas de fundo e liga o ReBar, sem quebrar a assinatura | ReBar de −5 a +10%; o resto é menos coisa de fundo | Estimado. A conferência de assinatura foi testada num pacote assinado real |
-| `linux/nula-turbo/nula-turbo` | FSR do gamescope, geração de quadros (lsfg-vk), nula-radv e MangoHud por jogo | Ver `META-50.md` | Estimado |
+| `nula-win msi` / `timer` / `fixar` / `dxvk` | Confere e liga MSI, timer global, afinidade e prioridade por processo (estilo Process Lasso), DXVK 2.6 por jogo | Ver `META-50.md` (camadas 9 a 12) | Estimado |
+| `linux/nula-turbo/nula-turbo` | FSR do gamescope, geração de quadros (lsfg-vk), nula-radv, CCX, NTSYNC e MangoHud por jogo | Ver `META-50.md` | Estimado |
+| `PERFIS.md` | Quais camadas usar nos jogos populares em PC fraco | — | — |
 | `DRIVER-NULA.md` | Driver de 3 dez adaptado, comparado com o R-ID | — | — |
 | `META-50.md` | Camadas pra chegar a +50%, com ganho de cada uma | — | Estimado, com fonte |
 | Undervolt (Windows e Linux) | Menos tensão na RX 580 | Menos calor e watts; FPS igual ou um pouco maior | Estimado |
@@ -33,10 +35,10 @@ Guias:
 
 ## Como foi testado aqui
 
-- `nula-win`: 18 testes automáticos num registro e num agendador de tarefas de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia, corte de tarefas, ReBar, conferência de INF e catálogo). O hash de assinatura (Authenticode) bateu com o do osslsigncode num driver assinado pela Microsoft, e mudar uma linha do INF fez ele sair do catálogo, como esperado. Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
+- `nula-win`: 23 testes automáticos num registro, num agendador de tarefas e em pastas de mentira (aplicar, empilhar, desfazer, falha no meio, tabela de energia, corte de tarefas, ReBar, MSI, timer, CCX, DXVK, conferência de INF e catálogo). O hash de assinatura (Authenticode) bateu com o do osslsigncode num driver assinado pela Microsoft, e mudar uma linha do INF fez ele sair do catálogo, como esperado. Compila pra Windows (`x86_64-pc-windows-gnu`), mas o Wine do container quebrava em qualquer programa, então o `.exe` não rodou.
 - `mesa-radv-nula`: compilado, empacotado, extraído de novo e testado com 16 pipelines (0 falhas).
 - Medições de PGO: ver `FONTES.md`.
 
-`nula-win.exe`: 518.144 bytes, sha256 `2ffb9bd259f878a64ae502add188afc5e0b85fc17a8bf055d884a30a750d0298`.
+`nula-win.exe`: 578.048 bytes, sha256 `d367364938ae2873a76140ec6ffae2fdcd437a77216e1fd4c2cf1e01416ef51c`.
 
 Compilar o nula-win de novo: `cd windows/nula-win && cargo build --release --target x86_64-pc-windows-gnu`.
