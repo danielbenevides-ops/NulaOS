@@ -1,0 +1,12 @@
+== storm.txt
+12:00:11.426 ouvindo (filtro do kernel: EXEC|COMM|EXIT, confirmar 2000 ms, espera 5 s)
+12:00:41.426 medida: VmRSS 2348 kB, VmHWM 2352 kB, CPU 1.220 s em 30 s (4.0666%), acordou 54253, eventos 54468 (úteis 54412), latência média 42 µs máx 4934 µs
+== storm--sem-filtro.txt
+12:00:42.535 ouvindo (filtro do kernel: nenhum, confirmar 2000 ms, espera 5 s)
+12:01:12.535 medida: VmRSS 2340 kB, VmHWM 2340 kB, CPU 1.020 s em 30 s (3.4000%), acordou 82662, eventos 83398 (úteis 55584), latência média 34 µs máx 5079 µs
+== fork.txt
+12:01:13.644 ouvindo (filtro do kernel: EXEC|COMM|EXIT, confirmar 2000 ms, espera 5 s)
+12:01:33.644 medida: VmRSS 2340 kB, VmHWM 2340 kB, CPU 0.900 s em 20 s (4.5000%), acordou 78238, eventos 78545 (úteis 78537), latência média 35 µs máx 5794 µs
+== fork--sem-filtro.txt
+12:01:34.755 ouvindo (filtro do kernel: nenhum, confirmar 2000 ms, espera 5 s)
+12:01:54.755 medida: VmRSS 2332 kB, VmHWM 2332 kB, CPU 0.710 s em 20 s (3.5500%), acordou 152069, eventos 153215 (úteis 76607), latência média 23 µs máx 4284 µs

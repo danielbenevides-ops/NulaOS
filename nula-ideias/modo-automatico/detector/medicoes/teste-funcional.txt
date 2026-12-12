@@ -1,0 +1,19 @@
+12:02:31.469 ouvindo (filtro do kernel: EXEC|COMM|EXIT, confirmar 1500 ms, espera 2 s)
+12:02:32.471 candidato: pid 22895 Windows rapido.exe
+12:02:32.872 ignorado: pid 22895 Windows rapido.exe saiu com 401 ms (falso positivo evitado)
+12:02:33.375 candidato: pid 22897 Windows jogo.exe
+12:02:34.877 JOGO COMEÇOU: pid 22897 Windows jogo.exe
+12:02:34.877 MODO -> jogo
+12:02:36.376 JOGO TERMINOU: pid 22897 Windows jogo.exe (rodou 3001 ms)
+12:02:38.379 MODO -> normal
+12:02:39.380 candidato: pid 22899 Steam AppId=570
+12:02:40.880 JOGO COMEÇOU: pid 22899 Steam AppId=570
+12:02:40.880 MODO -> jogo
+12:02:41.884 JOGO TERMINOU: pid 22899 Steam AppId=570 (rodou 2504 ms)
+12:02:43.887 MODO -> normal
+12:02:44.896 candidato: pid 22909 Windows cyberpunk2077.exe
+12:02:46.397 JOGO COMEÇOU: pid 22909 Windows cyberpunk2077.exe
+12:02:46.397 MODO -> jogo
+12:02:46.897 JOGO TERMINOU: pid 22909 Windows cyberpunk2077.exe (rodou 2001 ms)
+12:02:48.900 MODO -> normal
+12:02:49.900 fim: 18 s, CPU 0.000 s, VmRSS 2204 kB, VmHWM 2204 kB, acordou 42, eventos 36 (úteis 34), latência média 75 µs máx 172 µs

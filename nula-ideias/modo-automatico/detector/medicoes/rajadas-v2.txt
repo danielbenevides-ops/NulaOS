@@ -1,0 +1,13 @@
+Máquina de teste: VM na nuvem, 4 vCPU, kernel 6.18, 12 dez 2026. Rajada: `while :; do /bin/true; done` por 30 s (~1.750 exec/s).
+v2 = com o pré-filtro (só lê /proc/PID/cmdline se o comm deixar dúvida).
+
+exec r1 [filtro EXEC|COMM|EXIT]  VmRSS 2176 kB, CPU 1.030 s em 30 s (3.43%), acordou 52631, eventos 52787
+exec r1 [--sem-filtro]           VmRSS 2200 kB, CPU 0.870 s em 30 s (2.90%), acordou 78633, eventos 79584 (úteis 53047)
+exec r2 [filtro EXEC|COMM|EXIT]  VmRSS 2200 kB, CPU 0.970 s em 30 s (3.23%), acordou 52951, eventos 53088
+exec r2 [--sem-filtro]           VmRSS 2204 kB, CPU 0.880 s em 30 s (2.93%), acordou 83640, eventos 84449 (úteis 56298)
+
+Varredura de /proc (o que um daemon de polling faz):
+  88 processos:  300 µs por varredura
+  388 processos: 1773 µs por varredura
+
+Não-root (nobody) abrindo o proc connector: EPERM no kernel 6.18.

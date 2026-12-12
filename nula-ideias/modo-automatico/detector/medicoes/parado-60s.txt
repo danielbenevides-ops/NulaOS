@@ -1,0 +1,3 @@
+11:59:09.920 ouvindo (filtro do kernel: EXEC|COMM|EXIT, confirmar 2000 ms, espera 5 s)
+12:00:09.921 medida: VmRSS 2332 kB, VmHWM 2332 kB, CPU 0.000 s em 60 s (0.0000%), acordou 80, eventos 101 (úteis 56), latência média 44 µs máx 505 µs
+12:00:11.420 fim: 62 s, CPU 0.000 s, VmRSS 2332 kB, VmHWM 2332 kB, acordou 100, eventos 124 (úteis 67), latência média 44 µs máx 505 µs
