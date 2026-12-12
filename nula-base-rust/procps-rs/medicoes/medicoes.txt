@@ -1,0 +1,37 @@
+nula-procps 0.1.0 x procps-ng 4.0.4 (Ubuntu 24.04), VM de nuvem, 124 processos (fixture de teste rodando)
+Perfil Nula: opt3, LTO fat, cgu=1, panic=abort, x86-64-v3. hyperfine -N -w 20 -r 300.
+Data: 2026-12-12
+
+Tempo (média):
+| Command | Mean [ms] | Min [ms] | Max [ms] | Relative |
+|:---|---:|---:|---:|---:|
+| `/usr/bin/pgrep sleep` | 5.3 ± 0.8 | 3.8 | 10.5 | 3.80 ± 0.80 |
+| `/tmp/rsbin/pgrep sleep` | 2.9 ± 0.5 | 2.1 | 5.4 | 2.08 ± 0.45 |
+| `/usr/bin/pgrep -f -l "sleep 1000"` | 5.4 ± 0.8 | 4.0 | 9.1 | 3.84 ± 0.76 |
+| `/tmp/rsbin/pgrep -f -l "sleep 1000"` | 3.5 ± 0.7 | 2.5 | 9.0 | 2.49 ± 0.58 |
+| `/usr/bin/pgrep -u root -c .` | 5.5 ± 0.8 | 4.0 | 9.6 | 3.92 ± 0.77 |
+| `/tmp/rsbin/pgrep -u root -c .` | 2.9 ± 0.5 | 2.1 | 5.1 | 2.08 ± 0.43 |
+| `/usr/bin/free` | 1.8 ± 0.3 | 1.2 | 4.4 | 1.28 ± 0.29 |
+| `/tmp/rsbin/free` | 1.5 ± 0.2 | 1.1 | 3.4 | 1.08 ± 0.23 |
+| `/usr/bin/free -h -w -t` | 1.7 ± 0.3 | 1.2 | 3.6 | 1.25 ± 0.30 |
+| `/tmp/rsbin/free -h -w -t` | 1.5 ± 0.2 | 1.0 | 2.8 | 1.06 ± 0.21 |
+| `/usr/bin/uptime` | 1.7 ± 0.2 | 1.3 | 2.7 | 1.19 ± 0.20 |
+| `/tmp/rsbin/uptime` | 1.4 ± 0.2 | 1.1 | 2.4 | 1.03 ± 0.19 |
+| `/usr/bin/uptime -p` | 1.7 ± 0.4 | 1.2 | 4.5 | 1.22 ± 0.31 |
+| `/tmp/rsbin/uptime -p` | 1.4 ± 0.2 | 1.0 | 3.2 | 1.00 |
+
+Pico de memória (ru_maxrss, menor de 5 rodadas):
+pgrep sleep          C=3552 KB  Rust=2296 KB
+pgrep -f -l sleep    C=3540 KB  Rust=2580 KB
+free                 C=2936 KB  Rust=2180 KB
+free -h -w -t        C=2812 KB  Rust=2184 KB
+uptime               C=3092 KB  Rust=2172 KB
+uptime -p            C=2888 KB  Rust=2320 KB
+
+Tamanho: nula-procps (um binário só para pgrep, free e uptime) = 454496 bytes.
+C: pgrep 35296 + free 27008 + uptime 14720 bytes, mais a libproc2 (203400 bytes), que puxa a libsystemd.
+
+Igualdade com o C (stdout, stderr e código de saída):
+- pgrep: 1950 de 1952 casos em LC_ALL=C e em C.UTF-8 (diferem só -V e --versio, de propósito).
+- free e uptime: 3443 de 3444 casos com /proc/meminfo, /proc/uptime e /proc/loadavg falsos
+  (120 meminfo aleatórios x 26 conjuntos de opções, erros, 21 uptimes x 4 cargas). Difere só -V.

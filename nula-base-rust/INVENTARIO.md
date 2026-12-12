@@ -21,7 +21,7 @@ que preste; **dados** = não é código.
 | findutils | 4.10.0 | 552 | opt-in | uutils findutils 0.11 | quase | -cnewer errado, xargs -t imprime o ambiente todo |
 | sed | 4.10 | 340 | imaturo | uutils sed 0.3 | não | `{s/a/b/}` sem `;`, `\b`, backref no locale C |
 | diffutils | 3.12 | 452 | imaturo | uutils diffutils 0.6 | não | sem -r/-w/-b/-i/-B; 170x mais lento |
-| procps-ng | 4.0.6 | 1800 | imaturo | uutils procps 0.0.1 | não | só pwdx serve |
+| procps-ng | 4.0.6 | 1800 | opt-in (só pgrep, free, uptime) | **nula-procps** (nosso, `procps-rs/`); resto: uutils procps 0.0.1, imaturo | pgrep/free/uptime: sim | iguais ao C 4.0.4 nos testes; pgrep 1,5 a 1,9x mais rápido; pkill/pidwait/ps/top/kill etc. ficam em C |
 | util-linux | 2.41.4 | 3439 | opt-in (só dmesg) | **nula-dmesg** (nosso, `dmesg-rs/`); resto: uutils util-linux 0.0.1, imaturo | dmesg: sim, só leitura | dmesg igual ao C 2.39 nos testes, 3 a 5x mais rápido em log grande; mount/agetty/fdisk etc. ficam em C |
 | bash | 5.3 | 1900 | imaturo | brush 0.5 | não | 2698/3583 testes, 2,8x mais lento |
 | dash (/bin/sh) | 0.5.12 | 187 | C | nenhum | — | brush 8x mais lento que dash em laço |
