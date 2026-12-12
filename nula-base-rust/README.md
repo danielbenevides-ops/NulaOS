@@ -6,10 +6,13 @@ Trocar o base-system do Void por Rust, peça por peça.
 - `runit-rs/`: o **nula-runit**, nosso runit em Rust (runit, runit-init, runsvdir, runsv, sv,
   chpst, svlogd, utmpset, runsvchdir + halt, pause, vlogger do void-runit). Testes, medições
   e os .xbps.
+- `base-rs/`: **which, gzip, ping e acpid** escritos por nós em Rust, com testes contra o C,
+  medições e .xbps.
+- `perfil/nula-env.sh`: o perfil Nula com `-ffat-lto-objects` no CFLAGS.
 - `substitutos/`: substitutos em Rust que já existem (uutils grep/findutils/sed/diffutils/procps,
   libbzip2-rs, rustls-libssl, brush), testados e medidos; os maduros viraram .xbps opt-in.
 
 Nada aqui foi testado num Void de verdade ainda (o mirror do Void é bloqueado neste ambiente).
 
 Achado do perfil Nula: `-flto=auto` no CFLAGS quebra o link de crates com C (ex.: onig no grep)
-com rust-lld; precisa de `-ffat-lto-objects` no nula-env.sh (não mudei o perfil).
+com rust-lld; resolvido com `-ffat-lto-objects` no nula-env.sh deste branch (testado com um crate que usa zstd).

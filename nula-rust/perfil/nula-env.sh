@@ -8,6 +8,8 @@ export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_PROFILE_RELEASE_PANIC=abort
 export CARGO_PROFILE_RELEASE_DEBUG=false
 export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=${NULA_NIVEL}"
-export CFLAGS="-O2 -pipe -march=${NULA_NIVEL} -mtune=generic -flto=auto ${CFLAGS:-}"
+# -ffat-lto-objects: os .o levam código de máquina junto do bytecode LTO, assim crates Rust
+# que compilam C (zstd-sys, libz-sys, ring...) linkam mesmo quando o rustc não faz LTO do lado C.
+export CFLAGS="-O2 -pipe -march=${NULA_NIVEL} -mtune=generic -flto=auto -ffat-lto-objects ${CFLAGS:-}"
 export CXXFLAGS="$CFLAGS"
 export LDFLAGS="-Wl,-O1,--as-needed -flto=auto ${LDFLAGS:-}"

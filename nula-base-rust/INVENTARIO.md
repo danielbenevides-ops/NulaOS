@@ -28,21 +28,21 @@ que preste; **dados** = não é código.
 | gawk | 5.4.2 | 1736 | C | nenhum (frawk não é compatível) | — | |
 | less | 710 | 309 | C | minus/ov não são drop-in | — | |
 | tar | 1.35 | 720 | C | nenhum maduro | — | |
-| gzip | 1.15 | 244 | C | nenhum CLI drop-in | — | dá pra fazer um sobre zlib-rs (próximo candidato) |
+| gzip | 1.15 | 244 | **opt-in (novo)** | nula-gzip (nosso, sobre zlib-rs) | sim nos testes | 1,8x a 4x mais rápido; -6 sai 2,9% maior; ver base-rs/ |
 | file | 5.46 | 63 | C | nenhum (libmagic) | — | |
-| which | 2.25 | 224 | C | — | — | pequeno: candidato a escrever o nosso |
+| which | 2.25 | 224 | **opt-in (novo)** | nula-which (nosso) | sim nos testes | ver base-rs/ |
 | shadow | 4.8.1 | 2419 | C | nenhum | — | mexe em senha: alto risco |
 | openssh | 10.6p2 | 2101 | C | nenhum (russh é biblioteca) | — | segurança: não trocar |
 | dhcpcd | 10.5.3 | 514 | C | nenhum maduro | — | |
 | iproute2 | 7.1.0 | 3033 | C | nenhum | — | |
-| iputils (ping) | 20250605 | 121 | C | — | — | pequeno: candidato |
+| iputils (ping) | 20250605 | 121 | **Rust (novo)** | nula-ping (nosso) | sim nos testes | entra via alternatives; ping6 aponta pro mesmo |
 | traceroute | 2.1.6 | 158 | C | trippy não é drop-in | — | |
 | iw | 6.17 | 324 | C | nenhum | — | |
 | wpa_supplicant | 2.12.2 | 3767 | C | nenhum; rustls-libssl não carrega (18 símbolos faltando) | — | |
 | ethtool | 7.1 | 734 | C | nenhum | — | |
 | kmod | 34.2 | 253 | C | nenhum maduro | — | boot depende dele |
 | eudev | 3.2.14 | 10854 | C | nenhum | — | boot depende dele |
-| acpid | 2.0.34 | 125 | C | — | — | pequeno: candidato |
+| acpid | 2.0.34 | 125 | **Rust (novo)** | nula-acpid (nosso) | sim nos testes | serviço nula-acpid; desligar o acpid antes |
 | kbd | 2.9.0 | 1300 | C | nenhum | — | |
 | e2fsprogs | 1.47.2 | 1504 | C | nenhum | — | sistema de arquivos: alto risco |
 | btrfs-progs | 6.11 | 4953 | C | nenhum | — | idem |
@@ -63,4 +63,4 @@ que preste; **dados** = não é código.
 - Em Rust no NulaOS: coreutils, xbps, sudo e agora **runit + halt/pause/vlogger** (+ zlib e bzip2 opt-in).
 - Opt-in pronto: grep, findutils, libbz2.
 - O resto ou não tem substituto, ou é imaturo, ou é arriscado demais (senha, SSH, disco, boot).
-- Próximos candidatos pequenos pra escrevermos: which, gzip (sobre zlib-rs), ping, acpid, seedrng.
+- Novos (base-rs/): which, gzip, ping, acpid. seedrng fica em C por enquanto (cripto).
