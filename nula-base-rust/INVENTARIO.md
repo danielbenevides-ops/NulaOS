@@ -49,7 +49,7 @@ que preste; **dados** = não é código.
 | xfsprogs | 6.19.0 | 2996 | C | nenhum | — | idem |
 | f2fs-tools | 1.17.0 | 583 | C | nenhum | — | idem |
 | dosfstools | 4.2 | 232 | C | nenhum maduro | — | idem |
-| pciutils | 3.14.0 | 182 | C | nenhum maduro | — | |
+| pciutils | 3.14.0 | 182 | opt-in (só lspci) | **nula-lspci** (nosso, `pci-rs/`) | sim, menos `-H`, `-q/-Q` e acesso por porta de I/O | igual ao C nos testes; setpci e update-pciids continuam em C |
 | usbutils | 019 | 321 | C | nenhum maduro | — | |
 | nvi | 1.81.6 | 637 | C | nenhum vi compatível | — | |
 | mdocml (man) | 1.14.6 | 1388 | C | nenhum | — | |

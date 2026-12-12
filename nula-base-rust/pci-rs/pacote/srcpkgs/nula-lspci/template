@@ -1,0 +1,27 @@
+# Template file for 'nula-lspci'
+#
+# OPT-IN: não troca o lspci do sistema. Ative com NULA_LSPCI=1 (files/nula-lspci.sh).
+# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+pkgname=nula-lspci
+version=0.1.0
+revision=1
+build_style=cargo
+depends="hwids"
+short_desc="NulaOS: lspci (compatível com pciutils 3.14) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later"
+homepage="https://localhost/nulaos"
+
+# O código fica em pci-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma cópia
+# de pci-rs/ em srcpkgs/nula-lspci/files/pci-rs. flate2 (com zlib-rs) vem pelo cargo.
+do_fetch() {
+	local r=${FILESDIR}/pci-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-lspci ${wrksrc}/
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/lspci 755 usr/lib/nula/pciutils/bin
+	vinstall ${FILESDIR}/nula-lspci.sh 644 etc/profile.d
+}
