@@ -22,7 +22,7 @@ OVMF_CODE=${OVMF_CODE:-$(ls /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/edk2/
 OVMF_VARS=${OVMF_VARS:-$(ls /usr/share/edk2/x64/OVMF_VARS.4m.fd /usr/share/edk2/x64/OVMF_VARS.fd /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/edk2-ovmf/x64/OVMF_VARS.fd 2>/dev/null | head -1)}
 [ -n "$OVMF_CODE" ] && [ -n "$OVMF_VARS" ] || { echo "falta o OVMF (OVMF_CODE/OVMF_VARS)" >&2; exit 1; }
 ACEL=tcg; [ -w /dev/kvm ] && ACEL=kvm
-# sem KVM, o -cpu $CPU derrubou o qemu 8.2 (segfault) no boot pelo GRUB
+# sem KVM, o -cpu max derrubou o qemu 8.2 (segfault) no boot pelo GRUB
 CPU=qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt; [ $ACEL = kvm ] && CPU=host
 MEM=${MEM:-4096}
 echo "acelerador: $ACEL, OVMF: $OVMF_CODE"
