@@ -1,13 +1,18 @@
-CONSTRUIR: FALHOU (rc=1) — ISO não gerada
-Ambiente: chroot do Void (glibc), SERIAL=1, MIRROR=http://127.0.0.1:8080 (relay local -> repo-default)
-Causa: construir.sh parou na checagem de pacotes essenciais:
-  ERRO: faltam pacotes essenciais: steam libgcc-32bit libstdc++-32bit libdrm-32bit libglvnd-32bit mesa-dri-32bit mesa-vulkan-radeon-32bit
-Diagnóstico: os repositórios current/nonfree, current/multilib e current/multilib/nonfree
-  são aceitos pelo xbps (-S --repository=...), mas o xbps marca o repo como "removed" e não
-  sincroniza o índice (só current/ entra em /var/db/xbps). Os nomes existem nos índices
-  (buscados direto: xbps-fetch baixa current/multilib/x86_64-repodata, 729 KB; indexado
-  localmente tem 32bit). Não é nome errado em pacotes.txt; é o caminho de sync no ambiente de teste.
-  (Relay: corrigido o header Content-Length vazio, não resolveu.)
+CONSTRUIR (commit 68308b1): FALHOU no passo do mklive — ISO não gerada
+Ambiente: chroot Void, SERIAL=1, MIRROR=http://127.0.0.1:8080 (relay local -> repo-default)
+
+OK:
+- nula-base/acervo/nula-gamer/nula-tune/nula-volta empacotados e indexados
+- checagem de pacotes passou (só waybar fora, e os 32 bits/steam como segundo estágio)
+- multilib/nonfree/nonfree sem sync: avisados e seguidos, como previsto
+
+FALHA:
+- [1/12] sync: repo-default https falha com "Certificate verification failed ... Egress Gateway CA"
+  (mklive usa os repos https padrão além dos meus); só avisa, não para.
+- [install] mklive parou em: memtest86+-9.10_1: configuring ... -> "Failed to install required software"
+  Causa não confirmada. O post-install do memtest86+ roda grub-mkconfig em ROOTDIR se /boot/grub existe;
+  suspeito de grub-probe/grub-mkconfig falhando no ambiente do chroot (sem log do mklive: a pasta de build foi removida).
 Não testado: testar-vm.sh (depende da ISO).
-Próximo passo sugerido: rodar o construir num Void com acesso direto a repo-default (sem relay)
-  ou no host com xbps 0.60+ e mirror completo.
+
+Próximo passo: rodar com o mklive em -K (manter builddir) pra pegar o erro do grub-mkconfig,
+ou gerar no Void real (sem chroot) onde grub-probe enxerga os dispositivos.
