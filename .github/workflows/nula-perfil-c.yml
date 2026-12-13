@@ -27,7 +27,7 @@ jobs:
         env:
           PACOTES: ${{ inputs.pacotes }}
         run: |
-          echo "matriz=$(printf '%s\n' $PACOTES | grep -E '^[A-Za-z0-9._+-]+$' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "matriz=$(printf '%s\n' $PACOTES | grep -E '^[A-Za-z0-9._+-]+(@base)?$' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
   pacote:
     needs: preparar
     name: ${{ matrix.pacote }}
@@ -57,6 +57,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perfil-c-${{ matrix.pacote }}
+          name: perfil-c-${{ matrix.pacote }}-${{ github.run_id }}
           path: /tmp/nula-c/saida
           retention-days: 30

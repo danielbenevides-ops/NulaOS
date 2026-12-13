@@ -5,8 +5,11 @@
 # variantes, treina o PGO, roda os testes do template e mede (bench.py).
 set -uo pipefail
 PKG=${1:?pacote}; REPS=${2:-5}
+# "bash@base": em vez da bateria inteira, mede o PGO sem -march (x86-64 genérico, o que
+# poderia ir na ISO) contra o padrão e o clang-v3-pgo
+EXTRA=; case "$PKG" in *@*) EXTRA=${PKG#*@}; PKG=${PKG%@*};; esac
 CI=$(cd "$(dirname "$0")" && pwd); PC=$(dirname "$CI")
-W=/tmp/nula-c; S=$W/saida/$PKG; VP=$W/vp
+W=/tmp/nula-c; S=$W/saida/$PKG${EXTRA:+-$EXTRA}; VP=$W/vp
 mkdir -p "$S/logs" "$S/xbps" "$W/raiz"
 exec > >(tee -a "$S/logs/rodar.log") 2>&1
 g() { echo "::group::$*"; }; ge() { echo "::endgroup::"; }
@@ -102,7 +105,25 @@ treinar() { # treinar <variante-gen> <clang|gcc> <destino: .profdata ou pasta de
 }
 
 BASE=('NULA_C=')
-if [ "$MODO" = bench ]; then
+if [ "$MODO" = bench ] && [ "$EXTRA" = base ]; then
+	variante padrao 0 "${BASE[@]}"
+	if variante gcc-base-gen 0 NULA_C=gcc NULA_C_NIVEL=x86-64 NULA_C_LTO=auto NULA_C_PGO=gen \
+		&& treinar gcc-base-gen gcc "hostdir/nula-pgo/gcc-$PKG-base"; then
+		variante gcc-base-pgo 1 NULA_C=gcc NULA_C_NIVEL=x86-64 NULA_C_LTO=auto NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/gcc-$PKG-base
+	fi
+	if variante clang-base-gen 0 NULA_C=clang NULA_C_NIVEL=x86-64 NULA_C_LTO=thin NULA_C_PGO=gen \
+		&& treinar clang-base-gen clang "hostdir/nula-pgo/$PKG-base.profdata"; then
+		variante clang-base-pgo 1 NULA_C=clang NULA_C_NIVEL=x86-64 NULA_C_LTO=thin NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/$PKG-base.profdata
+	fi
+	if variante clang-v3-gen 0 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin NULA_C_PGO=gen && [ $V3_OK = 1 ] \
+		&& treinar clang-v3-gen clang "hostdir/nula-pgo/$PKG-v3.profdata"; then
+		variante clang-v3-pgo 0 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/$PKG-v3.profdata
+	fi
+	rm -rf "$S/xbps"/*-gen "$W/raiz"/*-gen
+	g "bench"
+	python3 -I "$CI/bench.py" "$PKG" "$W/raiz" "$S" "$REPS" "$W/dados" || echo "bench falhou rc=$?"
+	ge
+elif [ "$MODO" = bench ]; then
 	variante padrao 1 "${BASE[@]}"
 	variante gcc-v3 0 NULA_C=gcc NULA_C_NIVEL=x86-64-v3
 	if variante gcc-v3-gen 0 NULA_C=gcc NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=auto NULA_C_PGO=gen && [ $V3_OK = 1 ] \
@@ -122,7 +143,7 @@ if [ "$MODO" = bench ]; then
 	else
 		variante clang-znver2 0 NULA_C=clang NULA_C_NIVEL=znver2 NULA_C_LTO=thin
 	fi
-	rm -rf "$S/xbps"/*-gen
+	rm -rf "$S/xbps"/*-gen "$W/raiz"/*-gen
 	g "bench"
 	python3 -I "$CI/bench.py" "$PKG" "$W/raiz" "$S" "$REPS" "$W/dados" || echo "bench falhou rc=$?"
 	ge

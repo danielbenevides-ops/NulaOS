@@ -8,14 +8,14 @@ os.makedirs(DADOS, exist_ok=True)
 cpu = open(os.path.join(SAIDA, 'cpu.txt')).read()
 zen2 = 'znver2 roda aqui: 1' in cpu
 v3 = 'x86-64-v3 roda aqui: 1' in cpu
-ordem = ['padrao', 'gcc-v3', 'gcc-v3-pgo', 'clang-v3', 'clang-v3-pgo', 'clang-znver2-pgo', 'clang-znver2']
+ordem = ['padrao', 'gcc-base-pgo', 'clang-base-pgo', 'gcc-v3', 'gcc-v3-pgo', 'clang-v3', 'clang-v3-pgo', 'clang-znver2-pgo', 'clang-znver2']
 VARS = []
 for v in ordem:
     if not os.path.isdir(os.path.join(RAIZES, v, 'usr')):
         continue
     if 'znver2' in v and not zen2:
         continue
-    if v != 'padrao' and not v3:
+    if ('v3' in v or 'znver2' in v) and not v3:
         continue
     VARS.append(v)
 print('variantes medidas:', VARS, flush=True)
