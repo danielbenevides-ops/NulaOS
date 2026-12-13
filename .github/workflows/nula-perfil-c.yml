@@ -1,0 +1,62 @@
+# NulaOS: perfil C Nula (Clang + ThinLTO + -O3 + -march + PGO) contra o template
+# padrão do Void, pacote por pacote, compilado com o xbps-src e medido na mesma
+# máquina. Só roda na mão (Run workflow). Não publica nada: resultados e .xbps
+# saem como artefato do run (só quem tem acesso ao repo baixa).
+# Scripts: nula-rust/perfil/pacotes-c/ (branch nula-perfil-c).
+name: nula-perfil-c
+on:
+  workflow_dispatch:
+    inputs:
+      pacotes:
+        description: "Pacotes do void-packages, separados por espaço"
+        type: string
+        default: "zstd xz bash openssl SDL2 pipewire"
+      reps:
+        description: "Repetições do bench (mediana)"
+        type: string
+        default: "7"
+permissions:
+  contents: read
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      matriz: ${{ steps.m.outputs.matriz }}
+    steps:
+      - id: m
+        env:
+          PACOTES: ${{ inputs.pacotes }}
+        run: |
+          echo "matriz=$(printf '%s\n' $PACOTES | grep -E '^[A-Za-z0-9._+-]+$' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+  pacote:
+    needs: preparar
+    name: ${{ matrix.pacote }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pacote: ${{ fromJSON(needs.preparar.outputs.matriz) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    container:
+      image: ghcr.io/void-linux/void-glibc-full:latest
+      options: --privileged
+      volumes:
+        - /dev:/dev
+    steps:
+      - name: ferramentas
+        run: |
+          xbps-install -Syu xbps
+          xbps-install -yu
+          xbps-install -y bash git sudo curl python3 llvm tar zstd xz util-linux coreutils findutils
+      - uses: actions/checkout@v4
+      - name: compilar e medir
+        env:
+          PACOTE: ${{ matrix.pacote }}
+          REPS: ${{ inputs.reps }}
+        run: bash nula-rust/perfil/pacotes-c/ci/rodar-pacote.sh "$PACOTE" "$REPS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perfil-c-${{ matrix.pacote }}
+          path: /tmp/nula-c/saida
+          retention-days: 30
