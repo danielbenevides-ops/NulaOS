@@ -2,6 +2,7 @@
 # Monta nula-which, nula-gzip, nula-ping e nula-acpid (.xbps, x86_64) a partir dos binários
 # já compilados com o perfil Nula. Mesmo resultado do do_install dos templates, sem xbps-src.
 # Uso: bash pacote/fazer_xbps.sh CAMINHO_DO_XBPS_CREATE PASTA_DOS_BINARIOS
+# O nula-acpid agora sai do pacote/fazer_xbps_acpid.sh (0.2.0, perfil enxuto); a parte dele aqui é a 0.1.0 antiga.
 # (a pasta compartilhada é noexec: copie o xbps-create pra fora dela e dê chmod +x)
 set -eu
 XC=${1:?caminho do xbps-create}; BIN=${2:?pasta com which, gzip, ping, acpid, acpi_listen}

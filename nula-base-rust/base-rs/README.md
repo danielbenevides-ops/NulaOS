@@ -12,6 +12,11 @@ só (`Cargo.toml`). Licença BSD-2-Clause. Nada aqui foi testado num Void de ver
 
 Escolhas:
 - regex POSIX do acpid com `regex-lite` (498 KB em vez de 1,4 MB com o `regex`).
+- nula-acpid 0.2.0 (13/12) é compilado com o perfil enxuto (`../perfil/nula-enxuto.sh`): a std é
+  recompilada junto, com opt "s" e panic=immediate-abort. O binário caiu de 498 KB pra 158 KB, não
+  depende mais da libgcc_s, e o serviço parado usa **1680 KB de RSS contra 2040 KB do acpid em C**
+  (PSS 398 contra 404 KB; a 0.1.0 usava 2280/834). Tempo igual (o custo é o fork+exec da ação).
+  Os dois testes (FIFO e input) saem iguais à versão anterior e ao C.
 - gzip usa o deflate do zlib-rs embutido (sem libz). `-1` usa o nível 2 do zlib-rs, que no
   zlib-rs comprime mais e é rápido; o cabeçalho continua dizendo "mais rápido" como o GNU.
 - ping tenta socket ICMP sem privilégio (dgram) e cai pro raw; o pacote dá `cap_net_raw` no

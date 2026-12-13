@@ -28,3 +28,15 @@ ping (namespace só com loopback)
 acpid (eventos por FIFO, regra que roda um comando)
   RSS parado      C 2 040 KB (PSS 395)   Rust 2 280 KB (PSS 834)
   500 eventos     C 615 ms               Rust 637 ms  (o custo é o fork+exec da ação)
+
+--- 13/12: nula-acpid 0.2.0 com o perfil enxuto (perfil/nula-enxuto.sh) ---
+Mesma VM, testes/bench_acpid.sh 5 vezes cada (taskset -c 1), acpid 2.0.34 do Ubuntu como C.
+                 RSS parado   PSS     500 eventos   RSS depois
+  C              2040 KB      404 KB  541–581 ms    2040 KB
+  Rust 0.1.0     2280 KB      834 KB  508–637 ms    2416 KB   (opt 3, std pronta, liga na libgcc_s)
+  Rust opt "s"   2268 KB      758 KB  514–527 ms    2340 KB   (só trocar o opt-level quase não muda)
+  Rust 0.2.0     1676 KB      394 KB  563–594 ms    1752 KB   (std recompilada, opt "s", immediate-abort)
+Binário: acpid 497 672 → 157 984 bytes; acpi_listen 315 800 → 35 208 bytes. Sem libgcc_s.so.1.
+De onde vinha a RAM (smaps): o código do próprio binário ficava quase todo residente (392 KB)
+e a libgcc_s somava 64 KB. Com a std recompilada sobram 140 KB do binário e nada da libgcc_s.
+teste_acpid.sh: igual ao C (só o pid nas linhas "rule from" muda); teste_acpid_input.sh: igual à 0.1.0.
