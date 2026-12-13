@@ -1,0 +1,58 @@
+# Medições do nula-e2fs 0.1.0 (13/12/2026)
+
+Máquina: VM x86_64, 4 núcleos, kernel 6.18. Tudo preso no núcleo 3 (taskset -c 3).
+Tempo: hyperfine -N -w 20 -r 300 (média ± desvio). RAM: ru_maxrss (KB) em 40 rodadas,
+menor/mediana/maior, medido pelo testes/maxrss.c. Saída em /dev/null.
+C = e2fsprogs 1.47.2 compilado do fonte oficial com os configure_args do Void (bibliotecas
+compartilhadas libe2p/libcom_err/libext2fs/libblkid). Rust = nula-e2fs estático, perfil Nula +
+enxuto, opt 3 (bash build.sh). Imagens e árvores de teste: testes/fixtures.py, dentro do
+testes/ns.sh. Comando: bash testes/ns.sh python3 -I testes/medir.py FERRAMENTA 'args'...
+
+## Final (binário de 852.704 bytes, sha256 6820237a...)
+| lsattr /tmp/e2-mnt/ext4/t/a.txt | C 1.01 ± 0.05 ms | Rust 0.76 ± 0.17 ms | 1.33x | RSS C 2156/2164/2164 KB | Rust 488/564/632 KB |
+| lsattr /tmp/e2-mnt/ext4/t | C 1.06 ± 0.10 ms | Rust 0.85 ± 0.06 ms | 1.25x | RSS C 2144/2156/2156 KB | Rust 624/696/720 KB |
+| lsattr -R /tmp/e2-mnt/ext4/t | C 2.80 ± 0.09 ms | Rust 2.42 ± 0.05 ms | 1.15x | RSS C 2404/2412/2412 KB | Rust 880/952/992 KB |
+| lsattr -Ralvp /tmp/e2-mnt/ext4/t | C 4.29 ± 0.15 ms | Rust 3.94 ± 0.13 ms | 1.09x | RSS C 2404/2412/2412 KB | Rust 864/954/992 KB |
+| chattr +d /tmp/e2-mnt/ext4/t/a.txt | C 1.14 ± 0.12 ms | Rust 0.79 ± 0.09 ms | 1.43x | RSS C 2020/2024/2028 KB | Rust 488/568/632 KB |
+| chattr -R +d /tmp/e2-mnt/ext4/t/muitos | C 3.13 ± 0.12 ms | Rust 2.95 ± 0.14 ms | 1.06x | RSS C 2148/2156/2156 KB | Rust 488/568/632 KB |
+| chattr -Rf =d /tmp/e2-mnt/ext4/t/fundo | C 1.41 ± 0.07 ms | Rust 1.15 ± 0.04 ms | 1.23x | RSS C 2272/2284/2284 KB | Rust 744/822/884 KB |
+| filefrag /tmp/e2-mnt/ext4/t/a.txt | C 0.94 ± 0.12 ms | Rust 0.77 ± 0.07 ms | 1.23x | RSS C 1708/1772/1772 KB | Rust 488/568/632 KB |
+| filefrag -v /tmp/e2-mnt/ext4/t/esparso | C 1.06 ± 0.04 ms | Rust 0.92 ± 0.04 ms | 1.16x | RSS C 1768/1772/1836 KB | Rust 488/564/632 KB |
+| filefrag -e /tmp/e2-mnt/ext4/t/esparso | C 1.07 ± 0.08 ms | Rust 0.98 ± 0.06 ms | 1.10x | RSS C 1764/1772/1772 KB | Rust 488/564/632 KB |
+| filefrag /tmp/e2-mnt/ext4/t/grande /tmp/e2-mnt/ext4/t/frag_a /tmp/e2-mnt/ext4/t/frag_b /tmp/e2-mnt/ext2/t/indireto | C 0.99 ± 0.15 ms | Rust 0.83 ± 0.06 ms | 1.19x | RSS C 1768/1772/1836 KB | Rust 488/572/632 KB |
+| filefrag -Bv /tmp/e2-mnt/ext2/t/ind_a | C 0.92 ± 0.09 ms | Rust 0.79 ± 0.03 ms | 1.16x | RSS C 1768/1772/1836 KB | Rust 488/564/632 KB |
+| filefrag -B /tmp/e2-mnt/ext4/t/buraco_fim | C 1.30 ± 0.14 ms | Rust 1.17 ± 0.07 ms | 1.11x | RSS C 1708/1772/1772 KB | Rust 488/568/632 KB |
+| e2label /tmp/e2-img/rot/ext4.img | C 1.49 ± 0.06 ms | Rust 0.89 ± 0.06 ms | 1.67x | RSS C 2796/2856/2928 KB | Rust 488/564/628 KB |
+| e2label /tmp/e2-img/rot/64bit.img | C 1.50 ± 0.07 ms | Rust 0.89 ± 0.07 ms | 1.69x | RSS C 2796/2852/2948 KB | Rust 488/564/632 KB |
+| e2label /tmp/e2-img/rot/magic.img | C 1.82 ± 0.06 ms | Rust 2.71 ± 0.33 ms | 0.67x | RSS C 2824/2978/3080 KB | Rust 2800/2838/2984 KB |
+| e2label /tmp/e2-img/ext4.img | C 1.44 ± 0.06 ms | Rust 2.21 ± 0.06 ms | 0.65x | RSS C 2788/2856/2932 KB | Rust 2744/2846/2900 KB |
+
+Notas:
+- Nas pastas: /tmp/e2-mnt/ext4/t tem 46 entradas (-R: ~700, com uma pasta de 600 arquivos e 40
+  níveis); "muitos" = pasta com 600 arquivos; "esparso" = 400 extents; "buraco_fim" = 10 MB
+  esparso, 4 KB de dados (o -B faz 2560 FIBMAP); "ind_a" = ext2 1k, 300 blocos fragmentados.
+- e2label magic.img (superbloco com defeito) e ext4.img (imagem montada no namespace): o Rust
+  passa pro C, então paga um exec a mais (+0,7 a +0,9 ms) e a RAM fica igual à do C.
+
+## Escolhas de compilação (mesmos casos, 200 rodadas; "C" aqui = nula-e2fs estático opt 3)
+
+estático opt 3 contra dinâmico opt 3 (binário de 113.792 bytes, só libc.so.6):
+| lsattr a.txt | estático 0.87 ms | dinâmico 0.90 ms | RSS 564 contra 1548 KB |
+| lsattr -R t | estático 2.48 ms | dinâmico 2.56 ms | RSS 948 contra 1932 KB |
+| filefrag -v esparso | estático 0.90 ms | dinâmico 1.02 ms | RSS 564 contra 1548 KB |
+→ estático: ~1 MB a menos de RAM e até 12% mais rápido.
+
+estático opt 3 contra estático opt "s" (823.072 bytes):
+| lsattr -R t | 2.40 contra 2.45 ms | RSS 878 contra 852 KB |
+| lsattr -Ralvp t | 4.06 contra 4.01 ms | RSS 948 contra 854 KB |
+| filefrag -v esparso | 0.91 contra 0.93 ms | RSS 564 contra 592 KB |
+| filefrag -B buraco_fim | 1.17 contra 1.20 ms | RSS 564 contra 592 KB |
+| chattr -R +d muitos | 3.04 contra 3.12 ms | RSS 564 contra 592 KB |
+→ empate na RAM, "s" 1 a 3% mais lento e só 30 KB menor: fica opt 3.
+
+## Decisão
+- lsattr, chattr, filefrag: mais rápidos (1,06x a 1,43x) e 1,2 a 1,9 MB a menos de RAM em todos
+  os casos → ligados.
+- e2label: 1,67x mais rápido e −2,3 MB numa imagem em arquivo, mas no uso comum (e2label
+  /dev/sdXN, ou fs montado) ele SEMPRE passa pro C e fica ~0,7 ms mais lento. Fica no binário,
+  **sem link** (como o sysctl do nula-procps). Quem quiser: `nula-e2fs e2label imagem.img`.

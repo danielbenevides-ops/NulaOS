@@ -22,7 +22,7 @@ que preste; **dados** = não é código.
 | sed | 4.10 | 340 | imaturo | uutils sed 0.3 | não | `{s/a/b/}` sem `;`, `\b`, backref no locale C |
 | diffutils | 3.12 | 452 | imaturo | uutils diffutils 0.6 | não | sem -r/-w/-b/-i/-B; 170x mais lento |
 | procps-ng | 4.0.6 | 1800 | opt-in (pgrep, pkill, pidwait, pidof, pmap, ps, vmstat, w, free, uptime, pwdx) | **nula-procps 0.5.0** (nosso, `procps-rs/`, perfil enxuto + binários pequenos nula-free/nula-uptime/nula-pwdx), comparado com o 4.0.6 compilado como no Void | sim nas 11 ligadas | pgrep e pkill 2,8x mais rápidos, ps -ef 2x e −2,6 MB, w 25% e −0,57 MB, free/uptime/pwdx −160 a −310 KB; sysctl no binário mas sem link (+40 KB de RAM); kill vem do util-linux; slabtop/tload/top/watch ficam em C |
-| util-linux | 2.41.4 | 3439 | opt-in (dmesg, mountpoint + 16) | **nula-dmesg/nula-mountpoint** (`dmesg-rs/`) e **nula-utillinux 0.1.0** (`utillinux-rs/`: getopt, rev, namei, whereis, findmnt, column, setsid, flock, look, taskset, ionice, renice, chrt, uuidparse, mcookie, cal) | sim nas 18, opções raras passam pro C | iguais ao C 2.39 (e ao 2.41 em chrt, uuidparse, cal); todas mais rápidas e 0,6 a 2 MB a menos; findmnt 5x em tabela grande; lsblk, lsns, lslocks, mount, agetty, fdisk etc. ficam em C |
+| util-linux | 2.41.4 | 3439 | opt-in (dmesg, mountpoint + 23) | **nula-dmesg/nula-mountpoint** (`dmesg-rs/`) e **nula-utillinux 0.2.0** (`utillinux-rs/`: getopt, rev, namei, whereis, findmnt, column, setsid, flock, look, taskset, ionice, renice, chrt, uuidparse, mcookie, cal, kill, hexdump/hd, rename, uuidgen, logger, lsmem) | sim nas 25, opções raras passam pro C | iguais ao C 2.39 e ao 2.41 compilado (chrt, uuidparse, cal e as 6 da leva 11); todas mais rápidas e 0,6 a 2 MB a menos; findmnt 5x em tabela grande; lscpu, lsblk, lsns, lslocks, mount, agetty, fdisk etc. ficam em C |
 | bash | 5.3 | 1900 | imaturo | brush 0.5 | não | 2698/3583 testes, 2,8x mais lento |
 | dash (/bin/sh) | 0.5.12 | 187 | C | nenhum | — | brush 8x mais lento que dash em laço |
 | gawk | 5.4.2 | 1736 | C | nenhum (frawk não é compatível) | — | |
@@ -36,6 +36,7 @@ que preste; **dados** = não é código.
 | dhcpcd | 10.5.3 | 514 | C | nenhum maduro | — | |
 | iproute2 | 7.1.0 | 3033 | C | nenhum | — | |
 | iputils (ping) | 20250605 | 121 | **Rust (novo)** | nula-ping (nosso) | sim nos testes | entra via alternatives; ping6 aponta pro mesmo |
+| iputils (tracepath, arping, clockdiff) | 20250605 | 121 | **opt-in** | **nula-iputils 0.1.0** (nosso, `iputils-rs/`) | sim nos testes (2424 casos iguais) | um binário só de 42 KB; NULA_IPUTILS=1 põe /usr/lib/nula/iputils/bin no PATH; sem capacidades, como no Void; mesma RAM do C ou menos |
 | traceroute | 2.1.6 | 158 | C | trippy não é drop-in | — | |
 | iw | 6.17 | 324 | C | nenhum | — | |
 | wpa_supplicant | 2.12.2 | 3767 | C | nenhum; rustls-libssl não carrega (18 símbolos faltando) | — | |
@@ -44,7 +45,7 @@ que preste; **dados** = não é código.
 | eudev | 3.2.14 | 10854 | C | nenhum | — | boot depende dele |
 | acpid | 2.0.34 | 125 | **Rust (novo)** | nula-acpid (nosso) | sim nos testes | serviço nula-acpid; desligar o acpid antes |
 | kbd | 2.9.0 | 1300 | C | nenhum | — | |
-| e2fsprogs | 1.47.2 | 1504 | C | nenhum | — | sistema de arquivos: alto risco |
+| e2fsprogs | 1.47.2 | 1504 | opt-in (lsattr, chattr, filefrag) | **nula-e2fs 0.1.0** (nosso, `e2fs-rs/`) | sim nas 3 ligadas; -V e tradução passam pro C | iguais ao C 1.47.2 compilado como no Void (151 mil comparações); 1,06x a 1,43x mais rápidos e −1,2 a −1,9 MB de RAM; e2label só leitura no binário sem link; mkfs/tune2fs/e2fsck/resize2fs/debugfs/dumpe2fs ficam em C (alto risco) |
 | btrfs-progs | 6.11 | 4953 | C | nenhum | — | idem |
 | xfsprogs | 6.19.0 | 2996 | C | nenhum | — | idem |
 | f2fs-tools | 1.17.0 | 583 | C | nenhum | — | idem |
@@ -66,3 +67,4 @@ que preste; **dados** = não é código.
 - Novos (base-rs/): which, gzip, ping, acpid. seedrng fica em C por enquanto (cripto).
 - Leva 9 (13/12): nula-procps 0.4.0 (+pkill, pidwait, pidof, pmap, w), nula-utillinux (16 ferramentas do util-linux) e nula-kmod (lsmod, modinfo, depmod, modprobe só consulta). Tudo opt-in.
 - Perfil enxuto (13/12, `perfil/nula-enxuto.sh`: std recompilada, panic=immediate-abort): adotado em todos os nossos (acpid, which, gzip, ping, dmesg, mountpoint, lspci, procps, util-linux, kmod e runit). Agora todos gastam menos RAM que o C, menos o sysctl (sem link) e o runit (9% acima do C, 21% abaixo da versão anterior). Também conserta saída com disco cheio ou cano fechado, que dava SIGILL.
+- Leva 11 (13/12): nula-utillinux 0.2.0 (+kill, hexdump/hd, rename, uuidgen, logger, lsmem), nula-iputils (tracepath, arping, clockdiff) e nula-e2fs (lsattr, chattr, filefrag). Tudo opt-in, já no perfil enxuto. lscpu e dumpe2fs ficam em C.

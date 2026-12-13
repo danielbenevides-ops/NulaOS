@@ -1,0 +1,50 @@
+# Template file for 'nula-iputils'
+#
+# OPT-IN: não troca nada do sistema. Ative com NULA_IPUTILS=1 (files/nula-iputils.sh).
+# Um binário só (nula-iputils), escolhe a ferramenta pelo nome com que é chamado:
+# tracepath, arping e clockdiff do iputils 20250605. O ping é o nula-ping (base-rs).
+# Sem setcap: no Void só o ping do iputils ganha cap_net_raw (INSTALL do iputils), então
+# aqui também nenhuma das três tem capacidade no arquivo.
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain, mais o perfil enxuto
+# (perfil/nula-enxuto.sh): std recompilada com opt "s" e panic=immediate-abort, sem libgcc_s.
+# Ligado dinâmico na glibc (a saída passa pelo stdio dela, igual ao C); usa __isoc23_strtol,
+# por isso glibc >= 2.38.
+pkgname=nula-iputils
+version=0.1.0
+revision=1
+build_style=cargo
+configure_args="--bin nula-iputils"
+hostmakedepends="rust-src"
+short_desc="NulaOS: tracepath, arping e clockdiff (iputils 20250605) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later, BSD-3-Clause"
+homepage="https://localhost/nulaos"
+
+# O código fica em iputils-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma
+# cópia de iputils-rs/ em srcpkgs/nula-iputils/files/iputils-rs. Única dependência: libc.
+do_fetch() {
+	local r=${FILESDIR}/iputils-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-iputils ${wrksrc}/
+	cp -a $r/pacote/FERRAMENTAS ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto com opt "s": opt 3 dava +68 KB de RSS e o mesmo tempo (medicoes/medicoes.txt)
+	# sem tabelas de unwind: o .eh_frame empurrava o segmento só-leitura pra mais uma página.
+	# Os argumentos de link (-z separate-code e frio.ld) vêm do nula-iputils/build.rs.
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort -Cforce-unwind-tables=no"
+	cargo build --release --locked --bin nula-iputils -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/nula-iputils 755 usr/lib/nula/iputils/bin
+	local f
+	for f in $(grep -v '^#' FERRAMENTAS); do
+		ln -s nula-iputils ${DESTDIR}/usr/lib/nula/iputils/bin/$f
+	done
+	vinstall ${FILESDIR}/nula-iputils.sh 644 etc/profile.d
+}

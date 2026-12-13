@@ -1,0 +1,72 @@
+# Medições — nula-iputils 0.1.0_1 (13/12)
+
+Máquina: VM, kernel 6.18 (ipv6.disable=1). Tudo dentro da rede de teste (testes/rede.sh: unshare -n,
+pares veth). Tempo: `taskset -c 2 hyperfine -N` (só o núcleo 2), mediana (e média) de 300 rodadas,
+10 de aquecimento. RAM: ru_maxrss de 40 rodadas (testes/maxrss.c), menor valor e mediana.
+C: iputils 20250605 compilado como no Void (meson, -O2, FORTIFY 2, LTO, relro/now, stripado).
+Rust: nula-iputils, perfil enxuto (std recompilada, panic=immediate-abort), opt "s",
+-Cforce-unwind-tables=no, -z separate-code e frio.ld (ver abaixo). Binário: 42.320 bytes.
+Coluna "C/Rust": tempo do C dividido pelo do Rust (acima de 1 = Rust mais rápido).
+
+## Binário final (testes/medir.py)
+| tracepath -V | C 0.966 ms (média 0.988) | Rust 0.972 ms (média 1.001) | 0.99x | RSS C 2048 (med 2052) KB | Rust 2052 (med 2056) KB |
+| tracepath -x | C 0.939 ms (média 0.955) | Rust 0.946 ms (média 0.961) | 0.99x | RSS C 2048 (med 2056) KB | Rust 2048 (med 2056) KB |
+| tracepath -n 127.0.0.1 | C 1.048 ms (média 1.065) | Rust 1.055 ms (média 1.071) | 0.99x | RSS C 2236 (med 2244) KB | Rust 2236 (med 2244) KB |
+| tracepath 127.0.0.1 | C 1.110 ms (média 1.130) | Rust 1.128 ms (média 1.144) | 0.98x | RSS C 2364 (med 2372) KB | Rust 2364 (med 2372) KB |
+| tracepath -n 10.7.0.2 | C 1.089 ms (média 24.454) | Rust 1.028 ms (média 27.792) | 1.06x | RSS C 2240 (med 2244) KB | Rust 2236 (med 2244) KB |
+| tracepath -b 10.2.0.1 | C 1.039 ms (média 21.093) | Rust 1.048 ms (média 24.438) | 0.99x | RSS C 2364 (med 2372) KB | Rust 2364 (med 2372) KB |
+| tracepath nada.invalid | C 0.985 ms (média 0.997) | Rust 0.981 ms (média 0.993) | 1.00x | RSS C 2360 (med 2372) KB | Rust 2364 (med 2372) KB |
+| arping -V | C 0.924 ms (média 0.955) | Rust 0.877 ms (média 0.887) | 1.05x | RSS C 2164 (med 2172) KB | Rust 2064 (med 2072) KB |
+| arping -x | C 0.934 ms (média 0.952) | Rust 0.902 ms (média 0.923) | 1.04x | RSS C 2164 (med 2172) KB | Rust 2068 (med 2076) KB |
+| arping -f -I va0 10.1.0.2 | C 15.967 ms (média 16.946) | Rust 15.971 ms (média 16.767) | 1.00x | RSS C 2292 (med 2300) KB | Rust 2192 (med 2204) KB |
+| arping -D -I va0 10.1.0.2 | C 15.950 ms (média 14.751) | Rust 15.966 ms (média 16.219) | 1.00x | RSS C 2292 (med 2300) KB | Rust 2196 (med 2202) KB |
+| arping -U -c 1 -I va0 10.1.0.1 | C 15.966 ms (média 15.224) | Rust 15.967 ms (média 15.397) | 1.00x | RSS C 2292 (med 2300) KB | Rust 2200 (med 2204) KB |
+| arping -A -c 1 -I va0 10.1.0.1 | C 15.957 ms (média 15.298) | Rust 15.958 ms (média 16.332) | 1.00x | RSS C 2292 (med 2300) KB | Rust 2196 (med 2204) KB |
+| arping -f roteador | C 15.972 ms (média 15.678) | Rust 15.966 ms (média 13.924) | 1.00x | RSS C 2420 (med 2424) KB | Rust 2388 (med 2392) KB |
+| arping -I nada 1.2.3.4 | C 15.972 ms (média 16.130) | Rust 15.973 ms (média 15.933) | 1.00x | RSS C 2292 (med 2300) KB | Rust 2196 (med 2204) KB |
+| clockdiff -V | C 0.998 ms (média 1.028) | Rust 0.952 ms (média 0.968) | 1.05x | RSS C 2084 (med 2096) KB | Rust 2064 (med 2076) KB |
+| clockdiff -x | C 1.031 ms (média 1.040) | Rust 0.969 ms (média 0.986) | 1.06x | RSS C 2088 (med 2096) KB | Rust 2064 (med 2076) KB |
+| clockdiff 127.0.0.1 | C 1.249 ms (média 56.677) | Rust 1.139 ms (média 18.561) | 1.10x | RSS C 2348 (med 2356) KB | Rust 2316 (med 2328) KB |
+| clockdiff -o 127.0.0.1 | C 1.109 ms (média 12.255) | Rust 1.133 ms (média 21.080) | 0.98x | RSS C 2348 (med 2356) KB | Rust 2316 (med 2326) KB |
+| clockdiff nada.invalid | C 1.091 ms (média 1.110) | Rust 1.047 ms (média 1.061) | 1.04x | RSS C 2472 (med 2484) KB | Rust 2444 (med 2456) KB |
+
+## RAM do tracepath, C e Rust intercalados (40 de cada)
+tracepath -V: C min 2048 med 2056.0 | Rust min 2044 med 2056.0
+tracepath -x: C min 2048 med 2056.0 | Rust min 2048 med 2056.0
+tracepath -n 127.0.0.1: C min 2232 med 2244.0 | Rust min 2236 med 2244.0
+tracepath 127.0.0.1: C min 2360 med 2368.0 | Rust min 2360 med 2372.0
+tracepath nada.invalid: C min 2364 med 2368.0 | Rust min 2364 med 2372.0
+tracepath -b 10.2.0.1: C min 2364 med 2372.0 | Rust min 2360 med 2372.0
+
+## Tempo do tracepath em lotes alternados (C, Rust, C, Rust...; hyperfine -r 60 por lote; mediana das medianas)
+Rodadas seguidas do medir.py (primeiro todo o C, depois todo o Rust) variam de 0,92x a 1,06x pros
+dois lados no tracepath: é ruído da VM. Em lotes alternados fica empate:
+tracepath -V: C 0.882 ms | Rust 0.887 ms | C/Rust 0.99x (12 lotes alternados de 60)
+tracepath -n 127.0.0.1: C 0.966 ms | Rust 0.963 ms | C/Rust 1.00x (12 lotes alternados de 60)
+tracepath 127.0.0.1: C 1.002 ms | Rust 1.009 ms | C/Rust 0.99x (12 lotes alternados de 60)
+tracepath -b 10.2.0.1: C 1.062 ms | Rust 1.065 ms | C/Rust 1.00x (12 lotes alternados de 60)
+tracepath -V: C 0.869 ms | Rust 0.867 ms | C/Rust 1.002x (40 lotes alternados de 60)
+tracepath -n 127.0.0.1: C 0.998 ms | Rust 1.006 ms | C/Rust 0.992x (40 lotes alternados de 60)
+
+## Por que frio.ld (o tracepath ficava 16 KB acima do C)
+Com só o tracepath no binário (19.576 bytes) o RSS era igual ao do C. Com arping e clockdiff juntos
+(36.256 bytes) o tracepath passou a 2252 KB contra 2236 do C (+16 KB): o kernel mapeia o arquivo em
+blocos de até 64 KB ("fault-around") dentro de cada segmento, então o código e os textos do arping e
+do clockdiff entravam na RAM do tracepath sem serem usados. Conserto:
+- código do arping e do clockdiff em #[link_section = "nula_frio"] e textos (csf!/trf!) em
+  "nula_frio_ro"; o frio.ld (INSERT AFTER .bss) põe as duas seções em segmentos próprios;
+- -Cforce-unwind-tables=no: o .eh_frame (1,3 KB) empurrava o segmento só-leitura pra 3 páginas.
+Resultado: segmentos que o tracepath toca = 2 páginas R + 2 RX + 2 RW = 24 KB, igual ao C
+(4 R + 8 RX + 4 R + 4 + 4 RW). tracepath -n 127.0.0.1: 2252 -> 2236 KB (C 2236).
+O arping e o clockdiff ficam abaixo do C porque não carregam a libcap (capget/capset direto).
+
+## opt 3 x "s" (tracepath, só ele no binário)
+opt 3: RSS 2304 KB contra 2236 com "s" (-n 127.0.0.1), mesmo tempo. Fica "s".
+
+## Medição antiga (só o tracepath no binário, opt s)
+| tracepath -V | C 0.895 ms (média 0.908) | Rust 0.897 ms (média 0.911) | 1.00x | RSS C 2044 (med 2056) KB | Rust 2048 (med 2056) KB |
+| tracepath -x | C 0.910 ms (média 0.927) | Rust 0.891 ms (média 0.909) | 1.02x | RSS C 2048 (med 2056) KB | Rust 2048 (med 2056) KB |
+| tracepath -n 127.0.0.1 | C 1.013 ms (média 1.034) | Rust 1.031 ms (média 1.047) | 0.98x | RSS C 2236 (med 2244) KB | Rust 2236 (med 2244) KB |
+| tracepath 127.0.0.1 | C 1.067 ms (média 1.088) | Rust 1.062 ms (média 1.071) | 1.00x | RSS C 2368 (med 2372) KB | Rust 2364 (med 2372) KB |
+| tracepath -n 10.7.0.2 | C 1.035 ms (média 26.233) | Rust 1.093 ms (média 26.131) | 0.95x | RSS C 2236 (med 2240) KB | Rust 2236 (med 2244) KB |
+| tracepath -b 10.2.0.1 | C 1.054 ms (média 21.139) | Rust 1.049 ms (média 31.124) | 1.00x | RSS C 2360 (med 2372) KB | Rust 2364 (med 2372) KB |
