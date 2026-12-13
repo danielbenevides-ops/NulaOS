@@ -8,6 +8,7 @@
 #   NULA_C_LTO=thin         # thin | full | no  (só no clang)
 #   NULA_C_PGO=no           # no | gen (compila instrumentado) | use (usa o perfil)
 #   NULA_C_PGO_ARQ=/host/nula-pgo/zstd-x86-64-v3.profdata   # com PGO=use (/host = hostdir)
+#                           # (no gcc é a pasta dos .gcda; o gen grava em /tmp/nula-gcda)
 #   NULA_C_PACOTES="zstd"   # só esses pacotes-fonte ganham o perfil; o resto fica padrão
 #
 # Sem o conf (ou com NULA_C vazio) nada muda: o pacote sai igual ao do Void.
@@ -39,8 +40,28 @@ if [ -n "$NULA_C" ] && [ -z "$cross" ] && [ -n "$CHROOT_READY" ] && [ -z "$nula_
 				_nula_l+=" -fprofile-use=${NULA_C_PGO_ARQ}";;
 		esac
 	else
+		# gcc: sem LTO = só o -march (pra separar o efeito); com LTO = -O3 + LTO + PGO do gcc
 		_nula_f="${_nula_march}"
 		_nula_l=""
+		case "${NULA_C_LTO:-no}" in
+			no) ;;
+			*) _nula_f+=" -O3 -flto=auto -ffat-lto-objects"; _nula_l+=" -O3 ${_nula_march} -flto=auto -ffat-lto-objects"
+			   export AR=gcc-ar NM=gcc-nm RANLIB=gcc-ranlib;;
+		esac
+		case "${NULA_C_PGO:-no}" in
+			gen) _nula_f+=" -fprofile-generate=/tmp/nula-gcda"; _nula_l+=" -fprofile-generate=/tmp/nula-gcda";;
+			use) _nula_f+=" -fprofile-use=${NULA_C_PGO_ARQ} -fprofile-partial-training -fprofile-correction -Wno-missing-profile -Wno-coverage-mismatch"
+			     _nula_l+=" -fprofile-use=${NULA_C_PGO_ARQ} -fprofile-partial-training";;
+		esac
+	fi
+	if [ "${NULA_C_PGO:-no}" != no ]; then
+		case "$sourcepkg" in
+			# o sandbox do xz (landlock) não deixa o runtime do PGO gravar o perfil na saída:
+			# só o build instrumentado sai sem ele; o build final mantém o sandbox
+			xz) [ "$NULA_C_PGO" = gen ] && configure_args+=" --enable-sandbox=no";;
+			# o zstd põe os .o numa pasta com hash das flags; o PGO do gcc casa perfil pelo caminho
+			zstd) export BUILD_DIR=obj/nula;;
+		esac
 	fi
 	export CFLAGS="$CFLAGS ${_nula_f}"
 	export CXXFLAGS="$CXXFLAGS ${_nula_f}"

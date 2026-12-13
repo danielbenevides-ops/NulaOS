@@ -81,32 +81,41 @@ variante() {
 	return $rc
 }
 
-treinar() { # treinar <variante-gen> <arquivo profdata>
-	local v=$1 out=$2 d=$W/prof/$1
+treinar() { # treinar <variante-gen> <clang|gcc> <destino: .profdata ou pasta de .gcda>
+	local v=$1 tipo=$2 out=$3 d=$W/prof/$1
 	g "treino PGO $v"
-	rm -rf "$d"; mkdir -p "$d"
-	for b in "$W/raiz/$v"/usr/bin/*; do echo "$b"; LD_LIBRARY_PATH="$W/raiz/$v/usr/lib" ldd "$b" 2>&1 | grep -E "not found|$W" ; done | head -20
-	LLVM_PROFILE_FILE="$d/%m-%p.profraw" bash -x "$CI/treino.sh" "$PKG" "$W/raiz/$v" "$W/treino" > "$S/logs/treino-$v.log" 2>&1
-	echo "treino rc=$? perfis: $(ls "$d" | wc -l)"
-	tail -30 "$S/logs/treino-$v.log"
-	local pd; pd=$(command -v llvm-profdata || ls /usr/lib/llvm/*/bin/llvm-profdata 2>/dev/null | sort -V | tail -1)
-	echo "llvm-profdata: $pd ($($pd --version 2>&1 | grep -m1 -i version))"
-	"$pd" merge -o "$out" "$d"/*.profraw && chown builder: "$out" && ls -l "$out"
-	ge
+	rm -rf "$d" /tmp/nula-gcda; mkdir -p "$d"
+	LLVM_PROFILE_FILE="$d/%m.profraw" bash -x "$CI/treino.sh" "$PKG" "$W/raiz/$v" "$W/treino" > "$S/logs/treino-$v.log" 2>&1
+	echo "treino rc=$?"; tail -8 "$S/logs/treino-$v.log"
+	if [ "$tipo" = gcc ]; then
+		rm -rf "$out"; mkdir -p "$out"; cp -r /tmp/nula-gcda/. "$out/" 2>/dev/null
+		echo "perfis gcda: $(find "$out" -name '*.gcda' | wc -l)"; find "$out" -name '*.gcda' | head -3
+		chown -R builder: "$out"
+		[ "$(find "$out" -name '*.gcda' | wc -l)" -gt 0 ]
+	else
+		echo "perfis: $(ls "$d" | wc -l)"
+		local pd; pd=$(command -v llvm-profdata || ls /usr/lib/llvm/*/bin/llvm-profdata 2>/dev/null | sort -V | tail -1)
+		"$pd" merge -o "$out" "$d"/*.profraw && chown builder: "$out" && "$pd" show "$out" | tail -4
+	fi
+	local rc=$?; ge; return $rc
 }
 
 BASE=('NULA_C=')
 if [ "$MODO" = bench ]; then
 	variante padrao 1 "${BASE[@]}"
 	variante gcc-v3 0 NULA_C=gcc NULA_C_NIVEL=x86-64-v3
+	if variante gcc-v3-gen 0 NULA_C=gcc NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=auto NULA_C_PGO=gen && [ $V3_OK = 1 ] \
+		&& treinar gcc-v3-gen gcc "hostdir/nula-pgo/gcc-$PKG-v3"; then
+		variante gcc-v3-pgo 1 NULA_C=gcc NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=auto NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/gcc-$PKG-v3
+	fi
 	variante clang-v3 0 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin
-	if variante clang-v3-gen 0 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin NULA_C_PGO=gen && [ $V3_OK = 1 ]; then
-		treinar clang-v3-gen "hostdir/nula-pgo/$PKG-v3.profdata"
+	if variante clang-v3-gen 0 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin NULA_C_PGO=gen && [ $V3_OK = 1 ] \
+		&& treinar clang-v3-gen clang "hostdir/nula-pgo/$PKG-v3.profdata"; then
 		variante clang-v3-pgo 1 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/$PKG-v3.profdata
 	fi
 	if [ $ZEN2_OK = 1 ]; then
-		if variante clang-znver2-gen 0 NULA_C=clang NULA_C_NIVEL=znver2 NULA_C_LTO=thin NULA_C_PGO=gen; then
-			treinar clang-znver2-gen "hostdir/nula-pgo/$PKG-znver2.profdata"
+		if variante clang-znver2-gen 0 NULA_C=clang NULA_C_NIVEL=znver2 NULA_C_LTO=thin NULA_C_PGO=gen \
+			&& treinar clang-znver2-gen clang "hostdir/nula-pgo/$PKG-znver2.profdata"; then
 			variante clang-znver2-pgo 1 NULA_C=clang NULA_C_NIVEL=znver2 NULA_C_LTO=thin NULA_C_PGO=use NULA_C_PGO_ARQ=/host/nula-pgo/$PKG-znver2.profdata
 		fi
 	else
