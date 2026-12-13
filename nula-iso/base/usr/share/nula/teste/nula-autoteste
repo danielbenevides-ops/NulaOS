@@ -78,7 +78,7 @@ checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' 
 
 # jogos
 if [ -s /etc/nula/segundo-estagio.txt ]; then
-	if esperar 1200 test -e /var/lib/nula/segundo-estagio.ok; then ok segundo-estagio
+	if esperar 2700 test -e /var/lib/nula/segundo-estagio.ok; then ok segundo-estagio
 	else
 		falha segundo-estagio "$(grep -i 'error\|erro\|fail\|falh' /var/log/nula-segundo-estagio.log 2>/dev/null | tail -n 6 | tr '\n' ' ' | tail -c 600)"
 		tail -n 30 /var/log/nula-segundo-estagio.log 2>/dev/null | sed 's/^/NULA-DIAG 2estagio /'

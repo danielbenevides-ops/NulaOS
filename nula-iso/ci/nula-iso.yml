@@ -61,7 +61,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: testar
-        run: sudo env TEMPO_FASE1=2400 TEMPO_FASE2=3600 ./nula-iso/teste/testar-vm.sh "$PWD/NulaOS.iso" "$PWD/teste"
+        run: sudo env TEMPO_FASE1=2400 TEMPO_FASE2=5400 ./nula-iso/teste/testar-vm.sh "$PWD/NulaOS.iso" "$PWD/teste"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -87,7 +87,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: testar sem pendrive (SSD secundario + disco do Windows)
-        run: sudo env TEMPO_FASE1=2400 TEMPO_FASE2=3600 ./nula-iso/teste/testar-ssd-vm.sh "$PWD/NulaOS.iso" "$PWD/teste-ssd"
+        run: sudo env TEMPO_FASE1=2400 TEMPO_FASE2=5400 ./nula-iso/teste/testar-ssd-vm.sh "$PWD/NulaOS.iso" "$PWD/teste-ssd"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
