@@ -40,6 +40,8 @@ swayidle
 grim
 slurp
 wl-clipboard
+brightnessctl
+polkit-gnome
 xdg-desktop-portal
 xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk

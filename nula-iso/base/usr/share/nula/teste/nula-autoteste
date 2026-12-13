@@ -11,6 +11,7 @@ exec >"$OUT" 2>&1
 U=${USUARIO:-dani}
 UID_U=$(id -u "$U" 2>/dev/null || echo 1000)
 RUN=/run/user/$UID_U
+H_U=$(getent passwd "$U" | cut -d: -f6); H_U=${H_U:-/home/$U}
 OK=0 TOTAL=0
 ok() { OK=$((OK+1)); TOTAL=$((TOTAL+1)); echo "NULA-TESTE ok $1 ${2:-}"; }
 falha() { TOTAL=$((TOTAL+1)); echo "NULA-TESTE falha $1 ${2:-}"; }
@@ -44,13 +45,20 @@ if esperar 600 pgrep -u "$U" -x niri; then
 	sock=$(ls "$RUN"/niri.*.sock 2>/dev/null | head -1)
 	checar niri-responde como_u "NIRI_SOCKET=$sock niri msg version"
 	TB=180; grep -qx waybar /etc/nula/segundo-estagio.txt* 2>/dev/null && TB=1500
-	if esperar $TB pgrep -u "$U" -x waybar; then ok barra; else falha barra; fi
+	B=0; if esperar $TB pgrep -u "$U" -x waybar; then ok barra; B=1; else falha barra; fi
 	echo "NULA-TESTE tela"
 	sleep 40
+	# configs padrão copiadas na 1ª sessão; a barra continua de pé com a nossa config
+	[ $B = 1 ] && checar barra-config sh -c "test -s '$H_U/.config/waybar/config.jsonc' && pgrep -u '$U' -x waybar"
+	checar boas-vindas test -e "$H_U/.config/nula/boas-vindas-vista"
+	if command -v mako >/dev/null 2>&1; then
+		if esperar 60 pgrep -u "$U" -x mako; then ok notificacoes; else falha notificacoes; fi
+	fi
 else
 	falha niri-processo "$(tail -c 400 /var/log/socklog/everything/current 2>/dev/null | tr '\n' ' ')"
 fi
 checar niri-config niri validate -c /usr/share/nula/niri/config.kdl
+checar foot-config foot -C -c /usr/share/nula/foot/foot.ini
 if esperar 180 pgrep -u "$U" -x wireplumber; then ok som-wireplumber; else falha som-wireplumber; fi
 checar som-pulse como_u "pactl info"
 checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' | grep -A3 Sinks | grep -q '[0-9]\\.'"

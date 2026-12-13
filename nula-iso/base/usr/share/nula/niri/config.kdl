@@ -1,6 +1,7 @@
 // NulaOS — configuração padrão do niri.
 // Na primeira sessão ela é copiada pra ~/.config/niri/config.kdl; edite lá.
-// Teclas: Super+Shift+/ mostra todos os atalhos.
+// Teclas: Super+Shift+/ mostra todos os atalhos; Super+F1 abre o guia de
+// boas-vindas (/usr/share/nula/boas-vindas.txt).
 
 input {
     keyboard {
@@ -16,6 +17,12 @@ input {
 }
 
 prefer-no-csd
+
+// cursor igual em todo app (o tema Adwaita vem com o GTK)
+cursor {
+    xcursor-theme "Adwaita"
+    xcursor-size 24
+}
 
 screenshot-path "~/Imagens/Capturas/%Y-%m-%d %H-%M-%S.png"
 
@@ -45,15 +52,29 @@ layout {
 }
 
 // som (pipewire carrega wireplumber e pipewire-pulse sozinho), barra,
-// notificações e fundo quase preto
+// notificações, fundo, pedido de senha (polkit), trava automática e o guia
+// de boas-vindas (só aparece na primeira vez)
 spawn-at-startup "pipewire"
 spawn-at-startup "nula-barra"
 spawn-at-startup "mako"
-spawn-at-startup "swaybg" "-c" "#050505"
+spawn-at-startup "swaybg" "-i" "/usr/share/nula/fundo.png" "-m" "fill" "-c" "#050505"
+spawn-at-startup "/usr/libexec/polkit-gnome-authentication-agent-1"
+// 20 min parado: trava; 25 min: desliga o monitor; antes de suspender: trava.
+// Jogo em tela cheia e vídeo seguram isso sozinhos (idle-inhibit).
+spawn-at-startup "swayidle" "-w" "timeout" "1200" "swaylock -f -c 050505" "timeout" "1500" "niri msg action power-off-monitors" "before-sleep" "swaylock -f -c 050505"
+spawn-at-startup "nula-boas-vindas"
 
 window-rule {
     match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
     default-floating-position x=10 y=10 relative-to="bottom-right"
+}
+
+// janelas pequenas abrem flutuando
+window-rule {
+    match app-id="^nula-boas-vindas$"
+    match app-id=r#"^org\.pulseaudio\.pavucontrol$"#
+    match app-id="^pavucontrol$"
+    open-floating true
 }
 
 binds {
@@ -61,6 +82,8 @@ binds {
 
     Mod+Return { spawn "foot"; }
     Mod+D { spawn "fuzzel"; }
+    Mod+Space { spawn "fuzzel"; }
+    Mod+F1 { spawn "nula-boas-vindas" "--sempre"; }
     Mod+E { spawn "thunar"; }
     Mod+B { spawn "firefox"; }
     Mod+G { spawn "steam"; }
@@ -69,6 +92,9 @@ binds {
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05+" "-l" "1.0"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05-"; }
     XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "set" "5%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "set" "5%-"; }
 
     Mod+Q { close-window; }
 

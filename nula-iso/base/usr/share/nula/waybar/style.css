@@ -1,0 +1,45 @@
+/* NulaOS: estilo da barra. Fundo quase preto, texto cinza-oliva, sem firula. */
+* {
+    font-family: "Noto Sans Mono", "Noto Sans", monospace;
+    font-size: 13px;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+
+window#waybar {
+    background: #050505;
+    color: #b9b9ad;
+    border-bottom: 1px solid #2a2a27;
+}
+
+#workspaces button {
+    padding: 0 8px;
+    color: #7d7d73;
+    background: transparent;
+}
+#workspaces button.active,
+#workspaces button.focused {
+    color: #050505;
+    background: #b9b9ad;
+}
+#workspaces button.urgent {
+    color: #050505;
+    background: #c9a15a;
+}
+
+#window, #clock, #tray, #network, #pulseaudio, #battery {
+    padding: 0 10px;
+}
+#window { color: #7d7d73; }
+
+#network.disconnected,
+#pulseaudio.muted { color: #7d7d73; }
+#battery.baixa:not(.charging) { color: #c9a15a; }
+#battery.critica:not(.charging) { color: #050505; background: #c9a15a; }
+
+tooltip {
+    background: #0c0c0b;
+    border: 1px solid #b9b9ad;
+}
+tooltip label { color: #b9b9ad; }

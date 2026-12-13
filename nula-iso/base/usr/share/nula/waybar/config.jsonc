@@ -1,0 +1,47 @@
+// NulaOS: barra padrão (waybar). Copiada pra ~/.config/waybar na primeira
+// sessão; edite lá. Doc: man 5 waybar.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 26,
+    "spacing": 0,
+    "modules-left": ["niri/workspaces", "niri/window"],
+    "modules-center": ["clock"],
+    "modules-right": ["tray", "network", "pulseaudio", "battery"],
+
+    "niri/workspaces": {
+        "format": "{index}"
+    },
+    "niri/window": {
+        "max-length": 60
+    },
+    "clock": {
+        "interval": 30,
+        "format": "{:%a %d/%m  %H:%M}",
+        "tooltip-format": "{:%A, %d de %B de %Y}"
+    },
+    "tray": {
+        "icon-size": 16,
+        "spacing": 8
+    },
+    "network": {
+        "format-wifi": "wi-fi {essid} {signalStrength}%",
+        "format-ethernet": "cabo",
+        "format-linked": "rede sem ip",
+        "format-disconnected": "sem rede",
+        "tooltip-format": "{ifname}  {ipaddr}",
+        "on-click": "foot -e nmtui"
+    },
+    "pulseaudio": {
+        "format": "vol {volume}%",
+        "format-muted": "vol mudo",
+        "scroll-step": 5,
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "battery": {
+        "format": "bat {capacity}%",
+        "format-charging": "bat {capacity}% +",
+        "states": { "baixa": 20, "critica": 10 }
+    }
+}

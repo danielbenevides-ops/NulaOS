@@ -13,9 +13,12 @@ nula-iso/
 ├── VERSAO              versão do pacote nula-base
 ├── base/               arquivos do pacote nula-base (vira .xbps no build)
 │   ├── usr/libexec/nula/nula-instalar-sh   instalador antigo em shell (reserva)
-│   ├── usr/bin/nula-sessao      abre o niri com dbus
+│   ├── usr/bin/nula-sessao      abre o niri com dbus (e copia as configs padrão pro ~/.config)
 │   ├── usr/bin/nula-atualizar   ponto de volta + xbps-install -Su
+│   ├── usr/bin/nula-boas-vindas guia de atalhos na 1ª sessão (Super+F1 abre de novo)
 │   ├── usr/share/nula/niri/config.kdl   config padrão do niri (tema escuro)
+│   ├── usr/share/nula/{waybar,mako,fuzzel,foot,gtk}/   barra, notificações, menu, terminal, GTK escuro
+│   ├── usr/share/nula/fundo.png papel de parede (morros pontilhados)
 │   ├── etc/sv/nula-greetd       login (greetd + tuigreet)
 │   ├── etc/sv/nula-auto         instalação automática (só com disco NULAAUTO)
 │   └── etc/pipewire/...         liga wireplumber e pipewire-pulse
@@ -79,8 +82,9 @@ Decisões tomadas por padrão (dá pra mudar depois):
 
 Instala sozinho numa VM UEFI e depois confere, no primeiro boot: UEFI, raiz
 btrfs em `@`, serviços (dbus, elogind, NetworkManager, login, nula-gamer),
-rede, `xbps-install -Sun`, niri rodando e respondendo, barra, config do niri
-válida, som (wireplumber, pactl, saída de áudio), Steam e Vulkan 32 bits,
+rede, `xbps-install -Sun`, niri rodando e respondendo, barra (e de pé com a
+config do NulaOS), guia de boas-vindas, notificações (mako), config do niri e
+do foot válidas, som (wireplumber, pactl, saída de áudio), Steam e Vulkan 32 bits,
 xwayland-satellite, nula-gamer, `volta criar/listar` e acervo. Resultado em
 `resultado.txt`, print da tela em `tela.png`.
 
