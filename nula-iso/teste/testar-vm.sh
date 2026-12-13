@@ -90,6 +90,8 @@ timeout "${TEMPO_FASE1:-10800}" qemu-system-x86_64 $BASE \
 	-monitor unix:"$W/mon1.sock",server,nowait &
 Q1=$!
 "$AQUI/vigiar-tela.sh" "$W/mon1.sock" "$W/telas1" $Q1 "${OLHAR_TELA:-90}" &
+# sem sinal do kernel na serial em SEM_KERNEL s: desiste cedo (a tela já foi pro log)
+( sleep "${SEM_KERNEL:-480}"; grep -a -q "Linux version" "$W/fase1.log" || { echo "sem sinal do kernel na serial em ${SEM_KERNEL:-480} s, parando"; kill $Q1; } ) 2>/dev/null &
 wait $Q1 || true
 if ! grep -a -q "NULA-INSTALAR ok" "$W/fase1.log"; then
 	echo "FASE 1 FALHOU ($(date +%T))"; tail -200 "$W/fase1.log"; exit 1
