@@ -73,7 +73,8 @@ variante() {
 			case "$f" in *-dbg-*) continue;; esac
 			tar -xf "$f" -C "$W/raiz/$nome" 2>/dev/null || tar --zstd -xf "$f" -C "$W/raiz/$nome"
 		done
-		tam=$(du -sb "$W/raiz/$nome/usr" | cut -f1)
+		# só o que roda: executáveis e .so (sem .a, headers e docs)
+		tam=$(find "$W/raiz/$nome/usr/bin" "$W/raiz/$nome/usr/lib" "$W/raiz/$nome/usr/libexec" -type f \( -perm -u+x -o -name '*.so*' \) ! -name '*.a' -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')
 	fi
 	reg "{\"pacote\":\"$PKG\",\"variante\":\"$nome\",\"build_rc\":$rc,\"build_s\":$tb,\"check_rc\":$trc,\"check_s\":$tt,\"tamanho_usr\":$tam}"
 	echo "$nome: build rc=$rc (${tb}s) check rc=$trc (${tt}s) tamanho=$tam"

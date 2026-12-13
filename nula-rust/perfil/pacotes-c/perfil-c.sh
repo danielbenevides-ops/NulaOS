@@ -27,6 +27,10 @@ if [ -n "$NULA_C" ] && [ -z "$cross" ] && [ -n "$CHROOT_READY" ] && [ -z "$nula_
 		hostmakedepends+=" clang lld llvm"
 		export CC=clang CXX=clang++ CPP="clang -E" GCC=clang
 		export AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib
+		# build nativo: as ferramentas "de build" (ex.: mkbuiltins do bash) recebem as mesmas
+		# CFLAGS em alguns pacotes, então também vão de clang (o gcc não entende -flto=thin)
+		export CC_FOR_BUILD=clang CXX_FOR_BUILD=clang++ CPP_FOR_BUILD="clang -E"
+		export BUILD_CC=clang BUILD_CXX=clang++ BUILD_CPP="clang -E"
 		_nula_f="-O3 ${_nula_march}"
 		_nula_l="-fuse-ld=lld -O3 ${_nula_march}"
 		case "${NULA_C_LTO:-thin}" in
