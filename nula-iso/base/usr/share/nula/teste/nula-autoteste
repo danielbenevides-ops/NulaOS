@@ -51,6 +51,23 @@ if esperar 600 pgrep -u "$U" -x niri; then
 	# configs padrão copiadas na 1ª sessão; a barra continua de pé com a nossa config
 	[ $B = 1 ] && checar barra-config sh -c "test -s '$H_U/.config/waybar/config.jsonc' && pgrep -u '$U' -x waybar"
 	checar boas-vindas test -e "$H_U/.config/nula/boas-vindas-vista"
+	# foto da tela pro log (base64 na serial): terminal com btop aberto no meio
+	if [ "${NULA_PRINT:-1}" = 1 ] || [ -e /etc/nula/teste-print ]; then
+		wl=$(ls "$RUN" 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1)
+		pkill -u "$U" -f nula-boas-vindas 2>/dev/null; sleep 2
+		como_u "NIRI_SOCKET=$sock niri msg action spawn -- foot -T btop btop" >/dev/null 2>&1
+		sleep 8
+		como_u "NIRI_SOCKET=$sock niri msg action set-column-width 70%" >/dev/null 2>&1
+		como_u "NIRI_SOCKET=$sock niri msg action center-column" >/dev/null 2>&1
+		sleep 15
+		if como_u "WAYLAND_DISPLAY=$wl grim -t jpeg -q 88 /tmp/nula-print.jpg" && [ -s /tmp/nula-print.jpg ]; then
+			echo "NULA-PRINT-INICIO $(wc -c </tmp/nula-print.jpg)"
+			base64 -w 0 /tmp/nula-print.jpg | fold -w 760 | sed 's/^/NULA-PRINT /'
+			echo "NULA-PRINT-FIM"
+		else
+			echo "NULA-PRINT-FALHOU"
+		fi
+	fi
 	if command -v mako >/dev/null 2>&1; then
 		if esperar 60 pgrep -u "$U" -x mako; then ok notificacoes; else falha notificacoes; fi
 	fi
