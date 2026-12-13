@@ -1,0 +1,13 @@
+#!/bin/sh
+# NulaOS: guia de boas-vindas com os atalhos principais.
+# O niri chama isto ao abrir a sessão: só mostra na primeira vez.
+# Super+F1 chama com --sempre e mostra de novo.
+TXT=/usr/share/nula/boas-vindas.txt
+MARCA="${XDG_CONFIG_HOME:-$HOME/.config}/nula/boas-vindas-vista"
+if [ "${1:-}" != "--sempre" ]; then
+	[ -e "$MARCA" ] && exit 0
+	mkdir -p "${MARCA%/*}" && : >"$MARCA"
+fi
+[ -r "$TXT" ] || exit 0
+exec foot -a nula-boas-vindas -T "Bem-vindo ao NulaOS" -W 86x34 \
+	sh -c 'cat "$1"; printf "   [Enter] fecha "; read -r _' sh "$TXT"

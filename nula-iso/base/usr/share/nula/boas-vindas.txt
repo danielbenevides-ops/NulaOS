@@ -1,0 +1,31 @@
+
+   ∅  Bem-vindo ao NulaOS
+
+   Super é a tecla do Windows. O básico:
+
+   Super+Enter            terminal
+   Super+D  ou  Super+Espaço   abrir apps (Steam, Heroic, Lutris, Firefox...)
+   Super+B / Super+E      Firefox / arquivos (Thunar)
+   Super+G                Steam
+   Super+Q                fechar a janela
+   Super+setas            andar entre janelas  (Super+Ctrl+setas move)
+   Super+1 ... 5          áreas de trabalho  (Super+Shift+número leva a janela)
+   Super+R / Super+F      muda a largura / maximiza
+   Super+Shift+F          tela cheia
+   Super+V                deixa a janela flutuando
+   Print                  print de uma área  (Ctrl+Print: tela, Alt+Print: janela)
+                          vai pra ~/Imagens/Capturas e pra área de transferência
+   Super+Alt+L            travar a tela  (trava sozinha com 20 min parado)
+   Super+Shift+/          todos os atalhos
+   Super+F1               abre este guia de novo
+   Super+Shift+E          sair
+
+   Volume e brilho: as teclas do teclado. Na barra, clique no volume pro
+   mixer e na rede pra configurar o Wi-Fi.
+
+   Atualizar:   sudo nula-atualizar   (guarda um ponto de volta antes)
+   Steam e Heroic: se não vieram na ISO, chegam sozinhos no primeiro boot
+   com internet.
+   Tá na live?  sudo nula-instalar   (senha: voidlinux)
+   Mexer nas configs: ~/.config/niri, ~/.config/waybar, ~/.config/foot
+

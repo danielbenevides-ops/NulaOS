@@ -1,0 +1,19 @@
+# NulaOS: notificações (mako). Copiado pra ~/.config/mako/config; edite lá.
+font=Noto Sans 11
+background-color=#0c0c0bf0
+text-color=#b9b9ad
+border-color=#b9b9ad
+border-size=1
+border-radius=0
+padding=10
+margin=12
+width=380
+anchor=top-right
+default-timeout=6000
+
+[urgency=low]
+border-color=#3a3a36
+
+[urgency=high]
+border-color=#c9a15a
+default-timeout=0
