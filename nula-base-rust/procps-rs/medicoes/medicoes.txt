@@ -75,3 +75,70 @@ Compatibilidade: 612/612 (153 conjuntos de opções × C e C.UTF-8 × sem e com 
 num pid namespace com os processos de teste). Na Leva 8 o pgrep (1950/1952), free/uptime
 (4223/4224, só -V), vmstat (500/500, sementes 1–10) e pwdx (129/129) foram rodados de novo por
 causa da troca do início do programa (no_main): nada mudou.
+
+--- Leva 9 (nula-procps 0.4.0): referência passa a ser o procps-ng 4.0.6 ---
+O C de comparação é o procps-ng 4.0.6 (versão do Void) compilado aqui sem systemd, como no Void.
+Tempo: taskset -c 1 hyperfine -N -w 20 -r 300 (só o núcleo 1). RAM: ru_maxrss, menor de 5 (ou
+mínimo/mediana de 30–60 rodadas quando a diferença era pequena).
+| Comando | C 4.0.6 | Rust |
+| pgrep sleep          | 5,4 ms | 2,0 ms |
+| pgrep -f -l          | 5,3 ms | 2,5 ms |
+| pgrep -u root -c .   | 5,7 ms | 2,0 ms |
+| pgrep -a -Q -x       | 5,3 ms | 2,4 ms |
+| pgrep --env -c       | 4,8 ms | 3,2 ms |
+| pkill -0 (nada casa) | 5,3 ms | 1,9 ms |
+| pidwait (nada casa)  | 5,2 ms | 2,0 ms |
+| pidof sleep          | 2,2 ms | 1,5 ms |
+| pidof -x bash        | 2,2 ms | 1,5 ms |
+| pidof -s -c bash     | 2,3 ms | 1,4 ms |
+| pmap PID             | 1,3 ms | 1,1 ms |
+| pmap -x / -X / -XX   | 1,4 / 1,6 / 1,6 ms | 1,2 / 1,3 / 1,4 ms |
+| pmap -d              | 1,3 ms | 1,1 ms |
+| ps -ef               | 6,5 ms | 3,4 ms |
+| ps aux               | 6,1 ms | 3,5 ms |
+| ps -p 1 -o pid,comm  | 1,6 ms | 1,0 ms |
+| vmstat / -s / -d     | 1,3 / 1,3 / 1,1 ms | 0,99 / 0,96 / 1,0 ms |
+| free / free -h -w -t -v | 0,98 / 1,0 ms | 0,94 / 0,96 ms |
+| uptime / -p / -r     | 0,98 / 0,98 / 0,95 ms | 0,96 / 0,93 / 0,94 ms |
+| w (na máquina, 134 processos) | 2,83 ms | 2,35 ms |
+| w -t                 | 3,30 ms | 2,48 ms |
+| w -s -h              | 3,10 ms | 2,12 ms |
+| w (namespace de teste com sessões) / -t / -s -h / -i -p | 1,70 / 1,49 / 1,41 / 1,46 ms | 1,13 / 1,11 / 1,10 / 1,13 ms |
+| sysctl kernel.hostname | 0,95 ms | 0,91 ms |
+| sysctl -a            | 5,67 ms | 5,66 ms |
+| sysctl -ar .         | 5,20 ms | 5,48 ms |
+Pico de memória (KB):
+pgrep sleep C=2932 Rust=2272; pgrep -f -l 2932/2540; -u root -c . 3140/2428; --env 2676/2340
+pkill 2932/2144; pidwait 2928/2096
+pidof C=2256–2268 Rust=2092–2264
+pmap C=2392–2408 Rust=2176
+ps -ef C=4808 Rust=2744; ps C=4564 Rust=2088; ps -p 1 C=3064 Rust=2096
+vmstat C=2172 Rust=2040–2176; vmstat -s 2232/1996; vmstat -d 2144/2000
+free C=2056–2080 Rust=2028–2220; free -h C=2044–2080 Rust=2136–2260
+uptime C=2120–2196 Rust=2236–2348
+w C=2748 Rust=2468; w -t 2888/2648; w -s -h 2748/2240 (no namespace com sessões: 2696/2520)
+sysctl C=1820 Rust=1920–2120
+pwdx C=1896 Rust=2140
+Compatibilidade contra o 4.0.6 (C e C.UTF-8):
+pgrep 4146/4156 (os 10 são corridas com processos de outros agentes na máquina)
+pkill + pidwait 1044/1044 (cada caso num pid namespace novo, sinais só lá dentro)
+pidof 8603/8603 (+ 7553/7553 na regressão final)
+pmap 1985/1985 (alvo de teste com mapas variados) + 1504/1504 (todos os processos reais)
+sysctl 7530/7530 (árvore /proc/sys falsa; escrita real só em unshare -n -u -i)
+free + uptime 4268/4270 (só uptime -V difere); vmstat 490/500 (os 10 são -V)
+ps 320/320 sem terminal + 320/320 com terminal; pwdx 119/129 (os 10 são -V)
+w 5936/5936 (53 namespaces com sessões falsas; inclui /dev/full, stdout fechado e terminal)
+Depois do w (Task ganhou tpgid/utime/stime) os testes foram rodados de novo com o binário final:
+ps 640/640, pidof 7205/7205, pkill+pidwait 864/868 (os 4 são -V), pmap 685/685, free+uptime
+1614/1615 (-V), pgrep 2020/2078 (58 = -V e processos passageiros de outros agentes, como cp, cmp,
+bash e kworker, nas consultas que olham o sistema inteiro: -v, -u root).
+Por que free, uptime, sysctl e pwdx perdem em RAM: o código do binário (~460 KB) fica todo
+residente (fault-around e folios grandes do page cache), e esses programas no C usam só a libc ou
+um pedaço pequeno da libproc2. MADV_RANDOM, lld com ordem de símbolos e opt-level "z" não
+mudaram isso de forma consistente; ~170 KB do código são o gimli/addr2line do std, que só sairia
+com build-std (nightly). A medição varia ±100 KB conforme o layout.
+Decisão: link para pgrep, pkill, pidwait, pidof, pmap, ps, vmstat, w. Sem link: sysctl, pwdx,
+free, uptime (no binário, prontos).
+Binário: 667176 bytes com o w (634320 sem; opt-level "s", sem símbolos, libgcc_eh estático; só precisa da libc.so.6,
+glibc ≥ 2.35).
+Pacote: nula-procps-0.4.0_1.x86_64.xbps, 329784 bytes.

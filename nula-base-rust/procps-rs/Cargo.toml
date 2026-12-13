@@ -8,3 +8,11 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# O perfil Nula usa opt-level 3; aqui opt-level "s" deu o mesmo tempo (as ferramentas passam o
+# tempo em chamadas ao kernel) e 0,1 a 0,2 MB a menos de pico de memória, porque o binário menor
+# (582 KB contra 663 KB) põe menos páginas de código na memória. Ver medicoes/medicoes.txt (Leva 9).
+# O `strip` precisa ser repetido aqui: com override de pacote o cargo só tira o debuginfo.
+[profile.release.package.nula-procps]
+strip = true
+opt-level = "s"

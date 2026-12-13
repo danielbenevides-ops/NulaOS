@@ -1,9 +1,9 @@
 [package]
 name = "nula-procps"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
-description = "NulaOS: pgrep, free e uptime (compatíveis com procps-ng) em Rust"
+description = "NulaOS: pgrep, free, uptime, vmstat, ps, sysctl, pidof e outros do procps-ng em Rust"
 
 [[bin]]
 name = "nula-procps"

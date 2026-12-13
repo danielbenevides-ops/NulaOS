@@ -21,8 +21,8 @@ que preste; **dados** = não é código.
 | findutils | 4.10.0 | 552 | opt-in | uutils findutils 0.11 | quase | -cnewer errado, xargs -t imprime o ambiente todo |
 | sed | 4.10 | 340 | imaturo | uutils sed 0.3 | não | `{s/a/b/}` sem `;`, `\b`, backref no locale C |
 | diffutils | 3.12 | 452 | imaturo | uutils diffutils 0.6 | não | sem -r/-w/-b/-i/-B; 170x mais lento |
-| procps-ng | 4.0.6 | 1800 | opt-in (pgrep, free, uptime, vmstat, ps) | **nula-procps** (nosso, `procps-rs/`); resto: uutils procps 0.0.1, imaturo | pgrep/free/uptime/vmstat/ps: sim | iguais ao C 4.0.4 nos testes; pgrep 1,5 a 1,9x mais rápido, vmstat 15–30% e −0,7 MB, ps 1,7–1,9x e −2,2 MB (só fora do terminal e nas opções comuns; o resto passa pro ps do C); pwdx feito mas sem ganho (sem link); pkill/pidwait/top/kill etc. ficam em C |
-| util-linux | 2.41.4 | 3439 | opt-in (dmesg, mountpoint) | **nula-dmesg** e **nula-mountpoint** (nossos, `dmesg-rs/`); resto: uutils util-linux 0.0.1, imaturo | dmesg e mountpoint: sim, só leitura | dmesg igual ao C 2.39 nos testes, 3 a 5x mais rápido em log grande; mountpoint igual, mesmo tempo e −0,37 MB; mount/agetty/fdisk etc. ficam em C |
+| procps-ng | 4.0.6 | 1800 | opt-in (pgrep, pkill, pidwait, pidof, pmap, ps, vmstat, w) | **nula-procps 0.4.0** (nosso, `procps-rs/`), comparado com o 4.0.6 compilado como no Void | sim nas 8 ligadas | pgrep 2,7x e pkill 2,8x mais rápidos, ps -ef 1,9x e −2 MB, w 17% e −0,3 MB; sysctl, free, uptime e pwdx estão no binário mas sem link (gastam mais RAM que o C); kill vem do util-linux; slabtop/tload/top/watch ficam em C |
+| util-linux | 2.41.4 | 3439 | opt-in (dmesg, mountpoint + 16) | **nula-dmesg/nula-mountpoint** (`dmesg-rs/`) e **nula-utillinux 0.1.0** (`utillinux-rs/`: getopt, rev, namei, whereis, findmnt, column, setsid, flock, look, taskset, ionice, renice, chrt, uuidparse, mcookie, cal) | sim nas 18, opções raras passam pro C | iguais ao C 2.39 (e ao 2.41 em chrt, uuidparse, cal); todas mais rápidas e 0,6 a 2 MB a menos; findmnt 5x em tabela grande; lsblk, lsns, lslocks, mount, agetty, fdisk etc. ficam em C |
 | bash | 5.3 | 1900 | imaturo | brush 0.5 | não | 2698/3583 testes, 2,8x mais lento |
 | dash (/bin/sh) | 0.5.12 | 187 | C | nenhum | — | brush 8x mais lento que dash em laço |
 | gawk | 5.4.2 | 1736 | C | nenhum (frawk não é compatível) | — | |
@@ -40,7 +40,7 @@ que preste; **dados** = não é código.
 | iw | 6.17 | 324 | C | nenhum | — | |
 | wpa_supplicant | 2.12.2 | 3767 | C | nenhum; rustls-libssl não carrega (18 símbolos faltando) | — | |
 | ethtool | 7.1 | 734 | C | nenhum | — | |
-| kmod | 34.2 | 253 | C | nenhum maduro | — | boot depende dele |
+| kmod | 34.2 | 253 | opt-in (lsmod, modinfo, depmod, modprobe só consulta) | **nula-kmod 0.1.0** (nosso, `kmod-rs/`) | sim, só consulta (carregar/remover passa pro kmod C) | iguais ao C 34.2 compilado como no Void; depmod −34 MB de RAM, modprobe -c 1,2x mais rápido, lsmod/modprobe −0,1 a −0,4 MB, modinfo empata; o boot continua usando o C |
 | eudev | 3.2.14 | 10854 | C | nenhum | — | boot depende dele |
 | acpid | 2.0.34 | 125 | **Rust (novo)** | nula-acpid (nosso) | sim nos testes | serviço nula-acpid; desligar o acpid antes |
 | kbd | 2.9.0 | 1300 | C | nenhum | — | |
@@ -64,3 +64,4 @@ que preste; **dados** = não é código.
 - Opt-in pronto: grep, findutils, libbz2.
 - O resto ou não tem substituto, ou é imaturo, ou é arriscado demais (senha, SSH, disco, boot).
 - Novos (base-rs/): which, gzip, ping, acpid. seedrng fica em C por enquanto (cripto).
+- Leva 9 (13/12): nula-procps 0.4.0 (+pkill, pidwait, pidof, pmap, w), nula-utillinux (16 ferramentas do util-linux) e nula-kmod (lsmod, modinfo, depmod, modprobe só consulta). Tudo opt-in.

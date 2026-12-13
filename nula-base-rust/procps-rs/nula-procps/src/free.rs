@@ -1,4 +1,4 @@
-//! free compatível com o do procps-ng 4.0.4.
+//! free compatível com o do procps-ng 4.0.6.
 
 use crate::getopt::{Ev, Getopt, Has, LongOpt};
 use crate::proc;
@@ -112,8 +112,18 @@ fn strtod_nol_or_err(s: &[u8], what: &str) -> f64 {
     die(format!("{}: '{}'", what, shown));
 }
 
+/// errno que sobra do setlocale (ENOENT no C.UTF-8). Com a string vazia o strtol_or_err do C
+/// nem chama o strtol e o error() mostra esse resto.
+static mut ERRNO_LOCALE: i32 = 0;
+
 fn strtol_or_err(s: &[u8], what: &str) -> i64 {
     let shown = String::from_utf8_lossy(s);
+    if s.is_empty() {
+        let e = unsafe { ERRNO_LOCALE };
+        if e != 0 {
+            die(format!("{}: '{}': {}", what, shown, strerror(e)));
+        }
+    }
     if !s.is_empty() {
         let c = std::ffi::CString::new(s).unwrap_or_default();
         let mut end: *mut libc::c_char = std::ptr::null_mut();
@@ -219,16 +229,25 @@ fn power(base: u32, e: u32) -> f64 {
     }
 }
 
-/// scale_size do free.c (formatação pelo snprintf do libc para sair idêntica).
+/// scale_size do procps-ng 4.0.6 (local/units.c): tudo sem sinal (no 4.0.4 era com sinal, e um
+/// "used" negativo saía negativo; no 4.0.6 sai como um número enorme). Formatação igual à do snprintf.
 fn scale(size: u64, exponent: u32, si: bool, human: bool) -> String {
     let up = [b'B', b'K', b'M', b'G', b'T', b'P'];
     let base: f32 = if si { 1000.0 } else { 1024.0 };
-    let bytes: i64 = (size as i64).wrapping_mul(1024);
+    let bytes: u64 = size.wrapping_mul(1024);
+    // (long) de um double no x86: fora da faixa vira LONG_MIN; depois sai com %lu
+    let as_long = |d: f64| -> u64 {
+        if d.is_nan() || d >= 9.223372036854775808e18 || d < -9.223372036854775808e18 {
+            i64::MIN as u64
+        } else {
+            d as i64 as u64
+        }
+    };
     if !human {
         return match exponent {
-            0 => format!("{}", bytes / (base as i64)),
+            0 => format!("{}", bytes / (base as u64)),
             1 => format!("{}", bytes),
-            _ => format!("{}", (bytes as f64 / power(base as u32, exponent - 1)) as i64),
+            _ => format!("{}", as_long(bytes as f64 / power(base as u32, exponent - 1))),
         };
     }
     let s = format!("{}{}", bytes, up[0] as char);
@@ -243,7 +262,7 @@ fn scale(size: u64, exponent: u32, si: bool, human: bool) -> String {
             if a.len() <= 4 {
                 return a;
             }
-            let b = format!("{}{}", v as i64, u as char);
+            let b = format!("{}{}", v as u64, u as char);
             if b.len() <= 4 {
                 return b;
             }
@@ -253,7 +272,7 @@ fn scale(size: u64, exponent: u32, si: bool, human: bool) -> String {
             if a.len() <= 5 {
                 return a;
             }
-            let b = format!("{}{}i", v as i64, u as char);
+            let b = format!("{}{}i", v as u64, u as char);
             if b.len() <= 5 {
                 return b;
             }
@@ -268,7 +287,9 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     unsafe {
         PROG = a0.rsplit('/').next().unwrap_or(&a0).to_string();
     }
+    unsafe { *libc::__errno_location() = 0 };
     proc::init_locale();
+    unsafe { ERRNO_LOCALE = *libc::__errno_location() };
     let (mut exponent, mut unit_set) = (0u32, false);
     let (mut si, mut human, mut lohi, mut line, mut total, mut comm, mut wide) = (false, false, false, false, false, false, false);
     let (mut repeat, mut repeat_count) = (false, false);
@@ -327,7 +348,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             }
             HELP => usage(false),
             0x56 => {
-                println!("{} from procps-ng 4.0.4 (nula-procps {})", prog(), env!("CARGO_PKG_VERSION"));
+                println!("{} from procps-ng 4.0.6 (nula-procps {})", prog(), env!("CARGO_PKG_VERSION"));
                 crate::close_stdout();
                 return 0;
             }

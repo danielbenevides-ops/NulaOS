@@ -1,0 +1,98 @@
+# Medições do nula-utillinux contra o util-linux 2.39.3 do Ubuntu (C), nesta máquina.
+# Tempo: taskset -c 2 hyperfine -N -w 20 -r 300 (média ± desvio). RAM: ru_maxrss, menor de 5
+# rodadas (testes/maxrss.c). Locale C.UTF-8, salvo onde diz [LC_ALL=C]. Refazer:
+#   python3 testes/medir.py FERRAMENTA 'args' ...   (STDIN=arquivo pra entrada padrão)
+# Entradas: /tmp/ul-rev-*.txt (rev: pequeno, 9,5 MB UTF-8, ASCII), /tmp/ul-fm-grande.mi (mountinfo
+# falso de 3001 linhas), /tmp/ul-fm-grande.fstab (2000 linhas), /tmp/ul-col-palavras.txt (2000
+# palavras), /tmp/ul-col-tab.txt (500 linhas de 4 colunas), /tmp/ul-col-grande.txt (20000 linhas),
+# /tmp/ul-col-largo.txt (300 linhas largas: o -t precisa encolher), /etc/passwd.
+# Os geradores estão nos testes de cada ferramenta (ou dá pra trocar por arquivos parecidos).
+
+| getopt -o ab:c:: -l alpha,beta:,gamma:: -n script -- -a -b 1 --alpha --beta=2 arq1 'com espaço' -c | C 0.92 ± 0.10 ms | Rust 0.80 ± 0.06 ms | 1.16x | RSS C 2060 KB | Rust 700 KB |
+| getopt abc -a -b -c x y | C 1.01 ± 0.14 ms | Rust 0.70 ± 0.04 ms | 1.45x | RSS C 2060 KB | Rust 664 KB |
+| getopt -o x -- -y | C 0.85 ± 0.06 ms | Rust 0.70 ± 0.04 ms | 1.21x | RSS C 2060 KB | Rust 736 KB |
+| rev /tmp/ul-rev-peq.txt | C 0.98 ± 0.07 ms | Rust 0.78 ± 0.05 ms | 1.25x | RSS C 2024 KB | Rust 892 KB |
+| rev /tmp/ul-rev-grande.txt | C 117.22 ± 2.79 ms | Rust 79.17 ± 2.22 ms | 1.48x | RSS C 2024 KB | Rust 980 KB |
+| namei /tmp/ul-namei/a/rel/arq | C 1.12 ± 0.10 ms | Rust 0.81 ± 0.08 ms | 1.38x | RSS C 2284 KB | Rust 764 KB |
+| namei -l /usr/bin/ls | C 1.18 ± 0.06 ms | Rust 0.88 ± 0.08 ms | 1.35x | RSS C 2432 KB | Rust 960 KB |
+| namei -mo /tmp/ul-namei/cadeia/l0 | C 2.22 ± 1.76 ms | Rust 2.24 ± 2.01 ms | 0.99x | RSS C 2468 KB | Rust 1024 KB |
+| [LC_ALL=C] rev /tmp/ul-rev-ascii.txt | C 88.92 ± 0.89 ms | Rust 45.68 ± 2.20 ms | 1.95x | RSS C 1744 KB | Rust 896 KB |
+| namei -mo /tmp/ul-namei/cadeia/l0 | C 1.31 ± 0.13 ms | Rust 0.89 ± 0.06 ms | 1.48x | RSS C 2516 KB | Rust 1076 KB |
+| whereis ls | C 1.74 ± 0.07 ms | Rust 1.71 ± 0.16 ms | 1.01x | RSS C 2056 KB | Rust 964 KB |
+| whereis -b bash | C 1.66 ± 0.06 ms | Rust 1.60 ± 0.26 ms | 1.04x | RSS C 2020 KB | Rust 964 KB |
+| whereis -l | C 1.28 ± 0.07 ms | Rust 1.05 ± 0.08 ms | 1.22x | RSS C 2040 KB | Rust 856 KB |
+| whereis -B /tmp/ul-whereis/bin -f foo | C 1.44 ± 0.18 ms | Rust 1.17 ± 0.06 ms | 1.23x | RSS C 2020 KB | Rust 1040 KB |
+| findmnt  | C 1.49 ± 0.06 ms | Rust 0.96 ± 0.09 ms | 1.55x | RSS C 3212 KB | Rust 1152 KB |
+| findmnt -l -o TARGET,SOURCE,FSTYPE,OPTIONS,ID,PARENT,PROPAGATION | C 1.46 ± 0.06 ms | Rust 0.94 ± 0.05 ms | 1.55x | RSS C 3212 KB | Rust 1084 KB |
+| findmnt -J | C 1.38 ± 0.13 ms | Rust 0.91 ± 0.04 ms | 1.52x | RSS C 3200 KB | Rust 1084 KB |
+| findmnt -T /proc | C 1.35 ± 0.06 ms | Rust 0.90 ± 0.04 ms | 1.51x | RSS C 3220 KB | Rust 1156 KB |
+| findmnt -t proc,sysfs -r | C 1.31 ± 0.06 ms | Rust 0.89 ± 0.04 ms | 1.48x | RSS C 3216 KB | Rust 1152 KB |
+| findmnt -F /tmp/ul-fm-grande.mi | C 62.94 ± 1.06 ms | Rust 12.50 ± 0.09 ms | 5.03x | RSS C 6156 KB | Rust 4328 KB |
+| findmnt -F /tmp/ul-fm-grande.mi -l -o TARGET,ID | C 6.12 ± 0.13 ms | Rust 4.12 ± 0.15 ms | 1.48x | RSS C 5632 KB | Rust 3472 KB |
+| findmnt -s -F /tmp/ul-fm-grande.fstab | C 6.65 ± 0.12 ms | Rust 3.04 ± 0.03 ms | 2.19x | RSS C 4816 KB | Rust 2492 KB |
+| findmnt -s -F /tmp/ul-fm-grande.fstab -T /srv/1999 | C 45.28 ± 0.71 ms | Rust 34.55 ± 0.42 ms | 1.31x | RSS C 4056 KB | Rust 2052 KB |
+| findmnt -F /tmp/ul-fm-grande.mi | C 62.79 ± 1.37 ms | Rust 12.66 ± 0.21 ms | 4.96x | RSS C 6040 KB | Rust 4236 KB |
+| findmnt -F /tmp/ul-fm-grande.mi -l -o TARGET,ID | C 6.37 ± 0.33 ms | Rust 4.05 ± 0.24 ms | 1.57x | RSS C 5588 KB | Rust 3436 KB |
+| findmnt -s -F /tmp/ul-fm-grande.fstab | C 6.84 ± 0.10 ms | Rust 3.16 ± 0.05 ms | 2.16x | RSS C 4780 KB | Rust 2596 KB |
+| findmnt -s -F /tmp/ul-fm-grande.fstab -T /srv/1999 | C 45.79 ± 1.16 ms | Rust 34.95 ± 0.87 ms | 1.31x | RSS C 3992 KB | Rust 2132 KB |
+| column  | C 2.35 ± 0.21 ms | Rust 1.07 ± 0.12 ms | 2.20x | RSS C 2368 KB | Rust 1320 KB |  (STDIN=ul-col-palavras)
+| column -x | C 2.32 ± 0.19 ms | Rust 1.00 ± 0.04 ms | 2.33x | RSS C 2372 KB | Rust 1320 KB |  (STDIN=ul-col-palavras)
+| column -c 200 | C 2.28 ± 0.14 ms | Rust 0.99 ± 0.04 ms | 2.31x | RSS C 2500 KB | Rust 1320 KB |  (STDIN=ul-col-palavras)
+| column -t | C 1.85 ± 0.13 ms | Rust 1.19 ± 0.11 ms | 1.55x | RSS C 2396 KB | Rust 1320 KB |  (STDIN=ul-col-tab)
+| column -J -N a,b,c,d | C 1.65 ± 0.17 ms | Rust 1.15 ± 0.04 ms | 1.44x | RSS C 2396 KB | Rust 1320 KB |  (STDIN=ul-col-tab)
+| column -t -R 2 -o | | C 1.89 ± 0.19 ms | Rust 1.30 ± 0.15 ms | 1.45x | RSS C 2340 KB | Rust 1404 KB |  (STDIN=ul-col-tab)
+| column -t -c 200 | C 69.87 ± 2.91 ms | Rust 23.85 ± 1.07 ms | 2.93x | RSS C 12180 KB | Rust 11156 KB |  (STDIN=ul-col-grande)
+| column  | C 16.96 ± 0.45 ms | Rust 6.16 ± 0.15 ms | 2.75x | RSS C 6204 KB | Rust 5464 KB |  (STDIN=ul-col-grande)
+| column -t | C 1.98 ± 0.11 ms | Rust 3.25 ± 0.10 ms | 0.61x | RSS C 2324 KB | Rust 2388 KB |  (STDIN=ul-col-largo; versão ANTIGA que passava pro C pra encolher: por isso 0,61x. Refeito abaixo)
+| column -t | C 2.17 ± 0.27 ms | Rust 1.31 ± 0.04 ms | 1.66x | RSS C 2348 KB | Rust 1376 KB |  (STDIN=ul-col-largo, encolher já em Rust)
+| column -t -c 40 -T 1 | C 2.13 ± 0.36 ms | Rust 1.41 ± 0.16 ms | 1.51x | RSS C 2336 KB | Rust 1408 KB |  (STDIN=ul-col-largo, encolher já em Rust)
+| column -t -s : | C 1.34 ± 0.12 ms | Rust 0.99 ± 0.11 ms | 1.36x | RSS C 2220 KB | Rust 1240 KB |  (STDIN=/etc/passwd)
+
+# Etapa 4 (2ª sessão). Entradas: /tmp/ul-x/lk (arquivo de trava vazio), /tmp/ul-look/dict (100 mil
+# palavras ordenadas), /tmp/ul-mcookie/grande (300 KB) e /tmp/ul-mcookie/enorme (20 MB),
+# "6000 uuids" = 6000 linhas de UUIDs v1/v4/v6/v7 na entrada padrão.
+# renice: SLEEP_PROPRIO é um sleep criado pelo próprio teste (nunca o PID 1 nem processo de outros).
+# flock -c e setsid/flock/taskset/ionice/chrt com comando: o tempo inclui o exec do filho, então a
+# diferença fica pequena; o RSS com -c é o do sh filho (igual nos dois).
+# mcookie aparece 2x porque o MD5 foi otimizado depois da 1ª medição (a 2ª linha é a que vale;
+# a de 20 MB é a da versão final).
+| setsid true | C 1.79 ± 0.07 ms | Rust 1.61 ± 0.07 ms | 1.11x | RSS C 1992 KB | Rust 1352 KB |
+| setsid -w true | C 1.76 ± 0.10 ms | Rust 1.71 ± 0.17 ms | 1.03x | RSS C 2036 KB | Rust 1348 KB |
+| setsid -f -w /bin/true | C 1.97 ± 0.18 ms | Rust 1.74 ± 0.18 ms | 1.13x | RSS C 1992 KB | Rust 1324 KB |
+| flock /tmp/ul-x/lk true | C 1.80 ± 0.07 ms | Rust 1.68 ± 0.08 ms | 1.08x | RSS C 2060 KB | Rust 1324 KB |
+| flock -n /tmp/ul-x/lk true | C 1.92 ± 0.12 ms | Rust 1.78 ± 0.07 ms | 1.08x | RSS C 2044 KB | Rust 1324 KB |
+| flock -s /tmp/ul-x/lk -c true | C 2.50 ± 0.23 ms | Rust 2.36 ± 0.11 ms | 1.06x | RSS C 3532 KB | Rust 3544 KB |  (RSS é o do sh filho; repetido 3x: 3188/3244/3280 vs 3244/3244/3280, ruído)
+| flock -u /tmp/ul-x/lk true | C 1.98 ± 0.13 ms | Rust 1.81 ± 0.12 ms | 1.09x | RSS C 2048 KB | Rust 1324 KB |
+| look abc /tmp/ul-look/dict | C 0.93 ± 0.06 ms | Rust 0.75 ± 0.04 ms | 1.24x | RSS C 2468 KB | Rust 1472 KB |
+| look -f ab /tmp/ul-look/dict | C 0.91 ± 0.07 ms | Rust 0.75 ± 0.04 ms | 1.21x | RSS C 2468 KB | Rust 1472 KB |
+| look zz /tmp/ul-look/dict | C 0.90 ± 0.04 ms | Rust 0.76 ± 0.04 ms | 1.19x | RSS C 2724 KB | Rust 1448 KB |
+| taskset 4 true | C 1.69 ± 0.07 ms | Rust 1.55 ± 0.07 ms | 1.09x | RSS C 1876 KB | Rust 1184 KB |
+| taskset -c 0-3 true | C 1.68 ± 0.17 ms | Rust 1.54 ± 0.07 ms | 1.09x | RSS C 2020 KB | Rust 1184 KB |
+| taskset -p 1 | C 0.93 ± 0.05 ms | Rust 0.79 ± 0.07 ms | 1.18x | RSS C 2032 KB | Rust 896 KB |
+| ionice  | C 1.05 ± 0.17 ms | Rust 0.77 ± 0.05 ms | 1.37x | RSS C 2004 KB | Rust 900 KB |
+| ionice -p 1 | C 0.92 ± 0.05 ms | Rust 0.76 ± 0.06 ms | 1.21x | RSS C 1884 KB | Rust 844 KB |
+| ionice -c 2 -n 3 true | C 1.71 ± 0.10 ms | Rust 1.61 ± 0.07 ms | 1.07x | RSS C 2004 KB | Rust 1212 KB |
+| renice 5 -p SLEEP_PROPRIO | C 0.93 ± 0.08 ms | Rust 0.73 ± 0.04 ms | 1.28x | RSS C 2000 KB | Rust 1096 KB |
+| renice 5 -p 999999999 | C 0.94 ± 0.05 ms | Rust 0.75 ± 0.05 ms | 1.25x | RSS C 2004 KB | Rust 1228 KB |
+| chrt -p 1 | C 1.02 ± 0.19 ms | Rust 0.83 ± 0.11 ms | 1.23x | RSS C 2052 KB | Rust 920 KB |
+| chrt -m | C 1.05 ± 0.11 ms | Rust 0.81 ± 0.11 ms | 1.30x | RSS C 2052 KB | Rust 908 KB |
+| chrt -o 0 true | C 1.67 ± 0.07 ms | Rust 1.59 ± 0.19 ms | 1.05x | RSS C 2016 KB | Rust 1308 KB |
+| chrt -f 1 true | C 1.65 ± 0.06 ms | Rust 1.58 ± 0.06 ms | 1.04x | RSS C 2016 KB | Rust 1312 KB |
+| uuidparse c232ab00-9414-11ec-b3c8-9e6bdeced846 1ec9414c-232a-6b00-b3c8-9e6bdeced846 017f22e2-79b0-7cc3-98c4-dc0c0c07398f xyz | C 1.08 ± 0.12 ms | Rust 0.91 ± 0.08 ms | 1.19x | RSS C 2284 KB | Rust 1572 KB |
+| uuidparse -J c232ab00-9414-11ec-b3c8-9e6bdeced846 1ec9414c-232a-6b00-b3c8-9e6bdeced846 017f22e2-79b0-7cc3-98c4-dc0c0c07398f xyz | C 1.15 ± 0.11 ms | Rust 0.87 ± 0.05 ms | 1.32x | RSS C 2288 KB | Rust 1612 KB |
+| uuidparse < 6000 uuids | C 21.93 ± 0.97 ms | Rust 12.45 ± 0.16 ms | 1.76x | RSS C 5032 KB | Rust 4492 KB |
+| mcookie  | C 0.95 ± 0.06 ms | Rust 0.78 ± 0.07 ms | 1.21x | RSS C 2124 KB | Rust 1144 KB |
+| mcookie -f /tmp/ul-mcookie/grande -m 300000 | C 1.43 ± 0.06 ms | Rust 1.42 ± 0.05 ms | 1.00x | RSS C 2124 KB | Rust 1312 KB |
+| mcookie -f /tmp/ul-mcookie/enorme -m 20000000 | C 31.11 ± 0.96 ms | Rust 30.33 ± 0.58 ms | 1.03x | RSS C 2112 KB | Rust 1384 KB |
+| mcookie  | C 0.99 ± 0.06 ms | Rust 0.80 ± 0.05 ms | 1.24x | RSS C 2112 KB | Rust 1236 KB |
+| mcookie -f /tmp/ul-mcookie/grande -m 300000 | C 1.50 ± 0.08 ms | Rust 1.32 ± 0.15 ms | 1.14x | RSS C 2104 KB | Rust 1364 KB |
+
+# cal: o Ubuntu não traz o cal do util-linux; o C aqui é o cal.c 2.41.4 compilado sobre a árvore
+# 2.39.3 (/tmp/ul-ref/bin241/cal: libcommon e libtcolors estáticas, glibc dinâmica).
+#   NULA_C_DIR=/tmp/ul-ref/bin241 python3 testes/medir.py cal ...
+| cal 1 2024 | C 1.02 ± 0.06 ms | Rust 0.95 ± 0.19 ms | 1.07x | RSS C 2320 KB | Rust 1468 KB |
+| cal -y 2024 | C 1.06 ± 0.09 ms | Rust 0.87 ± 0.12 ms | 1.22x | RSS C 2316 KB | Rust 1580 KB |
+| cal -3 | C 1.24 ± 0.21 ms | Rust 0.93 ± 0.12 ms | 1.34x | RSS C 2316 KB | Rust 1464 KB |
+| cal -wjy 2024 | C 1.18 ± 0.11 ms | Rust 0.87 ± 0.07 ms | 1.34x | RSS C 2316 KB | Rust 1496 KB |
+| cal -v -y 2024 | C 1.14 ± 0.06 ms | Rust 0.87 ± 0.07 ms | 1.30x | RSS C 2316 KB | Rust 1464 KB |
+| cal -n 2000 1 1900 | C 5.09 ± 0.41 ms | Rust 2.29 ± 0.19 ms | 2.23x | RSS C 2316 KB | Rust 1576 KB |

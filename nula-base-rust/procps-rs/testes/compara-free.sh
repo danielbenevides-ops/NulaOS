@@ -52,6 +52,22 @@ done
 for a in "x" "-z" "-h" "--help" "-V" "-ps" "-sp" "-s x" "-s -z" "-p x" "--pretty" "--since" "--pr" "--s" "-p -p"; do
   eval "cmp1 uptime \"\$UC\" $a"
 done
+# 4.0.6: -r/--raw, -c/--container, PROCPS_CONTAINER, e /proc/uptime e /proc/loadavg estranhos
+for up in 0.00 60.5 120.0 3600.5 7200.0 86400.5 90000.0 1500000000.0 3000000000.0 -5.0 1e3 0x10 "  42.5   7"; do
+  echo "$up 1.00" > "$W/uptime"; echo "1.00 2.50 10.00 1/100 123" > "$W/loadavg"
+  for a in "" "-p" "-r" "--raw" "-r x" "-c" "-c -p" "--container --pretty" "-pc" "-cs" "-rc" "-p -r" "x -r" "--ra" "--c" "--co"; do
+    eval "cmp1 uptime \"\$UC\" $a"
+  done
+  PROCPS_CONTAINER=1 cmp1 uptime "$UC"; PROCPS_CONTAINER= cmp1 uptime "$UC" -p; PROCPS_CONTAINER=1 cmp1 uptime "$UC" -r
+done
+for uf in "abc" "" "5" "1e3 2" "5 x" "nan 1" "inf 1"; do
+  for lf in "1 2 3" "" "5" "abc" "1e300 1 1" "1 2" "nan inf -inf" "99999999999999999999 1 1"; do
+    printf '%s\n' "$uf" > "$W/uptime"; printf '%s\n' "$lf" > "$W/loadavg"
+    for a in "" "-p" "-r" "-s" "-c" "-c -s" "-ps"; do
+      for L in C C.UTF-8; do LC_ALL=$L eval "cmp1 uptime \"\$UC\" $a"; done
+    done
+  done
+done
 echo "iguais: $ok  diferentes: $bad"
 IN
 unshare -m bash "$W/run.sh" "$W" "$C" "$UC" "$R" "$N" "$T"
