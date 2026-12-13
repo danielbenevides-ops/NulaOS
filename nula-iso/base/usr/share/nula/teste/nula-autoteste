@@ -44,7 +44,7 @@ if esperar 600 pgrep -u "$U" -x niri; then
 	ok niri-processo
 	sock=$(ls "$RUN"/niri.*.sock 2>/dev/null | head -1)
 	checar niri-responde como_u "NIRI_SOCKET=$sock niri msg version"
-	TB=180; grep -qx waybar /etc/nula/segundo-estagio.txt* 2>/dev/null && TB=1500
+	TB=180; grep -qix waybar /etc/nula/segundo-estagio.txt* 2>/dev/null && TB=1500
 	B=0; if esperar $TB pgrep -u "$U" -x waybar; then ok barra; B=1; else falha barra; fi
 	echo "NULA-TESTE tela"
 	sleep 40

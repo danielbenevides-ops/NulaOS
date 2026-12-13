@@ -17,7 +17,16 @@ PKGS=$(grep -v '^flatpak:' "$L" | tr '\n' ' ')
 APPS=$(grep '^flatpak:' "$L" | sed 's/^flatpak://' | tr '\n' ' ')
 ok=1
 # shellcheck disable=SC2086
-if [ -n "${PKGS# }" ] && ! xbps-install -Sy $PKGS; then ok=0; fi
+# tudo de uma vez; se der erro (ex.: um nome que sumiu do repo), um por um,
+# pra um pacote ruim não segurar os outros. O xbps antigo pede pra se atualizar antes.
+if [ -n "${PKGS# }" ] && ! xbps-install -Sy $PKGS; then
+	xbps-install -Syu xbps || true
+	if ! xbps-install -Sy $PKGS; then
+		for p in $PKGS; do
+			xbps-install -y "$p" || { echo "NULA: pacote $p falhou"; ok=0; }
+		done
+	fi
+fi
 if [ $ok = 1 ] && [ -n "${APPS# }" ]; then
 	if ! command -v flatpak >/dev/null 2>&1; then
 		xbps-install -Sy flatpak || ok=0
