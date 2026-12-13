@@ -54,11 +54,14 @@ jobs:
       - name: qemu com kvm
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf mtools dosfstools python3
+          sudo apt-get install -y qemu-system-x86 ovmf mtools dosfstools python3 xorriso
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: testar
-        run: sudo ./nula-iso/teste/testar-vm.sh "$PWD/NulaOS.iso" "$PWD/teste"
+        env:
+          TEMPO_FASE1: 3600
+          TEMPO_FASE2: 3600
+        run: sudo -E ./nula-iso/teste/testar-vm.sh "$PWD/NulaOS.iso" "$PWD/teste"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,6 +69,8 @@ jobs:
           path: |
             teste/resultado.txt
             teste/tela.png
+            teste/fase1.log
+            teste/fase2.log
   testar-ssd:
     if: ${{ inputs.testar }}
     needs: construir
@@ -82,7 +87,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: testar sem pendrive (SSD secundario + disco do Windows)
-        run: sudo ./nula-iso/teste/testar-ssd-vm.sh "$PWD/NulaOS.iso" "$PWD/teste-ssd"
+        env:
+          TEMPO_FASE1: 3600
+          TEMPO_FASE2: 3600
+        run: sudo -E ./nula-iso/teste/testar-ssd-vm.sh "$PWD/NulaOS.iso" "$PWD/teste-ssd"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

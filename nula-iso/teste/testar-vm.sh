@@ -27,6 +27,22 @@ CPU=qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt; [ $ACEL = kvm ] && CPU=host
 MEM=${MEM:-4096}
 echo "acelerador: $ACEL, OVMF: $OVMF_CODE"
 
+# ---- console na serial: a ISO oficial sai com "quiet" e sem ttyS0; pro teste
+# troca só a linha do kernel no grub_void.cfg (o resto da ISO fica igual)
+if command -v xorriso >/dev/null; then
+	xorriso -osirrox on -indev "$ISO" -extract /boot/grub/grub_void.cfg "$W/grub_void.cfg" >/dev/null 2>&1
+	chmod u+w "$W/grub_void.cfg" 2>/dev/null
+	if [ -s "$W/grub_void.cfg" ] && ! grep -q ttyS0 "$W/grub_void.cfg"; then
+		sed -i '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' "$W/grub_void.cfg"
+		rm -f "$W/teste.iso"
+		xorriso -indev "$ISO" -outdev "$W/teste.iso" -boot_image any replay \
+			-update "$W/grub_void.cfg" /boot/grub/grub_void.cfg >"$W/xorriso.log" 2>&1 &&
+			ISO="$W/teste.iso" && echo "console na serial: ligado (cópia da ISO em $ISO)"
+	fi
+else
+	echo "aviso: sem xorriso, a ISO roda sem console na serial (só as marcas NULA-*)"
+fi
+
 # ---- disco de respostas
 cat >"$W/instalar.conf" <<C
 DISCO=/dev/vda
@@ -71,7 +87,7 @@ timeout "${TEMPO_FASE1:-10800}" qemu-system-x86_64 $BASE \
 	-drive file="$ISO",media=cdrom,readonly=on \
 	-boot order=d -display none -serial file:"$W/fase1.log" || true
 if ! grep -a -q "NULA-INSTALAR ok" "$W/fase1.log"; then
-	echo "FASE 1 FALHOU ($(date +%T))"; tail -50 "$W/fase1.log"; exit 1
+	echo "FASE 1 FALHOU ($(date +%T))"; tail -200 "$W/fase1.log"; exit 1
 fi
 echo "fase 1 ok ($(date +%T))"
 
@@ -101,6 +117,6 @@ PY
 done
 grep -a "NULA-TESTE" "$W/fase2.log" | tr -d '\r' >"$W/resultado.txt" || true
 cat "$W/resultado.txt"
-grep -q "NULA-TESTE fim" "$W/resultado.txt" || { echo "FASE 2 NÃO TERMINOU"; tail -40 "$W/fase2.log"; exit 1; }
+grep -q "NULA-TESTE fim" "$W/resultado.txt" || { echo "FASE 2 NÃO TERMINOU"; tail -200 "$W/fase2.log"; exit 1; }
 if grep -q "NULA-TESTE falha" "$W/resultado.txt"; then echo "ALGUNS TESTES FALHARAM"; exit 2; fi
 echo "TUDO OK"

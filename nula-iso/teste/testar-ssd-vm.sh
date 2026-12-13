@@ -70,6 +70,8 @@ chmod -R u+w "$W/iso"
 [ -f "$W/iso/EFI/BOOT/BOOTX64.EFI" ] || { falha "iso-sem-EFI-BOOT (build antigo)"; exit 1; }
 grep -q '^default=linux$' "$W/iso/boot/grub/grub_void.cfg" || { falha "iso-sem-default-linux"; exit 1; }
 sed -i 's/^default=linux$/default=linuxram/' "$W/iso/boot/grub/grub_void.cfg"
+# console na serial só no teste (a ISO oficial sai com quiet)
+sed -i '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' "$W/iso/boot/grub/grub_void.cfg"
 mkfs.vfat -F 32 -n VOID_LIVE -C "$W/live.img" $(( ($(fim "$SSD" 2) - $(ini "$SSD" 2) + 1) / 2 )) >/dev/null
 ( cd "$W/iso" && mcopy -s -i "$W/live.img" ./* ::/ )
 dd if="$W/live.img" of="$SSD" bs=512 seek="$(ini "$SSD" 2)" conv=notrunc,sparse status=none
@@ -113,7 +115,7 @@ timeout "${TEMPO_FASE1:-7200}" qemu-system-x86_64 $BASE $DISCOS \
 	-drive file="$W/auto.img",format=raw,if=none,id=auto -device virtio-blk-pci,drive=auto \
 	-display none -serial file:"$W/fase1.log" || true
 if grep -a -q "NULA-INSTALAR ok" "$W/fase1.log"; then ok "instalou-pelo-ssd"; else
-	falha "instalou-pelo-ssd"; tail -60 "$W/fase1.log"; exit 1
+	falha "instalou-pelo-ssd"; tail -200 "$W/fase1.log"; exit 1
 fi
 
 # ---- conferências do lado de fora
@@ -143,6 +145,6 @@ timeout "${TEMPO_FASE2:-7200}" qemu-system-x86_64 $BASE $DISCOS \
 grep -a "NULA-TESTE" "$W/fase2.log" | tr -d '\r' >>"$RES" || true
 if [ "$(sha256sum "$WIN" | cut -d' ' -f1)" = "$SHA_WIN" ]; then ok "disco-do-windows-intacto-depois-do-boot"; else falha "disco-do-windows-intacto-depois-do-boot"; fi
 cat "$RES"
-grep -q "NULA-TESTE fim" "$RES" || { echo "FASE 2 NÃO TERMINOU"; tail -40 "$W/fase2.log"; exit 1; }
+grep -q "NULA-TESTE fim" "$RES" || { echo "FASE 2 NÃO TERMINOU"; tail -200 "$W/fase2.log"; exit 1; }
 if grep -q "falha" "$RES"; then echo "ALGUNS TESTES FALHARAM"; exit 2; fi
 echo "TUDO OK"
