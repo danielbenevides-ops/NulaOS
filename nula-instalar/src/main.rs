@@ -35,6 +35,7 @@ Arquivo --auto (KEY=valor; obrigatórios DISCO, USUARIO e SENHA):
   DISCO=/dev/vda  MAQUINA=nula  USUARIO=dani  SENHA=...  NOME=\"Dani\"
   FUSO=America/Fortaleza  TECLADO=br-abnt2  XKB=br  IDIOMA=pt_BR.UTF-8
   ENTRAR_SOZINHO=0|1  RELOGIO=localtime|utc  PONTO_VOLTA=1|0  TESTE=0|1
+  APAGAR_NTFS=0|1   (1 = pode apagar disco que tem NTFS/Windows; padrão 0, recusa)
   INITRAMFS=pc|generico   (pc = padrão: só o que este PC usa, instala e boota mais rápido)
   DEPOIS=desligar|reiniciar|nada   (quem usa é o serviço nula-auto)
 Log: /var/log/nula-instalar.log (copiado pro sistema instalado)
@@ -67,9 +68,17 @@ fn checar_disco(c: &conf::Conf) -> Result<(), String> {
     if !meta.file_type().is_block_device() {
         return Err(format!("{} não é um disco", c.disco));
     }
-    let uso = disco::em_uso(&c.disco);
+    let uso = disco::liberar_live(&c.disco);
     if !uso.is_empty() {
-        return Err(format!("{} está em uso ({}). É o pendrive da ISO?", c.disco, uso.join(", ")));
+        return Err(format!("{}: {}", c.disco, disco::explicar_uso(&uso)));
+    }
+    // nunca apaga disco com NTFS (o do Windows) sem a pessoa confirmar isso
+    if disco::conteudo(&c.disco).ntfs && !c.apagar_ntfs {
+        return Err(format!(
+            "{} tem partição NTFS (Windows ou arquivos do Windows). Não apago sem confirmação: \
+             no modo com perguntas, digite SIM quando ele avisar; no --auto, ponha APAGAR_NTFS=1",
+            c.disco
+        ));
     }
     if let Some(d) = disco::listar().into_iter().find(|d| d.nome == c.disco) {
         if d.bytes > 0 && d.bytes < MINIMO {
@@ -180,7 +189,7 @@ fn principal() -> Result<(), String> {
     let total = ini.elapsed().as_secs_f64();
     let resumo: Vec<String> = inst.tempos.iter().map(|(n, s)| format!("{}: {s:.0} s", n.split(' ').next().unwrap_or(n))).collect();
     println!("Tempo: {total:.0} s ({})", resumo.join(", "));
-    println!("Pronto! Tire o pendrive e reinicie. Login: {}", inst.c.usuario);
+    println!("Pronto! Tire o pendrive (se tiver) e reinicie. Login: {}", inst.c.usuario);
     if inst.c.ponto_volta {
         println!("Se um dia quebrar algo: `volta listar` e `volta voltar 1` volta pra instalação limpa (o /home fica).");
     }

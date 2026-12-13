@@ -14,7 +14,7 @@ index 6094bd5..461b217 100644
  MENU LABEL Re^boot
  COM32 reboot.c32
 diff --git a/mklive.sh b/mklive.sh
-index 82ac4c7..b32bb75 100755
+index 82ac4c7..6c91648 100755
 --- a/mklive.sh
 +++ b/mklive.sh
 @@ -133,7 +133,8 @@ install_prereqs() {
@@ -59,17 +59,20 @@ index 82ac4c7..b32bb75 100755
  			die "Failed to generate EFI loader"
  		fi
  		mkdir -p "${GRUB_EFI_TMPDIR}"/EFI/BOOT
-@@ -427,8 +425,7 @@ EOF
+@@ -427,8 +425,10 @@ EOF
  			build_grub_image arm64 aa64
              ;;
      esac
 -    umount "$GRUB_EFI_TMPDIR"
 -    losetup --detach "${LOOP_DEVICE}"
 +    mcopy -s -i "$GRUB_DIR"/efiboot.img "$GRUB_EFI_TMPDIR"/EFI ::/ || die "Failed to fill efiboot.img"
++    # NulaOS: EFI/BOOT também na árvore da ISO, pra bootar copiando os arquivos
++    # numa partição FAT32 (preparar-ssd.ps1, sem pendrive)
++    cp -r "$GRUB_EFI_TMPDIR"/EFI "$IMAGEDIR"/ || die "Failed to copy EFI dir"
      rm -rf "$GRUB_EFI_TMPDIR"
  }
  
-@@ -556,7 +553,7 @@ case "$TARGET_ARCH" in
+@@ -556,7 +556,7 @@ case "$TARGET_ARCH" in
  	x86_64*|i686*)
  		BOOTLOADERS=(syslinux grub)
  		IMAGE_TYPE='hybrid'

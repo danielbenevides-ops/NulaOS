@@ -54,6 +54,51 @@ pub fn grub_default(antigo: &str, teste: bool) -> String {
     )
 }
 
+/// /etc/grub.d/41_nula_windows: entrada do Windows no menu do GRUB, procurada
+/// na hora do boot (o bootmgfw.efi em qualquer disco). Só aparece se o
+/// os-prober não achou o Windows, pra não ficar duas vezes.
+pub const GRUB_WINDOWS: &str = r#"#!/bin/sh
+# NulaOS (nula-instalar): Windows no menu do GRUB, se existir em algum disco.
+set -e
+if command -v os-prober >/dev/null 2>&1 && [ "${GRUB_DISABLE_OS_PROBER:-false}" != true ] \
+	&& os-prober 2>/dev/null | grep -qi windows; then
+	exit 0
+fi
+cat <<'EOF'
+if [ "${grub_platform}" = "efi" ]; then
+	insmod part_gpt
+	insmod fat
+	insmod chain
+	if search --no-floppy --file --set=nula_win /EFI/Microsoft/Boot/bootmgfw.efi; then
+		menuentry "Windows" --class windows --class os {
+			search --no-floppy --file --set=root /EFI/Microsoft/Boot/bootmgfw.efi
+			chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+		}
+	fi
+fi
+EOF
+"#;
+
+/// Números (Boot0003 -> "0003") das entradas da NVRAM com esse nome exato, na
+/// saída do `efibootmgr`.
+pub fn entradas_efi(saida: &str, nome: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    for l in saida.lines() {
+        let Some(resto) = l.strip_prefix("Boot") else { continue };
+        if resto.len() < 5 || !resto[..4].chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        let r = resto[4..].trim_start_matches('*').trim_start();
+        // depois do nome vem um tab e o caminho (efibootmgr novo) ou nada
+        let rotulo = r.split('\t').next().unwrap_or("").trim_end();
+        let rotulo = rotulo.split("  ").next().unwrap_or("").trim_end();
+        if rotulo == nome {
+            v.push(resto[..4].to_string());
+        }
+    }
+    v
+}
+
 /// Sem /dev/disk/by-uuid no chroot o grub-mkconfig escreve root=/dev/vdb3, que
 /// muda de nome quando o pendrive sai. Troca pelo UUID. Devolve o texto novo e
 /// se ainda sobrou algum root=/dev/.
@@ -180,5 +225,16 @@ mod testes {
     #[test]
     fn agetty() {
         assert_eq!(agetty_sem_autologin("GETTY_ARGS=\"--noclear -a anon\"", "anon"), "GETTY_ARGS=\"--noclear\"");
+    }
+
+    #[test]
+    fn acha_entrada_do_instalador() {
+        let s = "BootCurrent: 0004\nBootNext: 0004\nBootOrder: 0000,0004\n\
+                 Boot0000* Windows Boot Manager\tHD(1,GPT,...)/File(\\EFI\\Microsoft\\Boot\\bootmgfw.efi)\n\
+                 Boot0004* NulaOS instalador\tHD(2,GPT,...)/File(\\EFI\\BOOT\\BOOTX64.EFI)\n\
+                 Boot0005* NulaOS\tHD(2,GPT,...)\n\
+                 Boot000A  NulaOS instalador\n";
+        assert_eq!(entradas_efi(s, "NulaOS instalador"), vec!["0004", "000A"]);
+        assert_eq!(entradas_efi(s, "NulaOS"), vec!["0005"]);
     }
 }

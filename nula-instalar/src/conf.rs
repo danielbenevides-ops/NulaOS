@@ -30,6 +30,8 @@ pub struct Conf {
     /// rápido e boota mais rápido, mas o disco não sobe fácil em outro PC.
     /// Volta pro genérico com `nula-instalar --initramfs generico`.
     pub so_este_pc: bool,
+    /// a pessoa confirmou apagar um disco que tem partição NTFS (Windows)
+    pub apagar_ntfs: bool,
 }
 
 impl Default for Conf {
@@ -49,6 +51,7 @@ impl Default for Conf {
             teste: false,
             ponto_volta: true,
             so_este_pc: true,
+            apagar_ntfs: false,
         }
     }
 }
@@ -121,6 +124,9 @@ impl Conf {
         }
         if let Some(v) = m.get("PONTO_VOLTA") {
             c.ponto_volta = sim(v);
+        }
+        if let Some(v) = m.get("APAGAR_NTFS") {
+            c.apagar_ntfs = sim(v);
         }
         if let Some(v) = m.get("INITRAMFS") {
             c.so_este_pc = !matches!(v.trim().to_lowercase().as_str(), "generico" | "genérico" | "todos");

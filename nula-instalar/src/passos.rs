@@ -311,6 +311,16 @@ impl Instalacao {
                 a.push("--no-nvram");
             }
             no_alvo(ALVO, &a)?;
+            // a entrada "NulaOS instalador" (do preparar-ssd.ps1) apontava pra partição
+            // da live, que acabou de ser apagada: tira da NVRAM
+            if efivars_gravavel() {
+                if let Ok(s) = saida(&["efibootmgr"]) {
+                    for n in gerar::entradas_efi(&s, "NulaOS instalador") {
+                        no_log(&format!("tirando a entrada Boot{n} (NulaOS instalador) da NVRAM"));
+                        tentar(&["efibootmgr", "-q", "-b", &n, "-B"]);
+                    }
+                }
+            }
             // cópia no caminho padrão: placas que esquecem a entrada da NVRAM ainda bootam
             let padrao = alvo("boot/efi/EFI/BOOT/BOOTX64.EFI");
             if !padrao.exists() {
@@ -322,6 +332,13 @@ impl Instalacao {
             no_alvo(ALVO, &["grub-install", "--target=i386-pc", &self.c.disco])?;
         } else if !self.efi {
             return Err("PC sem UEFI e a ISO não tem o grub BIOS (pacote grub)".into());
+        }
+        // Windows no menu (se tiver em algum disco)
+        let gw = alvo("etc/grub.d/41_nula_windows");
+        escrever(&gw, gerar::GRUB_WINDOWS)?;
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&gw, std::fs::Permissions::from_mode(0o755));
         }
         no_alvo(ALVO, &["grub-mkconfig", "-o", "/boot/grub/grub.cfg"])?;
         let cfg = alvo("boot/grub/grub.cfg");

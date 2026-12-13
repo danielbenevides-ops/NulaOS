@@ -83,3 +83,16 @@ rede, `xbps-install -Sun`, niri rodando e respondendo, barra, config do niri
 válida, som (wireplumber, pactl, saída de áudio), Steam e Vulkan 32 bits,
 xwayland-satellite, nula-gamer, `volta criar/listar` e acervo. Resultado em
 `resultado.txt`, print da tela em `tela.png`.
+
+## Sem pendrive: pelo SSD secundário (windows/)
+
+`windows/preparar-ssd.ps1` roda no Windows: apaga só o SSD que você escolher
+(recusa o disco do Windows), cria nele uma partição FAT32 de 4 GB com o nome
+`VOID_LIVE`, copia a ISO pra ela (a ISO traz `EFI/BOOT/BOOTX64.EFI` na árvore
+pra isso), liga o boot na RAM e marca o NulaOS só pro próximo boot
+(`bcdedit /set {fwbootmgr} bootsequence`). Na live, o `nula-instalar` sugere
+esse SSD, apaga a partição da live junto (ela já está na RAM), recusa disco
+com NTFS sem confirmação, põe o Windows no menu do GRUB e tira a entrada
+"NulaOS instalador" da NVRAM. Passo a passo em `windows/LEIA-ME.md`; o
+script e o LEIA-ME vão junto no artefato `NulaOS-iso`. Teste em VM:
+`teste/testar-ssd-vm.sh` (job `testar-ssd` do workflow).

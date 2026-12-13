@@ -116,6 +116,68 @@ pub fn em_uso(disco: &str) -> Vec<String> {
     v
 }
 
+/// Rótulo da partição da live quando ela foi copiada pro SSD (preparar-ssd.ps1,
+/// sem pendrive): o mesmo nome da ISO, que o dracut procura.
+pub const ROTULO_LIVE: &str = "VOID_LIVE";
+/// Onde o dracut monta a mídia da live.
+pub const MONTAGEM_LIVE: &str = "/run/initramfs/live";
+
+/// O que tem dentro de um disco (pelas partições), pra não apagar o errado.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Conteudo {
+    /// tem partição NTFS (Windows ou arquivos do Windows)
+    pub ntfs: bool,
+    /// tem a partição VOID_LIVE (a live copiada pelo preparar-ssd.ps1)
+    pub live: bool,
+}
+
+/// Lê `lsblk -lnpP -o NAME,TYPE,FSTYPE,LABEL <disco>`.
+pub fn ler_conteudo(saida: &str) -> Conteudo {
+    let mut c = Conteudo::default();
+    for l in saida.lines() {
+        let campos = pares(l);
+        let pega = |k: &str| campos.iter().find(|(a, _)| a == k).map(|(_, b)| b.clone()).unwrap_or_default();
+        if pega("TYPE") != "part" {
+            continue;
+        }
+        if pega("FSTYPE").eq_ignore_ascii_case("ntfs") {
+            c.ntfs = true;
+        }
+        if pega("LABEL") == ROTULO_LIVE {
+            c.live = true;
+        }
+    }
+    c
+}
+
+pub fn conteudo(disco: &str) -> Conteudo {
+    match Command::new("lsblk").args(["-lnpP", "-o", "NAME,TYPE,FSTYPE,LABEL", disco]).output() {
+        Ok(o) => ler_conteudo(&String::from_utf8_lossy(&o.stdout)),
+        Err(_) => Conteudo::default(),
+    }
+}
+
+/// Se o único uso do disco é a mídia da live montada e a live já está na RAM
+/// (boot pela opção "RAM"), desmonta ela. Devolve o que continua em uso.
+pub fn liberar_live(disco: &str) -> Vec<String> {
+    let uso = em_uso(disco);
+    let fim = format!(" em {MONTAGEM_LIVE}");
+    if !uso.is_empty() && uso.iter().all(|u| u.ends_with(&fim)) {
+        let _ = Command::new("umount").arg(MONTAGEM_LIVE).stderr(std::process::Stdio::null()).status();
+        return em_uso(disco);
+    }
+    uso
+}
+
+/// Explica o uso do disco em português, apontando a opção RAM quando é a live.
+pub fn explicar_uso(uso: &[String]) -> String {
+    let fim = format!(" em {MONTAGEM_LIVE}");
+    if uso.iter().any(|u| u.ends_with(&fim)) {
+        return "a live está rodando desse disco. Reinicie e escolha a opção \"(RAM)\" no menu do boot: ela copia a live pra memória e libera o disco".into();
+    }
+    format!("está em uso ({}). É o pendrive da ISO?", uso.join(", "))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -153,5 +215,24 @@ mod testes {
         assert_eq!(montagens_do_disco(mi, "/dev/sdb"), vec!["/dev/sdb em /mnt"]);
         assert_eq!(montagens_do_disco(mi, "/dev/nvme0n1"), vec!["/dev/nvme0n1p2 em /z"]);
         assert!(montagens_do_disco(mi, "/dev/sdc").is_empty());
+    }
+
+    #[test]
+    fn conteudo_do_disco() {
+        let s = "NAME=\"/dev/sdb\" TYPE=\"disk\" FSTYPE=\"\" LABEL=\"\"\n\
+                 NAME=\"/dev/sdb1\" TYPE=\"part\" FSTYPE=\"\" LABEL=\"\"\n\
+                 NAME=\"/dev/sdb2\" TYPE=\"part\" FSTYPE=\"vfat\" LABEL=\"VOID_LIVE\"\n";
+        assert_eq!(ler_conteudo(s), Conteudo { ntfs: false, live: true });
+        let w = "NAME=\"/dev/nvme0n1p1\" TYPE=\"part\" FSTYPE=\"vfat\" LABEL=\"\"\n\
+                 NAME=\"/dev/nvme0n1p3\" TYPE=\"part\" FSTYPE=\"ntfs\" LABEL=\"Windows\"\n";
+        assert_eq!(ler_conteudo(w), Conteudo { ntfs: true, live: false });
+        // o rótulo no próprio disco (sem partição) não conta
+        assert_eq!(ler_conteudo("NAME=\"/dev/sr0\" TYPE=\"rom\" FSTYPE=\"iso9660\" LABEL=\"VOID_LIVE\"\n"), Conteudo::default());
+    }
+
+    #[test]
+    fn explica_a_live() {
+        assert!(explicar_uso(&["/dev/sdb2 em /run/initramfs/live".into()]).contains("(RAM)"));
+        assert!(explicar_uso(&["/dev/sdc1 em /mnt".into()]).contains("pendrive"));
     }
 }
