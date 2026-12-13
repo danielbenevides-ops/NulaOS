@@ -12,6 +12,10 @@ Nada aqui foi testado num Void de verdade ainda.
 Ganhos (medicoes/medicoes.txt): 1,2x a 1,4x mais rápido, pico de memória 0,7 a 1,7 MB menor,
 um binário só (724 KB) no lugar de lspci + libpci + libkmod + libz + libudev.
 
+Revisão 0.1.0_2 (13/12): compilado com o perfil enxuto (`../perfil/nula-enxuto.sh`, com opt 3):
+std recompilada, panic=immediate-abort, sem libgcc_s. Binário 725 → 437 KB, pico de RAM 600-700 KB
+menor (lspci -n: 2436 → 1864 KB; o C usa 4168), tempo igual ou um pouco melhor. Testes iguais.
+
 Escolhas e diferenças:
 - só o lspci; setpci e update-pciids continuam os do C.
 - acesso pelo sysfs, /proc/bus/pci e dump (`-F`). Sem acesso direto a porta de I/O (intel-conf1/2)

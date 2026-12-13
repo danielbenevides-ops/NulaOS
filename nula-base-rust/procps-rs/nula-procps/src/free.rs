@@ -48,17 +48,16 @@ fn usage(err: bool) -> ! {
     let t = include_str!("free.help").replacen(" free [options]", &format!(" {} [options]", prog()), 1);
     if err {
         eprint!("{}", t);
-        std::process::exit(1);
+        crate::cio::exit(1);
     }
     print!("{}", t);
-    crate::close_stdout();
-    std::process::exit(0);
+    crate::cio::exit(0);
 }
 
 fn die(msg: String) -> ! {
-    let _ = std::io::stdout().flush();
+    crate::cio::flush();
     eprintln!("{}: {}", prog(), msg);
-    std::process::exit(1);
+    crate::cio::exit(1);
 }
 
 fn strerror(e: i32) -> String {
@@ -168,8 +167,41 @@ pub(crate) struct Mem {
 }
 
 pub(crate) fn read_meminfo() -> Mem {
+    parse_meminfo(&proc::read_file(b"/proc/meminfo", 64 * 1024).unwrap_or_default())
+}
+
+/// O meminfo da libproc2 abre o /proc/meminfo uma vez e deixa aberto (relê com lseek). Com o
+/// stdout fechado (`free >&-`) esse arquivo fica com o fd 1, a escrita falha com EBADF e o
+/// fclose do fim dá certo, por isso o C diz só "write error". Fazemos igual.
+static mut MEMINFO_FD: i32 = -1;
+fn read_meminfo_aberto() -> Vec<u8> {
+    let mut v = Vec::new();
+    unsafe {
+        if MEMINFO_FD < 0 {
+            MEMINFO_FD = libc::open(b"/proc/meminfo\0".as_ptr() as *const libc::c_char, libc::O_RDONLY);
+            if MEMINFO_FD < 0 {
+                return v;
+            }
+        } else if libc::lseek(MEMINFO_FD, 0, libc::SEEK_SET) < 0 {
+            return v;
+        }
+        let mut buf = [0u8; 4096];
+        while v.len() < 64 * 1024 {
+            let n = libc::read(MEMINFO_FD, buf.as_mut_ptr() as *mut _, buf.len());
+            if n < 0 && *libc::__errno_location() == libc::EINTR {
+                continue;
+            }
+            if n <= 0 {
+                break;
+            }
+            v.extend_from_slice(&buf[..n as usize]);
+        }
+    }
+    v
+}
+
+fn parse_meminfo(d: &[u8]) -> Mem {
     let mut m = Mem::default();
-    let d = proc::read_file(b"/proc/meminfo", 64 * 1024).unwrap_or_default();
     for line in d.split(|&c| c == b'\n') {
         let Some(k) = line.iter().position(|&c| c == b':') else { continue };
         let key = &line[..k];
@@ -287,6 +319,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     unsafe {
         PROG = a0.rsplit('/').next().unwrap_or(&a0).to_string();
     }
+    crate::cio::set_prog(&args[0]);
     unsafe { *libc::__errno_location() = 0 };
     proc::init_locale();
     unsafe { ERRNO_LOCALE = *libc::__errno_location() };
@@ -349,8 +382,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             HELP => usage(false),
             0x56 => {
                 println!("{} from procps-ng 4.0.6 (nula-procps {})", prog(), env!("CARGO_PKG_VERSION"));
-                crate::close_stdout();
-                return 0;
+                crate::cio::exit(0);
             }
             _ => usage(true),
         }
@@ -360,7 +392,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     }
     let sc = |v: u64| scale(v, exponent, si, human);
     loop {
-        let m = read_meminfo();
+        let m = parse_meminfo(&read_meminfo_aberto());
         let used = m.used;
         let cache = m.cached.wrapping_add(m.srecl);
         let swap_used = m.swap_used;
@@ -411,7 +443,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             }
         }
         {
-            let out = std::io::stdout();
+            let out = crate::cio::COut;
             let mut w = out.lock();
             let _ = w.write_all(o.as_bytes());
             let _ = w.flush();
@@ -419,17 +451,14 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
         if repeat_count {
             counter -= 1;
             if counter < 1 {
-                crate::close_stdout();
-                return 0;
+                crate::cio::exit(0);
             }
         }
         if !repeat {
             break;
         }
         print!("\n");
-        let _ = std::io::stdout().flush();
         unsafe { libc::usleep(interval.clamp(0, u32::MAX as i64) as u32) };
     }
-    crate::close_stdout();
-    0
+    crate::cio::exit(0)
 }

@@ -34,8 +34,17 @@ Números completos em `medicoes/medicoes.txt`. "Ativada" quer dizer que o pacote
 `/usr/lib/nula/utillinux/bin/FERRAMENTA` (lista em `pacote/FERRAMENTAS`). Só é ativada a
 ferramenta que ficou igual ao C e não ficou pior em tempo nem em RAM.
 
-Binário: cerca de 1,9 MB (1.872.520 bytes), estático (static-pie com a glibc), só com a crate `libc`. O C de cada
+Binário: cerca de 1,6 MB (1.571.208 bytes), estático (static-pie com a glibc), só com a crate `libc`. O C de cada
 ferramenta é pequeno, mas usa as bibliotecas do util-linux (libmount, libsmartcols, libblkid).
+
+Revisão 0.1.0_2 (13/12): compilado com o perfil enxuto (`../perfil/nula-enxuto.sh`: std recompilada
+junto com -Zbuild-std, panic=immediate-abort) com opt 3, mais o +crt-static de sempre. O binário caiu
+de 1.873.480 pra 1.571.208 bytes e o pico de RAM ficou menor ou igual em todos os 30 casos medidos
+(até -400 KB; ex.: cal -y 1312 -> 1120 KB, getopt 1040 -> 876 KB), com o mesmo tempo. Com opt "s"
+a RAM caía mais, mas os casos pesados ficavam até 27% mais lentos (findmnt -s com fstab grande).
+Testes de novo: 29210/29226 iguais (só o `-V` difere). Junto veio um conserto: com o stderr cheio
+ou fechado (`2>/dev/full`, `2>&-`) o C sai com erro no fim (close_stdout olha o stderr) e o Rust não
+saía; agora sai igual (getopt 3, os outros 1). Detalhes em `medicoes/medicoes.txt`, seção 13/12.
 
 ## Como ligar
 
@@ -104,8 +113,9 @@ desse jeito ainda usa a libsmartcols 2.39, por isso o `-n` não foi comparado co
 - `pacotes/`: o .xbps (x86_64) e o SHA256SUMS.
 - `PROGRESSO.md`: anotações de cada etapa.
 
-Compilar: `bash build.sh` (perfil Nula de `../perfil/nula-env.sh`, mais `+crt-static`; o alvo
-fica em /tmp/ul-target). Montar o pacote: `bash pacote/fazer_xbps.sh CAMINHO_DO_XBPS_CREATE`.
+Compilar: `bash build.sh` (perfil Nula de `../perfil/nula-env.sh`, perfil enxuto com opt 3 e
+`+crt-static`; precisa do rust-src; o binário sai em /tmp/ul-target/x86_64-unknown-linux-gnu/release/).
+Montar o pacote: `bash pacote/fazer_xbps.sh CAMINHO_DO_XBPS_CREATE`.
 
 ## Licenças
 
@@ -132,6 +142,11 @@ chrt (linha "runtime parameter" e `-T` em SCHED_OTHER), uuidparse com a libsmart
 (principalmente `-n` e a saída no terminal), e o `-h` de todas (deve ir pro C).
 
 E o cal contra o cal do Void (aqui as duas referências foram compiladas à mão).
+
+Perfil enxuto (0.1.0_2): conferir que o xbps-src compila com o `do_build` do template (precisa do
+pacote rust-src e de RUSTC_BOOTSTRAP=1), que o binário sai estático (static-pie) e medir de novo a
+RAM com o menor de muitas rodadas (com poucas o ruído passa de 100 KB). E os códigos de saída com
+`>/dev/full`, `2>/dev/full`, `>&-` e `2>&-` contra o util-linux 2.41 do Void.
 
 Não feitos: lsblk, lsns e lslocks (mudaram muito do 2.39 pro 2.41 e dependem de libblkid e
 libsmartcols 2.41, que não dá pra montar aqui; ficam pra uma sessão no Void de verdade).

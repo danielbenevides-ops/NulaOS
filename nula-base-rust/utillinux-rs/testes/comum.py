@@ -5,7 +5,7 @@ stdout, stderr e o código de saída. Uso pelos scripts testes/*_casos.py.
 
 Variáveis de ambiente:
   NULA_C_DIR    pasta dos binários em C (padrão /usr/bin)
-  NULA_RS       caminho do nula-utillinux (padrão /tmp/ul-target/release/nula-utillinux)
+  NULA_RS       caminho do nula-utillinux (padrão /tmp/ul-target/x86_64-unknown-linux-gnu/release/nula-utillinux)
   NULA_VERBOSO  1 = mostra cada diferença inteira
 """
 import os
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 C_DIR = os.environ.get("NULA_C_DIR", "/usr/bin")
-RS = os.environ.get("NULA_RS", "/tmp/ul-target/release/nula-utillinux")
+RS = os.environ.get("NULA_RS", "/tmp/ul-target/x86_64-unknown-linux-gnu/release/nula-utillinux")
 VERBOSO = os.environ.get("NULA_VERBOSO") == "1"
 
 

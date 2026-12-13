@@ -270,7 +270,7 @@ impl Index {
         let mut p = (off & MASK) as usize;
         let pushed = if off & F_PREFIX != 0 {
             let pre = self.chars(&mut p);
-            buf.extend_from_slice(pre);
+            junta(buf, pre);
             pre.len()
         } else {
             0
@@ -289,21 +289,11 @@ impl Index {
         if off & F_VALUES != 0 {
             let n = self.u32at(p);
             p += 4;
-            let mut linha = |v: &[u8], acc: &mut Vec<u8>| {
-                acc.extend_from_slice(buf);
-                acc.push(b' ');
-                acc.extend_from_slice(v);
-                acc.push(b'\n');
-                if acc.len() >= DUMP_BLOCO {
-                    w(acc);
-                    acc.clear();
-                }
-            };
             if self.mm {
                 for _ in 0..n {
                     p += 4;
                     let v = self.chars(&mut p);
-                    linha(v, acc);
+                    linha(buf, v, acc, w);
                 }
             } else {
                 let mut values: Vec<(u32, &[u8])> = Vec::new();
@@ -315,7 +305,7 @@ impl Index {
                     values.insert(pos, (prio, v));
                 }
                 for v in values {
-                    linha(v.1, acc);
+                    linha(buf, v.1, acc, w);
                 }
             }
         }
@@ -339,6 +329,34 @@ impl Index {
 
 /// Tamanho dos blocos de saída do dump.
 const DUMP_BLOCO: usize = 16 * 1024;
+
+/// extend_from_slice sempre embutido. Com a std recompilada (perfil enxuto) o compilador deixava
+/// o extend_from_slice do dump_at como chamada separada (+11% de instruções no modprobe -c).
+/// Uma linha "chave valor" do despejo (era um closure; como função inline(always) fica embutida
+/// também com a std recompilada).
+#[inline(always)]
+fn linha(buf: &[u8], v: &[u8], acc: &mut Vec<u8>, w: &mut dyn FnMut(&[u8])) {
+    junta(acc, buf);
+    acc.push(b' ');
+    junta(acc, v);
+    acc.push(b'\n');
+    if acc.len() >= DUMP_BLOCO {
+        w(acc);
+        acc.clear();
+    }
+}
+
+#[inline(always)]
+fn junta(v: &mut Vec<u8>, s: &[u8]) {
+    if v.capacity() - v.len() < s.len() {
+        v.reserve(s.len()); // só aqui chama o reserve (com a std em "s" ele não fica embutido)
+    }
+    // SAFETY: o reserve garante espaço pra s.len() bytes depois de v.len(); s não aponta pra v
+    unsafe {
+        std::ptr::copy_nonoverlapping(s.as_ptr(), v.as_mut_ptr().add(v.len()), s.len());
+        v.set_len(v.len() + s.len());
+    }
+}
 
 fn sub(key: &[u8], i: usize) -> &[u8] {
     if i <= key.len() {

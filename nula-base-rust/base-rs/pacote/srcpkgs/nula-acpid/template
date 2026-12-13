@@ -5,7 +5,7 @@
 # (perfil/nula-enxuto.sh): std recompilada com opt "s" e panic=immediate-abort, sem libgcc_s.
 pkgname=nula-acpid
 version=0.2.0
-revision=1
+revision=2
 build_style=cargo
 make_build_args="-p nula-acpid"
 hostmakedepends="rust-src"

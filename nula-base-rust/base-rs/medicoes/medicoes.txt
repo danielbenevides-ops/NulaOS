@@ -40,3 +40,63 @@ Binário: acpid 497 672 → 157 984 bytes; acpi_listen 315 800 → 35 208 bytes.
 De onde vinha a RAM (smaps): o código do próprio binário ficava quase todo residente (392 KB)
 e a libgcc_s somava 64 KB. Com a std recompilada sobram 140 KB do binário e nada da libgcc_s.
 teste_acpid.sh: igual ao C (só o pid nas linhas "rule from" muda); teste_acpid_input.sh: igual à 0.1.0.
+
+--- 13/12 b: which, gzip e ping com o perfil enxuto (revisão 0.1.0_2) ---
+Mesma VM, tudo em taskset -c 2. Tempo: hyperfine -N. RAM: ru_maxrss, menor de 5 rodadas
+(medido com um pai C estático minúsculo; o RSS do Python que medisse antes subiria tudo pra ~6 MB).
+"enx s" = std recompilada + immediate-abort + opt "s"; "enx 3" = igual mas com opt 3.
+Testes (testes/teste_*.sh): os três saem idênticos à versão atual nas duas variantes enxutas,
+e as diferenças pro C continuam só as já conhecidas (which ./x; taxa do gzip; ping -s 70000 e
+texto do -X).
+
+Tamanho (bytes)       atual     enx s     enx 3
+  which              337 672    43 184    56 488
+  gzip               571 336   210 160   277 392
+  ping               400 744    93 680   105 592
+
+which -a ls sh nada (1000 rodadas)   C (script debianutils) 1,1 ms; atual 1,1 ms; enx s 0,89 ms; enx 3 0,88 ms
+  RSS                                 C 1868; atual 2120; enx s 1604; enx 3 1616 KB
+
+gzip, mesmo tipo de arquivo misto de 100 MB (libs + /usr/share/doc), 5 rodadas
+  caso     C          atual      enx s      enx 3
+  -1       1,202 s    0,659 s    0,764 s    0,632 s
+  -6       3,320 s    1,184 s    1,304 s    1,173 s
+  -9       13,601 s   3,913 s    4,032 s    3,843 s
+  -d       0,510 s    0,160 s    0,167 s    0,159 s
+  2000 linhas  1,1 ms 1,4 ms     1,1 ms     1,2 ms
+  RSS -6   2160       2900       2224       2320 KB
+  RSS -d   1908       2644       1992       2064 KB
+  RSS peq  1780       2544       1844       1936 KB
+  Com opt "s" o gzip fica 4-16% mais lento comprimindo: por isso o gzip usa o enx 3, que é
+  até 1-4% mais rápido que o atual e gasta ~600 KB a menos.
+
+ping (namespace só com loopback; iputils 20240117 do Ubuntu como C)
+  RSS -c3 raw      C 2292; atual 2464; enx s 2292; enx 3 2240 KB  (dgram: igual)
+  flood 20 000     C 32 ms; atual 41 ms; enx s 41 ms; enx 3 41 ms (o resto é o kernel)
+
+Adotado: which com enx s; gzip e ping com enx 3. Nenhum depende mais da libgcc_s.
+
+--- 13/12 c: gzip e ping 0.1.0_3 (conserto da saída com erro de escrita) ---
+Achado: com panic=immediate-abort, o print!/eprint! da std entra em pânico quando a escrita falha
+(/dev/full, stderr cheio, cano fechado) e o pânico vira SIGILL (código 132). A 0.1.0_2 tinha isso
+em gzip -V/--help/-L/-l >/dev/full, gzip -dc /nao.gz 2>/dev/full, ping -V >/dev/full, ping -h e
+erros com 2>/dev/full, e ping rodando com o cano fechado.
+Também: a std reabre os fds 0/1/2 fechados como /dev/null antes do main, então ">&-" ficava
+invisível pro Rust (o C vê EBADF e avisa).
+Conserto: módulo novo src/saida.rs (o mesmo nos dois): print!/eprint! passam por funções que não
+entram em pânico e guardam o erro; um construtor em .init_array vê se 1 e 2 já vinham fechados.
+No fim, cada um sai como o C: gzip "\ngzip: [arquivo: ]erro" e código 1; ping
+"ping: write error[: erro]" e código 1, cano fechado = morre por SIGPIPE como o C.
+Levantamento (C x Rust; código de saída e stderr; modos >/dev/full, 2>/dev/full, >&-, 2>&- e
+cano fechado; 31 comandos de gzip, dmesg, mountpoint e ping = 155 casos):
+  0.1.0_2: 104/155 iguais (20 com SIGILL)     0.1.0_3: 152/155 iguais
+  (os 3 que sobram são o texto do ping -h, que já era diferente: o nula-ping tem menos opções)
+Testes: teste_gzip.sh e teste_ping.sh (raw e dgram) saem iguais à 0.1.0_2.
+Tempo (núcleo 2, hyperfine, 15 rodadas): gzip -6c 8 MB 32,8 → 31,9 ms; gzip -dc 4,0 → 4,0 ms;
+ping -V 0,87 → 0,87 ms. RSS (menor de 40): gzip -6c 2196 → 2200 KB; -dc 2068 → 2076 KB;
+ping -V 1664 → 1536 KB (diferenças de 1 página, ruído).
+Tamanho: gzip 277 392 → 280 016; ping 105 592 → 107 864 bytes.
+Pacotes: nula-gzip-0.1.0_3, nula-ping-0.1.0_3 (o which continua 0.1.0_2, não tinha o problema).
+nula-acpid 0.2.0_2: print!/eprint! sem panic (o C ignora erro de escrita) e o usage do acpid vai pro
+stderr como no C (a 0.1.0 mandava pro stdout). testes/teste_acpid_saida.sh: 84/84 iguais ao C
+(a 0.2.0_1 dava SIGILL com stdout cheio). Memória e tempo iguais aos da 0.2.0_1.

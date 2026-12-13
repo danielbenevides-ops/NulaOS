@@ -1,4 +1,28 @@
 //! nula-gzip: gzip/gunzip/zcat em Rust (deflate do zlib-rs, sem C).
+// print!/println!/eprint!/eprintln! sem panic (ver saida.rs). Ficam antes dos módulos.
+#[allow(unused_macros)]
+macro_rules! eprint {
+    ($($t:tt)*) => { $crate::saida::err(format!($($t)*).as_bytes()) };
+}
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    () => { $crate::saida::err(b"\n") };
+    ($($t:tt)*) => {{
+        let mut s = format!($($t)*);
+        s.push('\n');
+        $crate::saida::err(s.as_bytes());
+    }};
+}
+#[allow(unused_macros)]
+macro_rules! print {
+    ($($t:tt)*) => { $crate::saida::out(format_args!($($t)*)) };
+}
+#[allow(unused_macros)]
+macro_rules! println {
+    () => { $crate::saida::out(format_args!("\n")) };
+    ($($t:tt)*) => { $crate::saida::out(format_args!("{}\n", format_args!($($t)*))) };
+}
+mod saida;
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use std::ffi::CString;
 use std::fs::File;
@@ -559,9 +583,13 @@ fn compress_file(g: &mut G, mut f: File, iname: &str, md: &std::fs::Metadata) {
         eprint!("{}:\t", iname);
     }
     let r = if g.to_stdout {
-        let so = io::stdout();
-        let lock = io::BufWriter::with_capacity(128 * 1024, so.lock());
-        compress_stream(g.level, name, mtime, &mut f, lock)
+        if fd1_fechado() {
+            Err(io::Error::from_raw_os_error(libc::EBADF))
+        } else {
+            let so = io::stdout();
+            let lock = io::BufWriter::with_capacity(128 * 1024, so.lock());
+            compress_stream(g.level, name, mtime, &mut f, lock)
+        }
     } else {
         let out = format!("{}{}", iname, g.suffix);
         let of = match open_out(g, &out) {
@@ -596,7 +624,10 @@ fn compress_file(g: &mut G, mut f: File, iname: &str, md: &std::fs::Metadata) {
                 eprintln!("{}", G::ratio(v.0 as i64 - (v.1 - v.2) as i64, v.0 as i64));
             }
         }
-        Err(e) => g.err(&format!("stdout: {}", strerror(&e))),
+        Err(e) => {
+            eprintln!();
+            g.err(&format!("stdout: {}", strerror(&e)))
+        }
     }
 }
 
@@ -644,6 +675,11 @@ fn decompress_file(g: &mut G, f: File, iname: &str, md: &std::fs::Metadata) {
         return;
     }
     if g.to_stdout {
+        if fd1_fechado() {
+            eprintln!();
+            g.err("stdout: Bad file descriptor");
+            return;
+        }
         let so = io::stdout();
         let mut w = io::BufWriter::with_capacity(128 * 1024, so.lock());
         // zcat -f / gzip -dcf em arquivo que não é gzip: copia como está
@@ -658,7 +694,7 @@ fn decompress_file(g: &mut G, f: File, iname: &str, md: &std::fs::Metadata) {
             }
         }
         let r = decompress_stream(&mut inp, &mut w);
-        let _ = w.flush();
+        confere_flush(g, w.flush());
         match r {
             Ok((h, out, garbage)) => {
                 if garbage {
@@ -787,6 +823,10 @@ fn list_file(g: &mut G, f: File, iname: &str, md: &std::fs::Metadata) {
     if g.verbose > 0 {
         print!("defla {:08x} {} ", crc, ctime_short(mt));
     }
+    if let Ok(mut n) = NOME_SAIDA.lock() {
+        n.clear();
+        n.push_str(&uname);
+    }
     println!("{:>19} {:>19} {} {}", size, usize_, G::ratio(usize_ as i64 - (size as i64 - hb as i64), usize_ as i64), uname);
     g.total_in += size;
     g.total_out += usize_;
@@ -797,11 +837,11 @@ fn do_stdin(g: &mut G) {
     let decomp = g.decompress || g.test || g.list;
     if !decomp && g.force == 0 && unsafe { libc::isatty(1) } == 1 {
         eprintln!("{}: compressed data not written to a terminal. Use -f to force compression.\nFor help, type: {} -h", g.prog, g.prog);
-        std::process::exit(1);
+        sair(1);
     }
     if decomp && g.force == 0 && unsafe { libc::isatty(0) } == 1 {
         eprintln!("{}: compressed data not read from a terminal. Use -f to force decompression.\nFor help, type: {} -h", g.prog, g.prog);
-        std::process::exit(1);
+        sair(1);
     }
     let stdin = unsafe { File::from_raw_fd(0) };
     let md = stdin.metadata().ok();
@@ -819,13 +859,17 @@ fn do_stdin(g: &mut G) {
         };
         let so = io::stdout();
         let w = io::BufWriter::with_capacity(128 * 1024, so.lock());
-        match compress_stream(g.level, None, mtime, &mut r, w) {
+        let res = if fd1_fechado() { Err(io::Error::from_raw_os_error(libc::EBADF)) } else { compress_stream(g.level, None, mtime, &mut r, w) };
+        match res {
             Ok(v) => {
                 if g.verbose > 0 {
                     eprintln!("{}", G::ratio(v.0 as i64 - (v.1 - v.2) as i64, v.0 as i64));
                 }
             }
-            Err(e) => g.err(&format!("stdout: {}", strerror(&e))),
+            Err(e) => {
+            eprintln!();
+            g.err(&format!("stdout: {}", strerror(&e)))
+        }
         }
         return;
     }
@@ -844,6 +888,11 @@ fn do_stdin(g: &mut G) {
         }
         return;
     }
+    if fd1_fechado() {
+        eprintln!();
+        g.err("stdout: Bad file descriptor");
+        return;
+    }
     let so = io::stdout();
     let mut w = io::BufWriter::with_capacity(128 * 1024, so.lock());
     if g.force > 0 {
@@ -858,7 +907,7 @@ fn do_stdin(g: &mut G) {
         }
     }
     let res = decompress_stream(&mut inp, &mut w);
-    let _ = w.flush();
+    confere_flush(g, w.flush());
     match res {
         Ok((h, out, garbage)) => {
             if garbage {
@@ -870,6 +919,39 @@ fn do_stdin(g: &mut G) {
         }
         Err(e) => g.derr("stdin", &e),
     }
+}
+
+/// fd 1 veio fechado (`>&-`): a std pôs /dev/null no lugar, mas o C daria EBADF ao escrever.
+fn fd1_fechado() -> bool {
+    saida::FD1_FECHADO.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Erro no flush final do stdout: como o write_error do C ("\ngzip: stdout: ...", saída 1).
+fn confere_flush(g: &mut G, r: io::Result<()>) {
+    if let Err(e) = r {
+        eprintln!();
+        g.err(&format!("stdout: {}", strerror(&e)));
+    }
+}
+
+/// Nome que o C põe na mensagem de erro de escrita (o ofname dele): o arquivo do -l.
+static NOME_SAIDA: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Sai como o C: se um print! no stdout falhou (-V, --help, -L, -l com o stdout cheio), o
+/// write_error do gzip diz "\ngzip: [NOME: ]erro" e sai com 1.
+fn sair(code: i32) -> ! {
+    let e = saida::OUT_ERRNO.load(std::sync::atomic::Ordering::Relaxed);
+    if e != 0 && e != libc::EPIPE {
+        let nome = NOME_SAIDA.lock().map(|n| n.clone()).unwrap_or_default();
+        let msg = if e > 0 { saida::strerror(e) } else { "write error".into() };
+        if nome.is_empty() {
+            eprintln!("\ngzip: {}", msg);
+        } else {
+            eprintln!("\ngzip: {}: {}", nome, msg);
+        }
+        std::process::exit(1);
+    }
+    std::process::exit(code);
 }
 
 fn usage(prog: &str) -> String {
@@ -908,6 +990,7 @@ Report bugs to <bug-gzip@gnu.org>.
 }
 
 fn main() {
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) }; // como o C (a std do Rust ignora o SIGPIPE)
     let args: Vec<String> = std::env::args().collect();
     let prog0 = args.first().map(|s| base_name(s).to_string()).unwrap_or_else(|| "gzip".into());
     let mut g = G {
@@ -944,7 +1027,7 @@ fn main() {
     let bad = |g: &G, m: String| -> ! {
         eprintln!("{}: {}", g.prog, m);
         eprintln!("Try `{} --help' for more information.", g.prog);
-        std::process::exit(1);
+        sair(1);
     };
     while i < args.len() {
         let a = args[i].clone();
@@ -975,7 +1058,7 @@ fn main() {
                 "force" => g.force += 1,
                 "help" => {
                     print!("{}", usage(&g.prog));
-                    std::process::exit(0);
+                    sair(0);
                 }
                 "keep" => g.keep = true,
                 "list" => {
@@ -984,7 +1067,7 @@ fn main() {
                 }
                 "license" | "version" => {
                     println!("gzip 1.15 (nula-gzip {})\nCopyright (C) 2025 NulaOS.\nDeflate: zlib-rs.", env!("CARGO_PKG_VERSION"));
-                    std::process::exit(0);
+                    sair(0);
                 }
                 "no-name" => g.no_name = Some(true),
                 "name" => g.no_name = Some(false),
@@ -1025,7 +1108,7 @@ fn main() {
                 'f' => g.force += 1,
                 'h' | 'H' | '?' => {
                     print!("{}", usage(&g.prog));
-                    std::process::exit(0);
+                    sair(0);
                 }
                 'k' => g.keep = true,
                 'l' => {
@@ -1034,7 +1117,7 @@ fn main() {
                 }
                 'L' | 'V' => {
                     println!("gzip 1.15 (nula-gzip {})\nCopyright (C) 2025 NulaOS.\nDeflate: zlib-rs.", env!("CARGO_PKG_VERSION"));
-                    std::process::exit(0);
+                    sair(0);
                 }
                 'n' => g.no_name = Some(true),
                 'N' => g.no_name = Some(false),
@@ -1065,7 +1148,7 @@ fn main() {
     }
     if g.suffix.is_empty() || g.suffix.contains('/') {
         eprintln!("{}: invalid suffix '{}'", g.prog, g.suffix);
-        std::process::exit(1);
+        sair(1);
     }
     if g.test {
         g.to_stdout = true;
@@ -1089,5 +1172,5 @@ fn main() {
         );
     }
     let _ = io::stdout().flush();
-    std::process::exit(g.exit_code);
+    sair(g.exit_code);
 }

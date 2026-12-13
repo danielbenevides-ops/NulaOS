@@ -2,10 +2,12 @@
 #
 # OPT-IN: não troca o lspci do sistema. Ative com NULA_LSPCI=1 (files/nula-lspci.sh).
 # Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil enxuto (revisão 2): std recompilada junto (-Zbuild-std), panic=immediate-abort, opt 3, sem libgcc_s.
 pkgname=nula-lspci
 version=0.1.0
-revision=1
+revision=2
 build_style=cargo
+hostmakedepends="rust-src"
 depends="hwids"
 short_desc="NulaOS: lspci (compatível com pciutils 3.14) em Rust"
 maintainer="DC·ДК <nula@localhost>"
@@ -19,6 +21,15 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-lspci ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto (13/12): opt 3 (com "s" ficava ~2% mais lento lendo o pci.ids.gz);
+	# 725 -> 437 KB, RSS 650-700 KB menor, mesmo tempo
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -p nula-lspci -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

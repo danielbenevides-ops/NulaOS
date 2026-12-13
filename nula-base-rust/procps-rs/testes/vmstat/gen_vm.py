@@ -46,7 +46,7 @@ def write(d, seedm):
         S.append("%-17s %6d %6d %6d %4d %4d : tunables    0    0    0 : slabdata %6d %6d      0" % (nm, v[0], v[1], v[2], v[3], v[4], v[1]//max(1,v[3]), v[1]//max(1,v[3])))
     open(d+"/slabinfo","w").write("\n".join(S)+"\n")
     open(d+"/uptime","w").write("%.2f %.2f\n" % (up[0], up[1]))
-    os.system("python3 /home/user/w/procps-rs/testes/gen_meminfo.py %d > %s/meminfo" % (seedm, d))
+    os.system("python3 %s/../gen_meminfo.py %d > %s/meminfo" % (os.path.dirname(os.path.abspath(__file__)), seedm, d))
 write(out + "/init", seed*100)
 for k in range(1, n+1):
     for i in range(10):

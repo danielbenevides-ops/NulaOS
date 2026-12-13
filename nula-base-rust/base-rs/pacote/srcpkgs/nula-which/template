@@ -2,11 +2,13 @@
 #
 # OPT-IN: não troca o which do sistema. Ative com NULA_WHICH=1 (files/nula-which.sh).
 # Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil enxuto (revisão 2): std recompilada junto (-Zbuild-std), panic=immediate-abort, opt "s", sem libgcc_s.
 pkgname=nula-which
 version=0.1.0
-revision=1
+revision=2
 build_style=cargo
 make_build_args="-p nula-which"
+hostmakedepends="rust-src"
 short_desc="NulaOS: which (compatível com GNU which 2.25) em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="BSD-2-Clause"
@@ -21,6 +23,14 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-which $r/nula-gzip $r/nula-ping $r/nula-acpid ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto (13/12): opt "s": 337 KB -> 43 KB, RSS 2120 -> 1604 KB, um pouco mais rápido
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -p nula-which -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

@@ -74,7 +74,7 @@ import subprocess
 for args in [["-o", "a", "--", "-a"], ["a", "-a"]]:
     for redir in ["/dev/full"]:
         res = []
-        for exe in ["/usr/bin/getopt", os.environ.get("NULA_RS", "/tmp/ul-target/release/nula-utillinux")]:
+        for exe in ["/usr/bin/getopt", os.environ.get("NULA_RS", "/tmp/ul-target/x86_64-unknown-linux-gnu/release/nula-utillinux")]:
             with open(redir, "wb") as f:
                 p = subprocess.run(["getopt"] + args, executable=exe, stdout=f, stderr=subprocess.PIPE, env={"LC_ALL": "C"})
             res.append((p.stderr, p.returncode))
@@ -86,7 +86,7 @@ for args in [["-o", "a", "--", "-a"], ["a", "-a"]]:
 # stdout fechado
 for args in [["-o", "a", "--", "-a"], ["-o", "a", "--"] + ["x" * 50] * 300]:
     res = []
-    for exe in ["/usr/bin/getopt", os.environ.get("NULA_RS", "/tmp/ul-target/release/nula-utillinux")]:
+    for exe in ["/usr/bin/getopt", os.environ.get("NULA_RS", "/tmp/ul-target/x86_64-unknown-linux-gnu/release/nula-utillinux")]:
         p = subprocess.run(["getopt"] + args, executable=exe, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                            env={"LC_ALL": "C"}, pass_fds=(), preexec_fn=lambda: os.close(1))
         res.append((p.stderr, p.returncode))

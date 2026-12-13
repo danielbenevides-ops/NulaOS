@@ -1,6 +1,8 @@
 #!/bin/bash
-# compara /usr/bin/pwdx com /tmp/pwdx (Rust): stdout, stderr, juntos e código de saída
-T=$(mktemp -d /tmp/pwdxt.XXXX); ok=0; bad=0
+# compara o pwdx do C (CB, padrão /usr/bin/pwdx) com o Rust (RB, padrão /tmp/pwdx, link pro
+# nula-procps com o nome pwdx): stdout, stderr, juntos, /dev/full e código de saída
+CB=${CB:-/usr/bin/pwdx}; RB=${RB:-/tmp/pwdx}
+T=$(mktemp -d /tmp/procps-pwdxt.XXXX); ok=0; bad=0
 mkdir -p "$T/com espaço" "$T/$(printf 'nova\nlinha')" "$T/ação_ü" "$T/x"
 L="$T/x"; for i in $(seq 1 60); do L="$L/diretorio_bem_comprido_$i"; done; mkdir -p "$L"
 P=()
@@ -13,9 +15,9 @@ CASOS=("${P[0]}" "${P[1]}" "${P[2]}" "${P[3]}" "${P[4]}" "$$" "1" "2" "999999" "
 for c in "${CASOS[@]}"; do
   for modo in sep junto full; do
     case $modo in
-      sep) a="$(/usr/bin/pwdx $c 2>/tmp/ea; echo rc=$?)$(cat /tmp/ea)"; b="$(/tmp/pwdx $c 2>/tmp/eb; echo rc=$?)$(cat /tmp/eb | sed 's|^/tmp/pwdx:|/usr/bin/pwdx:|')";;
-      junto) a="$(/usr/bin/pwdx $c 2>&1 | cat; echo rc=${PIPESTATUS[0]})"; b="$(/tmp/pwdx $c 2>&1 | sed 's|^/tmp/pwdx:|/usr/bin/pwdx:|'; echo rc=${PIPESTATUS[0]})";;
-      full) a="$(/usr/bin/pwdx $c 2>&1 >/dev/full; echo rc=$?)"; b="$(/tmp/pwdx $c 2>&1 >/dev/full | sed 's|^/tmp/pwdx:|/usr/bin/pwdx:|'; echo rc=${PIPESTATUS[0]})";;
+      sep) a="$($CB $c 2>$T/ea; echo rc=$?)$(sed "s|^$CB:|pwdx:|" $T/ea)"; b="$($RB $c 2>$T/eb; echo rc=$?)$(sed "s|^$RB:|pwdx:|" $T/eb)";;
+      junto) a="$($CB $c 2>&1 | sed "s|^$CB:|pwdx:|"; echo rc=${PIPESTATUS[0]})"; b="$($RB $c 2>&1 | sed "s|^$RB:|pwdx:|"; echo rc=${PIPESTATUS[0]})";;
+      full) a="$($CB $c 2>&1 >/dev/full | sed "s|^$CB:|pwdx:|"; echo rc=${PIPESTATUS[0]})"; b="$($RB $c 2>&1 >/dev/full | sed "s|^$RB:|pwdx:|"; echo rc=${PIPESTATUS[0]})";;
     esac
     if [ "$a" == "$b" ]; then ok=$((ok+1)); else bad=$((bad+1)); echo "DIFERE caso='$c' modo=$modo"; diff <(echo "$a") <(echo "$b") | head -8; fi
   done

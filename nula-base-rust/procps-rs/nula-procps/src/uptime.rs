@@ -27,11 +27,10 @@ fn usage(prog: &str, err: bool) -> ! {
     let t = include_str!("uptime.help").replacen(" uptime [options]", &format!(" {} [options]", prog), 1);
     if err {
         eprint!("{}", t);
-        std::process::exit(1);
+        crate::cio::exit(1);
     }
     print!("{}", t);
-    crate::close_stdout();
-    std::process::exit(0);
+    crate::cio::exit(0);
 }
 
 fn strerror(e: i32) -> String {
@@ -40,18 +39,16 @@ fn strerror(e: i32) -> String {
 
 /// err(3): "prog: msg: strerror(errno)" e sai com 1.
 fn die(prog: &str, msg: &str, e: i32) -> ! {
-    let _ = std::io::stdout().flush();
+    crate::cio::flush();
     eprintln!("{}: {}: {}", prog, msg, strerror(e));
-    crate::close_stdout();
-    std::process::exit(1);
+    crate::cio::exit(1);
 }
 
 /// errx(3)
 fn diex(prog: &str, msg: &str) -> ! {
-    let _ = std::io::stdout().flush();
+    crate::cio::flush();
     eprintln!("{}: {}", prog, msg);
-    crate::close_stdout();
-    std::process::exit(1);
+    crate::cio::exit(1);
 }
 
 /// fopen + fscanf(fp, "%lf %lf ...") + fclose, pela própria libc: assim até o errno que sobra
@@ -291,6 +288,7 @@ pub(crate) fn uptime_only(mut secs: f64, pretty: bool) -> String {
 pub fn main(args: Vec<Vec<u8>>) -> i32 {
     let a0 = String::from_utf8_lossy(&args[0]).into_owned();
     let prog = a0.rsplit('/').next().unwrap_or(&a0).to_string();
+    crate::cio::set_prog(&args[0]);
     unsafe {
         *libc::__errno_location() = 0;
     }
@@ -310,18 +308,15 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
                 b'h' => usage(&prog, false),
                 b'r' => {
                     let r = raw(&prog);
-                    crate::close_stdout();
-                    return r;
+                    crate::cio::exit(r);
                 }
                 b's' => {
                     let r = since(&prog, container);
-                    crate::close_stdout();
-                    return r;
+                    crate::cio::exit(r);
                 }
                 b'V' => {
                     println!("{} from procps-ng 4.0.6 (nula-procps {})", prog, env!("CARGO_PKG_VERSION"));
-                    crate::close_stdout();
-                    return 0;
+                    crate::cio::exit(0);
                 }
                 _ => usage(&prog, true),
             },
@@ -361,10 +356,9 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     if s.len() >= UPTIME_LEN {
         die(&prog, "Cannot get system uptime", ultimo_errno);
     }
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut w = out.lock();
     let _ = writeln!(w, "{}", s);
     drop(w);
-    crate::close_stdout();
-    0
+    crate::cio::exit(0)
 }

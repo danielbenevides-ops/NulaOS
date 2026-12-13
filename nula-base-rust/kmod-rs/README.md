@@ -31,8 +31,16 @@ Contra o kmod 34.2 (medicoes/medicoes.txt, núcleo 3, 100 execuções, pico de m
 O modinfo empata no tempo: conforme a rodada sai entre 0,97x e 1,03x, sempre dentro do desvio, e o
 callgrind conta as mesmas instruções nos dois (quase tudo é a libzstd descompactando). É o caso
 mais apertado; vale medir de novo no Void. Contra o kmod 31 do Ubuntu tudo ganha com folga (o
-modprobe -c fica 5,6x mais rápido e o depmod 1,36x). O binário tem 576 KB e só liga na libc. O kmod
+modprobe -c fica 5,6x mais rápido e o depmod 1,36x). O binário tem 269 KB (0.1.0_2; era 576 KB) e só liga na libc. O kmod
 C do Void tem 202 KB e liga na libzstd, liblzma e libz.
+
+Revisão 0.1.0_2 (13/12): compilado com o perfil enxuto (`../perfil/nula-enxuto.sh`: std recompilada
+junto, panic=immediate-abort), com a std em opt 3 e o crate ainda em "s". O binário caiu de 577 KB pra
+269 KB e o pico de RAM caiu de 100 a 250 KB em todos os cenários (ex.: lsmod 150 módulos 2056 -> 1860
+KB, modprobe -c 4340 -> 4128 KB, modinfo por nome 3508 -> 3292 KB), com o mesmo tempo (rodadas
+alternadas). Pra isso o index.rs ganhou duas funções #[inline(always)] (junta e linha): sem elas,
+com a std recompilada, o modprobe -c fazia 11% mais instruções. Testes iguais à versão anterior.
+Detalhes em `medicoes/medicoes.txt`, seção 13/12.
 
 ## O que vai pro kmod em C
 
@@ -119,10 +127,11 @@ Variáveis: `KMOD_C` (kmod em C, padrão /usr/bin/kmod), `KMOD_R` (binário Rust
 ## Pacote
 
 ```
-source ../perfil/nula-env.sh
-CARGO_TARGET_DIR=/tmp/km-target-void cargo build --release --no-default-features --features kmod34,sem-openssl
-bash pacote/fazer_xbps.sh /caminho/xbps-create /tmp/km-target-void/release/nula-kmod
+source ../perfil/nula-env.sh && source ../perfil/nula-enxuto.sh && export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+CARGO_TARGET_DIR=/tmp/km-target-void cargo build --release --no-default-features --features kmod34,sem-openssl $NULA_ENXUTO_ARGS
+bash pacote/fazer_xbps.sh /caminho/xbps-create /tmp/km-target-void/x86_64-unknown-linux-gnu/release/nula-kmod
 ```
+(o perfil enxuto precisa do rust-src: `rustup component add rust-src`; no Void, pacote rust-src)
 Instala /usr/lib/nula/kmod/bin/nula-kmod, os links das ferramentas ativadas e
 /etc/profile.d/nula-kmod.sh (só age com `NULA_KMOD=1`).
 
@@ -137,3 +146,6 @@ Instala /usr/lib/nula/kmod/bin/nula-kmod, os links das ferramentas ativadas e
 - O repasse pro /usr/bin/kmod: `insmod`, `rmmod`, `modprobe MÓDULO`, `-s` e `-vv`. Faça isso numa
   máquina de teste, porque carrega módulo de verdade.
 - Tempo e memória contra o kmod do Void (testes/medir.py), principalmente o modinfo, que empatou.
+- Perfil enxuto (0.1.0_2): que o xbps-src compila com o `do_build` do template (rust-src e
+  RUSTC_BOOTSTRAP=1), e medir de novo a RAM (menor de muitas rodadas) e o tempo do modprobe -c, que
+  dependia de o compilador embutir o extend_from_slice (agora forçado com #[inline(always)]).

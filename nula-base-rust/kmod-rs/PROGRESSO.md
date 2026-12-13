@@ -82,3 +82,14 @@ Binário multicall `nula-kmod` (target em /tmp/km-target). Compilar:
 - pacotes/nula-kmod-0.1.0_1.x86_64.xbps, sha256 a8f86fb29c04ecea35de312bb02f59544767aa9550e95885aedddacf8b2f73f9
   (binário 576088 bytes, sha256 4b09821a...072c, só libc; depende de kmod>=34_1, libzstd, liblzma, zlib).
 - README.md atualizado. Não feito: tracepath (item 5).
+
+## 13/12: perfil enxuto, revisão 0.1.0_2
+
+- Perfil enxuto testado (std recompilada, panic=immediate-abort). Crate em "s" (Cargo.toml), std em s ou 3.
+- 1ª medição: modprobe -c mais lento com enx 3; callgrind: extend_from_slice e o closure "linha" do
+  dump_at não eram mais embutidos (+11% instruções). Conserto: junta() e linha() #[inline(always)]
+  no index.rs e reserve só quando falta espaço. Depois: enx 3 21,98 M contra 22,31 M da atual.
+- Adotado enx 3: 269 KB (era 577), RAM -100 a -250 KB, tempo igual (rodadas alternadas).
+- Testes: lsmod 838/838, modinfo 4606/4606, depmod 536/536, modprobe 2086/2086 (contra o 34.2).
+- >/dev/full, 2>/dev/full, >&-, 2>&-: igual ao C.
+- Template (do_build enxuto, revision=2, hostmakedepends rust-src), fazer_xbps.sh 0.1.0_2, .xbps novo.

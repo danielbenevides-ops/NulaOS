@@ -1,33 +1,48 @@
-# procps-rs: parte do procps-ng em Rust (nula-procps 0.4.0)
+# procps-rs: parte do procps-ng em Rust (nula-procps 0.5.0)
 
-Parte do procps-ng reescrita em Rust (crate `nula-procps`, um binário só que vira `pgrep`, `pkill`,
-`pidwait`, `pidof`, `pmap`, `ps`, `vmstat`, `w`, `free`, `uptime`, `sysctl` ou `pwdx` pelo nome), com a
-mesma saída byte a byte: stdout, stderr e código de saída, nos locales C e C.UTF-8. Licença
-GPL-2.0-or-later, a mesma do procps-ng, porque segue o comportamento dele.
+Parte do procps-ng reescrita em Rust (crate `nula-procps`), com a mesma saída byte a byte:
+stdout, stderr e código de saída, nos locales C e C.UTF-8. Licença GPL-2.0-or-later, a mesma do
+procps-ng, porque segue o comportamento dele. São quatro binários, todos do mesmo código-fonte:
+- `nula-procps`: um binário só que vira `pgrep`, `pkill`, `pidwait`, `pidof`, `pmap`, `ps`,
+  `vmstat`, `w`, `free`, `uptime`, `sysctl` ou `pwdx` pelo nome com que é chamado;
+- `nula-free`, `nula-uptime`, `nula-pwdx`: uma ferramenta só cada (src/so/). No binário grande o
+  código todo fica residente na memória, e nessas três isso deixava o pico de RAM acima do C.
+  Sozinhas (o LTO tira o resto) ficam abaixo do C.
 
-A referência agora é o **procps-ng 4.0.6** (a versão do Void), compilado aqui sem systemd, como
-no Void. Até a 0.3.0 a referência era o 4.0.4 do Ubuntu; o 4.0.6 mudou o escape de nomes, o
-uptime, o vmstat, o ps e o pgrep, e tudo foi portado. Contra o 4.0.4 a saída já não é igual.
+A referência é o **procps-ng 4.0.6** (a versão do Void), compilado aqui sem systemd, como no
+Void. Até a 0.3.0 a referência era o 4.0.4 do Ubuntu; contra o 4.0.4 a saída já não é igual.
+
+Desde a 0.5.0 tudo é compilado com o **perfil enxuto** (`../perfil/nula-enxuto.sh`): a std do
+Rust é recompilada junto (`-Zbuild-std`), com opt-level "s" e panic=immediate-abort. O
+`nula-procps` caiu de 667 KB pra 358 KB. Junto vieram consertos de erro de escrita que a 0.4.0
+tinha (stderr cheio dava panic; `free`, `uptime` e `vmstat` com stdout cheio ou fechado não
+avisavam "write error"); o teste novo `testes/compara-escrita.sh` cobre isso (236 de 236; a 0.4.0
+dava 149).
+
+Números da Leva 10 (13/12/2026; tempo: média do hyperfine, 300 rodadas, só o núcleo 1; RAM: menor
+pico de 5 rodadas, ru_maxrss):
 
 | ferramenta | igual ao C 4.0.6 | tempo C → Rust | pico de RAM C → Rust | link no pacote |
 |---|---|---|---|---|
-| pgrep | 4146 de 4156 (os 10 são corridas com processos de outros) | 5,4 → 2,0 ms | 2932 → 2272 KB | sim |
-| pkill, pidwait | 1044 de 1044 | 5,3 → 1,9 ms | 2932 → 2144 KB | sim (novo) |
-| pidof | 8603 de 8603 | 2,2 → 1,5 ms | 2268 → 2200 KB | sim (novo) |
-| pmap | 1985 de 1985 + 1504 de 1504 (processos reais) | 1,3 → 1,1 ms | 2408 → 2176 KB | sim (novo) |
-| ps | 640 de 640 | `ps -ef` 6,5 → 3,4 ms | 4836 → 2772 KB | sim |
-| vmstat | 490 de 500 (os 10 são `-V`) | 1,3 → 1,0 ms | 2176 → 2176 KB | sim |
-| w | 5936 de 5936 | 2,8 → 2,4 ms (`-t` 3,3 → 2,5) | 2748 → 2468 KB | sim (novo) |
-| sysctl | 7530 de 7530 | 0,95 → 0,91 ms | 1820 → 1920–2120 KB | **não** (RAM) |
-| free, uptime | 4268 de 4270 (só o `-V`) | 0,98 → 0,94 ms | ~2070 → 2140–2350 KB | **não** (RAM) |
-| pwdx | 119 de 129 (os 10 são `-V`) | — | 1896 → 2140 KB | **não** (RAM) |
+| pgrep | 4150 de 4156 (os 6 são `-V`) | 5,5 → 2,0 ms | 3036 → 2184 KB | sim |
+| pkill, pidwait | 1040 de 1044 (os 4 são `-V`) | 5,8 → 2,1 ms | 2952 → 2120 KB | sim |
+| pidof | 8213 de 8213 | 2,2 → 1,5 ms | 2304 → 2192 KB | sim |
+| pmap | 1985 de 1985 + 2494 de 2494 (processos reais) | 1,23 → 1,11 ms | 2444 → 2064 KB | sim |
+| ps | 640 de 640 | `ps -ef` 5,5 → 2,7 ms | 4976 → 2384 KB | sim |
+| vmstat | 490 de 500 (os 10 são `-V`) | 1,22 → 0,93 ms | 2212 → 1996 KB | sim |
+| w | 1120 de 1120 + 336 de 336 | 2,8 → 2,1 ms | 2696 → 2128 KB | sim |
+| free (`nula-free`) | free + uptime: 9154 de 9155 (só o `-V`) | 0,96 → 0,87 ms | 2068 → 1760 KB | sim (novo) |
+| uptime (`nula-uptime`) | (junto com o free) | 0,98 → 0,88 ms | 2136 → 1820 KB | sim (novo) |
+| pwdx (`nula-pwdx`) | 119 de 129 (os 10 são `-V`) | 0,85 → 0,86 ms (empate*) | 1892 → 1728 KB | sim (novo) |
+| sysctl | 7530 de 7530 | 0,85 → 0,87 ms | 1848 → 2072 KB | **não** (RAM) |
 
-Regra do projeto: só ganha link o que não ficou pior que o C em tempo nem em RAM. Os que não
-ganharam estão no binário mesmo assim; pra usar: `ln -s nula-procps /usr/lib/nula/procps/bin/free`.
-Por que free, uptime, sysctl e pwdx perdem em RAM: o código do binário (~460 KB) fica todo
-residente (o kernel mapeia blocos grandes de uma vez), enquanto esses quatro no C usam só a libc
-ou um pedaço pequeno da libproc2. Nos programas maiores (ps, pgrep) o Rust ganha porque não
-carrega a libproc2. Como ligar: `NULA_PROCPS=1` (põe /usr/lib/nula/procps/bin no PATH).
+\* pwdx: em 3 rodadas extras de 1000 execuções o Rust ficou de 0,2% mais lento a 1,8% mais rápido.
+
+Regra do projeto: só ganha link o que não ficou pior que o C em tempo nem em RAM. O sysctl está
+no `nula-procps` mas sem link: mesmo sozinho num binário pequeno ele ainda gasta ~40 KB a mais
+que o do C (que só usa a libc). Pra usar mesmo assim:
+`ln -s nula-procps /usr/lib/nula/procps/bin/sysctl`. Como ligar o resto: `NULA_PROCPS=1` (põe
+/usr/lib/nula/procps/bin no PATH).
 
 O que ficou de fora, de propósito:
 - `kill`, `skill`, `snice`: o Void compila o procps-ng com `--disable-kill` e sem `--enable-skill`
@@ -63,12 +78,14 @@ Coisas do C 4.0.6 que foram copiadas como são (pra saída ficar igual):
   (desligada por padrão; `-f` liga) bytes não imprimíveis viram `-`; `-i` mostra o IP do utmp.
 
 Pastas:
-- `nula-procps/src/`: main.rs (escolhe o programa pelo nome), getopt.rs (igual ao getopt_long da
+- `nula-procps/src/`: main.rs (escolhe o programa pelo nome), raiz.rs (entrada `main` comum a
+  todos os binários), macros.rs (print!/eprint! que não dão panic), so/ (free.rs, uptime.rs,
+  pwdx.rs: os binários pequenos, que incluem só o módulo da ferramenta), getopt.rs (igual ao getopt_long da
   glibc), cio.rs (saída pelo stdio da libc, pra buffer e erros de escrita baterem com o C),
   proc.rs (leitura do /proc, escape de nomes do 4.0.4 e do 4.0.6, terminais, namespaces) e um
   arquivo por ferramenta, mais os textos de ajuda. main.rs entra sem o início padrão do Rust
-  (`#![no_main]`), pra que um stdout fechado dê "write error" como no C. O unwinder entra
-  estático (libgcc_eh.a, do gcc), então o binário só precisa da libc (glibc 2.35 ou mais nova).
+  (`#![no_main]`), pra que um stdout fechado dê "write error" como no C. Os binários só precisam da
+  libc (glibc 2.35 ou mais nova).
 - Testes (todos como root; tudo que mexe em sistema roda dentro de namespace):
   - `testes/compara.sh` + `fixture.py`: pgrep. `python3 testes/fixture.py /tmp/pfx &` e
     `bash testes/compara.sh /usr/bin/pgrep /usr/lib/nula/procps/bin/pgrep /tmp/pfx`.
@@ -81,12 +98,15 @@ Pastas:
     `compara-reais.py` (todos os processos da máquina).
   - `testes/sysctl/sysctl_teste.py x SYSCTL_C RUST [semente] [n]`: árvore /proc/sys falsa em
     `unshare -m`; escrita de verdade só em `unshare -n -u -i`.
-  - `testes/compara-free.sh FREE_C UPTIME_C RUST N`: /proc/meminfo, uptime e loadavg falsos em
-    `unshare -m`.
+  - `testes/compara-free.sh FREE_C UPTIME_C RUST N [UPTIME_RUST]`: /proc/meminfo, uptime e
+    loadavg falsos em `unshare -m` (com `nula-free` e `nula-uptime`: RUST=nula-free, UPTIME_RUST=nula-uptime).
+  - `testes/compara-escrita.sh DIR_C DIR_RUST`: stdout em /dev/full, stdout fechado e stderr em
+    /dev/full, em todas as ferramentas (DIR_RUST: pasta com os links, como /usr/lib/nula/procps/bin
+    com um link `sysctl` a mais).
   - `testes/vmstat/`: /proc falso + shim.c que troca sleep() e time()
     (`gcc -O2 -shared -fPIC -o /tmp/vmshim.so testes/vmstat/shim.c -ldl`, ligar /tmp/vmstat no
     binário e `bash testes/vmstat/compara-vmstat.sh 1 60`; `CB=` escolhe o vmstat do C).
-  - `testes/pwdx/compara-pwdx.sh`.
+  - `testes/pwdx/compara-pwdx.sh` (`CB=` pwdx do C, `RB=` pwdx em Rust).
   - `testes/w/compara-w.py W_C RUST DORME TEMPO_SO [semente] [rodadas] [casos]`: cada rodada num
     `unshare -m -p -f --mount-proc` com utmp, passwd, devpts, /proc/uptime e loadavg falsos e
     processos de teste próprios (`dorme.c`); o `tempo.c` (LD_PRELOAD) fixa o time().
@@ -95,7 +115,12 @@ Pastas:
 - `ref/`: textos de ajuda tirados do C.
 - `medicoes/`, `pacote/` (template e fazer_xbps.sh), `pacotes/` (.xbps x86_64 e SHA256SUMS).
 
-Binário: 667 KB (sem símbolos). Compilar com o perfil Nula:
-`source ../perfil/nula-env.sh && cargo build --release` (se a pasta do projeto for um FUSE que
-não deixa rodar build scripts, use `CARGO_TARGET_DIR=/tmp/...`).
-Pacote: `bash pacote/fazer_xbps.sh` (ver o começo do script).
+Binários (sem símbolos): nula-procps 357688 bytes, nula-free 69520, nula-uptime 67048,
+nula-pwdx 39120. Compilar com o perfil Nula + enxuto (precisa do código da std: `rustup component
+add rust-src`, no Void o pacote `rust-src`):
+`source ../perfil/nula-env.sh && source ../perfil/nula-enxuto.sh && cargo build --release --locked $NULA_ENXUTO_ARGS`
+(sai em target/x86_64-unknown-linux-gnu/release/; se a pasta do projeto for um FUSE que não deixa
+rodar build scripts, use `CARGO_TARGET_DIR=/tmp/...`). Com o perfil enxuto um panic vira SIGILL
+sem mensagem (o código não deve dar panic; os de escrita foram tirados na 0.5.0).
+Pacote: `bash pacote/fazer_xbps.sh XBPS_CREATE PASTA_DOS_BINARIOS` (ver o começo do script):
+`pacotes/nula-procps-0.5.0_1.x86_64.xbps` (215768 bytes).
