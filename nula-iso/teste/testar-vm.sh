@@ -121,6 +121,10 @@ PY
 		python3 "$AQUI/ppm2png.py" "$W/tela.ppm" "$W/tela.png" && echo "print da tela: $W/tela.png"
 		PRINT=1
 	fi
+	if [ "${PRINT2:-0}" = 0 ] && grep -a -q "NULA-PRINT-FIM\|NULA-PRINT-FALHOU" "$W/fase2.log" 2>/dev/null; then
+		grep -a "NULA-PRINT" "$W/fase2.log" | tr -d '\r'
+		PRINT2=1
+	fi
 	sleep 5
 done
 grep -a "NULA-TESTE" "$W/fase2.log" | tr -d '\r' >"$W/resultado.txt" || true
