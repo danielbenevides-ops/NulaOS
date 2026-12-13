@@ -1,6 +1,15 @@
 #!/bin/sh
 # tela de login do NulaOS (greetd + tuigreet), config em /etc/nula/greetd.toml
 exec 2>&1
-sv check dbus >/dev/null 2>&1 || exit 1
+# espera o dbus e o elogind (do runit) estarem no ar: se o greetd abre antes,
+# o PAM acorda um segundo elogind pelo dbus, o do runit fica reiniciando
+# ("elogind is already running" na tela) e o login automático falha
+sv check dbus elogind >/dev/null 2>&1 || exit 1
+i=0
+until dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+	org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1 2>/dev/null | grep -q 'boolean true'; do
+	i=$((i+1)); [ $i -ge 50 ] && exit 1
+	sleep 0.2
+done
 [ -d /run/greetd ] || install -d -m 0755 /run/greetd
 exec greetd --config /etc/nula/greetd.toml

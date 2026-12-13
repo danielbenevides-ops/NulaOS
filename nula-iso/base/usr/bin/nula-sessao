@@ -2,6 +2,14 @@
 # NulaOS: abre a sessão gráfica (niri) com dbus de sessão.
 # O greetd chama isto depois do login. O som (pipewire) sobe pela config do niri.
 
+# log da sessão (o greetd joga a saída fora): ~/.local/state/nula/sessao.log
+LOGD="${XDG_STATE_HOME:-$HOME/.local/state}/nula"
+mkdir -p "$LOGD" 2>/dev/null && {
+	[ -f "$LOGD/sessao.log" ] && mv -f "$LOGD/sessao.log" "$LOGD/sessao.log.old"
+	exec >>"$LOGD/sessao.log" 2>&1
+	echo "$(date) nula-sessao: usuário $(id -un), XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}, XDG_SESSION_ID=${XDG_SESSION_ID:-}"
+}
+
 # configs padrão do NulaOS (/usr/share/nula): copiadas só se o usuário ainda
 # não tem a dele, então dá pra editar à vontade em ~/.config
 C="${XDG_CONFIG_HOME:-$HOME/.config}"

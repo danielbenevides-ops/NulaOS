@@ -124,6 +124,7 @@ PY
 	sleep 5
 done
 grep -a "NULA-TESTE" "$W/fase2.log" | tr -d '\r' >"$W/resultado.txt" || true
+grep -a "NULA-DIAG" "$W/fase2.log" | tr -d '\r' || true
 cat "$W/resultado.txt"
 grep -q "NULA-TESTE fim" "$W/resultado.txt" || { echo "FASE 2 NÃO TERMINOU"; tail -200 "$W/fase2.log"; exit 1; }
 if grep -q "NULA-TESTE falha" "$W/resultado.txt"; then echo "ALGUNS TESTES FALHARAM"; exit 2; fi

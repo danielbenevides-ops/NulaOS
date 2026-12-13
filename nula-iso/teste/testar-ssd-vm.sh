@@ -151,6 +151,7 @@ timeout "${TEMPO_FASE2:-7200}" qemu-system-x86_64 $BASE $DISCOS \
 	-audiodev none,id=som -device intel-hda -device hda-duplex,audiodev=som \
 	-display none -serial file:"$W/fase2.log" || true
 grep -a "NULA-TESTE" "$W/fase2.log" | tr -d '\r' >>"$RES" || true
+grep -a "NULA-DIAG" "$W/fase2.log" | tr -d '\r' || true
 if [ "$(sha256sum "$WIN" | cut -d' ' -f1)" = "$SHA_WIN" ]; then ok "disco-do-windows-intacto-depois-do-boot"; else falha "disco-do-windows-intacto-depois-do-boot"; fi
 cat "$RES"
 grep -q "NULA-TESTE fim" "$RES" || { echo "FASE 2 NÃO TERMINOU"; tail -200 "$W/fase2.log"; exit 1; }

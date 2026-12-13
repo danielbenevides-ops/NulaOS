@@ -56,6 +56,15 @@ if esperar 600 pgrep -u "$U" -x niri; then
 	fi
 else
 	falha niri-processo "$(tail -c 400 /var/log/socklog/everything/current 2>/dev/null | tr '\n' ' ')"
+	# pistas pro log do teste: sessões, processos, config e log da sessão
+	{
+		echo "== greetd.toml"; cat /etc/nula/greetd.toml
+		echo "== sessões"; loginctl list-sessions --no-pager 2>&1; ls -la /run/user 2>&1
+		echo "== serviços"; sv status dbus elogind nula-greetd 2>&1
+		echo "== processos"; ps -eo pid,user,args 2>/dev/null | grep -E 'greet|niri|sessao|elogind|dbus' | grep -v grep
+		echo "== sessao.log"; tail -n 40 "$H_U/.local/state/nula/sessao.log" 2>&1
+		echo "== dmesg"; dmesg 2>/dev/null | tail -n 15
+	} | sed 's/^/NULA-DIAG /'
 fi
 checar niri-config niri validate -c /usr/share/nula/niri/config.kdl
 checar foot-config foot -C -c /usr/share/nula/foot/foot.ini
@@ -66,7 +75,10 @@ checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' 
 # jogos
 if [ -s /etc/nula/segundo-estagio.txt ]; then
 	if esperar 1200 test -e /var/lib/nula/segundo-estagio.ok; then ok segundo-estagio
-	else falha segundo-estagio "$(tail -c 300 /var/log/nula-segundo-estagio.log 2>/dev/null | tr '\n' ' ')"; fi
+	else
+		falha segundo-estagio "$(grep -i 'error\|erro\|fail\|falh' /var/log/nula-segundo-estagio.log 2>/dev/null | tail -n 6 | tr '\n' ' ' | tail -c 600)"
+		tail -n 30 /var/log/nula-segundo-estagio.log 2>/dev/null | sed 's/^/NULA-DIAG 2estagio /'
+	fi
 fi
 checar steam xbps-query steam
 checar lutris command -v lutris
