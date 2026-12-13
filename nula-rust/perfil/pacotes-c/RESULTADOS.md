@@ -10,9 +10,9 @@ devagar. O `zstd` piora na descompressão com Clang (−5 a −11%). Só
 `-march=x86-64-v3` (gcc, sem mais nada) ficou entre −4% e +3% em tudo, quase
 sempre dentro do ruído.
 
-O `openssl` ainda não tem número: o job dele (run 49054162680) rodava havia
-mais de 3 h quando este arquivo foi escrito (são 10 builds e 4 `make test` em
-2 vCPUs). Ver a seção do openssl abaixo.
+O `openssl` ficou sem número: o job dele (run 49054162680) bateu o limite de
+tempo do Actions (~6 h) ainda compilando a 6ª variante, antes de medir.
+Ver a seção do openssl abaixo.
 
 ## Como foi medido
 
@@ -42,7 +42,7 @@ CPUs que apareceram:
 | AMD EPYC 9V74 | Zen 4 | sim | sim | xz (runs 1 e 2), zstd (run 1), bash (run 3), SDL2 |
 | AMD EPYC 9V45 | Zen 5 | sim | sim | zstd (run 3), bash (run 4), pipewire, mesa (run 5) |
 | Intel Xeon 6975P-C | Granite Rapids | sim | não | xz (run 3), mesa (run 6) |
-| (pendente) | | | | openssl (run 3, ainda rodando) |
+| (sem número) | | | | openssl (job passou do limite de 6 h) |
 
 Variantes:
 
@@ -115,20 +115,17 @@ O `-19` varia ±15% entre rodadas; não confiar muito nele.
 
 ### openssl
 
-**Pendente.** O job `openssl` do run 49054162680 (bateria completa: padrão,
-gcc-v3, gcc-v3-pgo, clang-v3, clang-v3-pgo, clang-znver2-pgo; métricas
-`openssl speed` de sha256, sha512, aes-256-gcm e chacha20-poly1305 em 16 KB e
-64 B, mais rsa2048, ecdsap256/p384 e ed25519) ainda estava rodando às 05:02 UTC
-de 13/12 (começou 02:01; o limite do job é 350 min). Quando terminar, o resumo
-fica no fim do log do job:
+**Sem número.** O job `openssl` do run 49054162680 foi cancelado pelo limite
+de tempo do Actions às 07:52 UTC de 13/12, ainda compilando `clang-v3-pgo`.
+Builds em 2 vCPUs: padrão 13 min, gcc-v3 6 min, gcc-v3-gen 94 min, gcc-v3-pgo
+75 min (+6 min de `make test`, rc=0), clang-v3 66 min, clang-v3-gen 48 min.
+Nenhuma medida de `openssl speed` chegou a rodar. Só o gcc-v3-pgo rodou o
+`make test` e passou.
 
-```
-gh api repos/danielbenevides-ops/NulaOS/actions/runs/49054162680/jobs
-gh api repos/danielbenevides-ops/NulaOS/actions/jobs/<id do job openssl>/logs > openssl.log
-python3 ci/resumo.py openssl.json openssl.log
-```
+Para medir de novo, dividir em jobs menores (uma variante por job) ou medir
+no PC dele.
 
-Expectativa (não medido): o openssl já escolhe AES-NI/AVX2/SHA-NI em tempo de
+Expectativa (não medido), e por isso não vale insistir agora: o openssl já escolhe AES-NI/AVX2/SHA-NI em tempo de
 execução e as partes quentes são assembly escrito à mão (perlasm), que nem o
 `-march` nem o PGO tocam. O ganho, se aparecer, deve ficar no que é C puro
 (ecdsa p384, parsing, handshake), e o veredito segue a mesma regra dos outros.
@@ -152,7 +149,7 @@ executáveis e `.so`" entrou depois desses jobs.)
 | xz | `make check` | padrão, gcc-v3-pgo, clang-v3-pgo, gcc-base-pgo, clang-base-pgo | **passou em todas** |
 | zstd | testes do template | padrão, gcc-v3-pgo, clang-v3-pgo, clang-znver2-pgo | **passou em todas** |
 | SDL2, pipewire, mesa | testes do template | padrão, clang-v3 | **passou em todas** |
-| openssl | `make test` | padrão e variantes PGO | pendente (job ainda rodando) |
+| openssl | `make test` | gcc-v3-pgo | passou (rc=0); o resto não chegou a rodar |
 
 Nenhuma variante que compilou falhou num teste. Todas as falhas foram de build
 e já estão corrigidas no `perfil-c.sh` (seção abaixo).
