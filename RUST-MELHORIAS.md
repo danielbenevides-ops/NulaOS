@@ -1,4 +1,4 @@
-# NulaOS: 600 melhorias, do Rust ao kernel
+# NulaOS: 700 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -6444,6 +6444,1110 @@ Pôr savefig.dpi: 150 no matplotlibrc em vez de salvar a 300 dpi.
 
 **Nota:** Pra pôster ou impressão grande, 300 dpi ainda vale.
 
+## 601 a 700: criação, áudio e música, estudo e documentos, desktop Wayland e mídia
+
+#### 601. ngspice com .options klu em circuito grande
+**Categoria:** ferramentas · **Componente:** ngspice · **Esforço:** baixo · **Risco:** baixo
+
+Pôr .options klu (ou set klu no .spiceinit) nas simulações de circuito grande, malha ou com muitos nós ligados entre si.
+
+**Ganho:** Malha de 70 por 70 resistores com capacitores e diodos, transiente de 20 us: 165,8 s com o solucionador padrão contra 20,2 s com KLU (8,2 vezes). Numa escada RC simples de 2.000 estágios os dois empatam (1,25 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido no ngspice 42. Circuito de aula pequeno não muda nada; o ganho aparece quando a matriz enche.
+
+#### 602. Clipe curto em MP4 ou WebM, não em GIF
+**Categoria:** armazenamento · **Componente:** ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Gravar e mandar clipe curto de tela ou de jogo em MP4 (H.264) ou WebM (VP9); onde precisa de animação em página, usar vídeo em laço no lugar do GIF.
+
+**Ganho:** 10 s de 640x360 a 20 quadros: GIF com paleta otimizada 4,7 MB, WebP animado 1,8 MB, MP4 x264 CRF 23 0,77 MB (6 vezes menor) e WebM VP9 0,68 MB (7 vezes menor).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Fonte de teste sintética, com muito movimento; em gravação de tela parada a diferença é parecida ou maior.
+
+#### 603. gifsicle com perda quando tem que ser GIF
+**Categoria:** armazenamento · **Componente:** gifsicle · **Esforço:** baixo · **Risco:** baixo
+
+Quando o lugar só aceita GIF, passar gifsicle -O3 --lossy=80 depois de gerar.
+
+**Ganho:** Mesmo clipe: 4,7 MB para 3,1 MB (35% menor) em 9,2 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde um pouco de nitidez; o MP4 ou WebM do item anterior continua bem menor.
+
+#### 604. Programas Go do Nula com -ldflags "-s -w"
+**Categoria:** armazenamento · **Componente:** Go · **Esforço:** baixo · **Risco:** baixo
+
+Compilar os programas em Go empacotados no Nula com -trimpath -ldflags "-s -w".
+
+**Ganho:** Programa com net/http e encoding/json: 8,58 MB contra 5,80 MB (32% menor); tempo de execução igual dentro do ruído.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Tira a tabela de símbolos e o DWARF: o pânico ainda mostra a pilha, mas o depurador não vê nomes. Guardar a versão com símbolos no pacote -dbg.
+
+#### 605. SerialGC nas ferramentas Java pequenas
+**Categoria:** memória · **Componente:** OpenJDK 21 · **Esforço:** baixo · **Risco:** baixo
+
+Usar -XX:+UseSerialGC (via JAVA_TOOL_OPTIONS no lançador) em programa Java curto ou de pouca memória: Maven, simuladores de lógica como Digital e Logisim, utilitários de linha de comando.
+
+**Ganho:** Programa que enche um HashMap de 200 mil itens: 134 ms e 77 MB com o G1 padrão contra 96 ms e 64 MB com SerialGC (28% mais rápido, 17% menos RAM). mvn -v: 244 contra 220 ms, 54 contra 49 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Servidor de Minecraft e IDEs continuam com G1 ou ZGC (item 373); SerialGC para tudo durante a coleta.
+
+#### 606. gdu pra achar o que enche o disco
+**Categoria:** ferramentas · **Componente:** gdu contra du · **Esforço:** baixo · **Risco:** baixo
+
+Usar o gdu (Go, lê pastas em paralelo) no lugar de du -sh * e do ncdu pra ver onde foi o espaço.
+
+**Ganho:** /usr com 291 mil arquivos, cache quente: du 464 ms, ncdu 507 ms, gdu 281 ms (1,65 vez mais rápido que o du) com 29 MB de RAM.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O dust deu tempo parecido (263 ms) mas usou 76 MB. Em NVMe com cache frio a leitura paralela do gdu tende a ganhar mais.
+
+#### 607. ripunzip pra extrair zip grande
+**Categoria:** ferramentas · **Componente:** ripunzip contra unzip · **Esforço:** baixo · **Risco:** médio
+
+Extrair zip grande (mods, pacotes de jogo, projetos baixados) com ripunzip, que descompacta em paralelo.
+
+**Ganho:** Zip de 33 MB com 6.131 arquivos: unzip 853 ms, bsdtar 685 ms, ripunzip 443 ms (1,9 vez mais rápido que o unzip).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Num zip sem a marca de UTF-8, o ripunzip estragou um nome com letras cirílicas que o unzip acertou. Zip feito no Windows com acento no nome pode sair errado: nesses, usar o bsdtar.
+
+#### 608. NTSYNC no kernel pro Wine e o Proton
+**Categoria:** jogos · **Componente:** kernel 6.14 ou mais novo, Wine 11 · **Esforço:** baixo · **Risco:** baixo
+
+Garantir o módulo ntsync carregado (/dev/ntsync com acesso do usuário) no kernel do Nula, pra Wine 11 e Proton que já usam ele.
+
+**Ganho:** Contra o Wine sem esync nem fsync, a média relatada foi de 50 a 150% mais FPS. Contra o fsync que o Proton já usa, num teste com Ryzen 5950X os dois trocaram pequenas vantagens, mas o carregamento do The Last of Us caiu de minutos pra segundos com NTSYNC.
+
+**Fonte:** [It's FOSS: driver NTSYNC](https://itsfoss.com/news/linux-gaming-boost-driver/); [CachyOS: comparação NTsync e Fsync](https://discuss.cachyos.org/t/proton-cachyos-ntsync-and-fsync-comparison-update/7932)
+
+**Nota:** O ganho grande é em jogo rodando fora da Steam (Wine puro, Lutris, Heroic); no Proton, conta mais o carregamento que o FPS.
+
+#### 609. lsfg-vk pra gerar quadros em jogo preso em 30 a 40 FPS
+**Categoria:** jogos · **Componente:** lsfg-vk 2.0 (Lossless Scaling) · **Esforço:** baixo · **Risco:** médio
+
+Nos jogos que a RX 580 não passa de 30 a 40 FPS, ligar a geração de quadros do lsfg-vk por perfil de jogo.
+
+**Ganho:** A geração de quadros mostra 2 vezes (ou mais) os quadros que o jogo entrega. A versão 2.0 usa cerca de 30% da memória da anterior e roda em qualquer GPU com Vulkan 1.2, o que inclui a RX 580.
+
+**Fonte:** [GamingOnLinux: lsfg-vk 2.0](https://www.gamingonlinux.com/2026/09/lossless-scalings-frame-generation-for-linux-lsfg-vk-2-0-is-out-now/)
+
+**Nota:** Precisa ter o Lossless Scaling comprado na Steam. Soma atraso de entrada, então não serve pra jogo competitivo. O ganho de 2 a 3 vezes da 2.0 vem do FP16 rápido, que a Polaris não tem.
+
+#### 610. Inkscape: vários arquivos numa chamada só
+**Categoria:** ferramentas · **Componente:** Inkscape (linha de comando) · **Esforço:** baixo · **Risco:** baixo
+
+Pra exportar muitos SVG de uma vez (ícones, figuras do relatório), passar todos na mesma chamada, como inkscape --export-type=png *.svg, em vez de um inkscape por arquivo num laço.
+
+**Ganho:** 20 ícones de 48 px pra PNG de 256 px: 4.560 ms um por um contra 371 ms numa chamada só (12 vezes). Com 10 desenhos pesados (1.500 curvas cada) o ganho cai pra 20% (27.875 contra 22.175 ms), porque aí o tempo é desenhar.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na chamada única a RAM sobe (240 contra 104 MB com os desenhos pesados). Pra exportar PNG e PDF do mesmo arquivo, --actions com dois export-do economiza só 10% (2.696 contra 2.980 ms).
+
+#### 611. rsvg-convert pra transformar SVG em PDF
+**Categoria:** ferramentas · **Componente:** librsvg contra Inkscape · **Esforço:** baixo · **Risco:** baixo
+
+Converter SVG em PDF (figura pro LaTeX, esquema pro relatório) com rsvg-convert -f pdf; deixar o Inkscape pra quando precisa de recurso dele, como texto em caminho ou extensão.
+
+**Ganho:** SVG de 1.500 curvas: 286 ms e 49 MB no rsvg-convert contra 526 ms e 143 MB no Inkscape (1,8 vez mais rápido, quase 3 vezes menos RAM), e PDF de 1,67 contra 1,82 MB. Dez arquivos: 2.548 contra 5.362 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O librsvg já vem no sistema (é ele que desenha os ícones do GTK). Filtros raros e fontes que não estão instaladas podem sair diferentes; conferir a primeira figura.
+
+#### 612. Limiar de ruído 0,05 no Cycles pra prévia
+**Categoria:** desempenho · **Componente:** Blender Cycles (CPU) · **Esforço:** baixo · **Risco:** baixo
+
+Nas prévias e testes de iluminação, subir o Noise Threshold da amostragem adaptativa de 0,01 (padrão) pra 0,05 e deixar o número máximo de amostras alto; voltar a 0,01 só no render final.
+
+**Ganho:** Cena com vidro e metal a 320x180, teto de 512 amostras: 5.669 ms com limiar 0,05 contra 21.502 ms com 0,01 (3,8 vezes). Contra uma referência de 2.048 amostras, a imagem fica com 35,1 dB de PSNR contra 39,9 dB; dá o mesmo ruído de 128 amostras fixas (34,9 dB), que levam 6.539 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No PC alvo o Cycles roda na CPU: a RX 580 (Polaris) não é aceita pelo HIP do Cycles. O limiar alto deixa granulado visível em vidro; pra entrega final, 0,01. O Blender do apt testado aqui não tem o OpenImageDenoise; o do Void deve ser conferido, porque com denoise a prévia ainda melhora.
+
+#### 613. Quadros intermediários do Blender em EXR half com DWAA
+**Categoria:** armazenamento · **Componente:** Blender (saída de imagem) · **Esforço:** baixo · **Risco:** baixo
+
+Quando a sequência vai pro compositor ou pra outro programa e precisa de mais de 8 bits, gravar em OpenEXR half float com codec DWAA em vez de PNG de 16 bits.
+
+**Ganho:** Quadro 1080p: gravar leva 132 ms e ocupa 2,25 MB em EXR half DWAA contra 1.197 ms e 9,68 MB em PNG de 16 bits (9 vezes mais rápido, 4,3 vezes menor). EXR float sem compressão ocupa 24,9 MB e com ZIP 17,2 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O DWAA tem perda pequena, boa pra cor e ruim pra passes de dados (profundidade, vetores, máscaras): nesses usar EXR com ZIP. Pra entrega final em 8 bits, PNG ou JPEG.
+
+#### 614. PNG do Blender com compressão 15, nunca 100
+**Categoria:** desempenho · **Componente:** Blender (saída de imagem) · **Esforço:** baixo · **Risco:** baixo
+
+Manter a compressão do PNG no padrão (15%) ou até 0 nos quadros temporários; não pôr 100%, e se o arquivo final precisar ficar menor, passar o oxipng depois (item 142).
+
+**Ganho:** Quadro 1080p: 316 ms e 2,69 MB com 15% contra 4.245 ms e 2,23 MB com 100% (13 vezes mais lento pra 17% a menos). Em 6 quadros de teste com 1 amostra (muito ruído), o render total foi de 13,0 para 28,6 s só por isso. Com 0%: 218 ms e 8,31 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A gravação do PNG roda numa thread só, então a compressão máxima pesa mais quanto mais rápido for o render de cada quadro.
+
+#### 615. JPEG 90 nas prévias de animação do Blender
+**Categoria:** armazenamento · **Componente:** Blender (saída de imagem) · **Esforço:** baixo · **Risco:** baixo
+
+Pra prévia de animação (testar movimento e tempo), gravar os quadros em JPEG com qualidade 90 em vez de PNG.
+
+**Ganho:** Quadro 1080p: 0,27 MB e 142 ms em JPEG 90 contra 2,69 MB e 316 ms em PNG (10 vezes menor). Em 250 quadros isso é 68 contra 673 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** JPEG perde qualidade a cada regravação e não guarda transparência; o render final continua em PNG ou EXR.
+
+#### 616. Renderizar a sequência numa chamada só do Blender
+**Categoria:** desempenho · **Componente:** Blender (linha de comando) · **Esforço:** baixo · **Risco:** baixo
+
+Renderizar animação com blender -b arquivo.blend -s início -e fim -a, em vez de um blender -f por quadro num laço de script.
+
+**Ganho:** 6 quadros: 3.160 ms numa chamada só (com persistent data) contra 6.249 ms com um processo por quadro (2 vezes). Cada processo novo paga a partida (429 ms) e a montagem da cena de novo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra dividir quadros entre máquinas, usar faixas (-s e -e) por máquina, não quadro a quadro.
+
+#### 617. Prévia do Blender a 50% da resolução
+**Categoria:** desempenho · **Componente:** Blender Cycles · **Esforço:** baixo · **Risco:** baixo
+
+Nos renders de teste, baixar a escala da resolução (Resolution %) pra 50% em vez de mexer nas amostras ou na luz da cena.
+
+**Ganho:** 128 amostras: 6.539 ms a 50% contra 20.851 ms a 100% (3,2 vezes), com a mesma qualidade de ruído por pixel.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Detalhe fino e texto pequeno somem a 50%; pra conferir isso, usar Render Region só na parte que interessa.
+
+#### 618. darktable-cli com --hq false pra exportar foto reduzida
+**Categoria:** desempenho · **Componente:** darktable-cli · **Esforço:** baixo · **Risco:** baixo
+
+Ao exportar fotos reduzidas (pra mandar, pra web, pra relatório), usar --width e --height junto com --hq false, que reduz a imagem antes de processar em vez de processar 24 MP e reduzir no fim.
+
+**Ganho:** Foto de 24 MP pra 2048 px: 1.577 ms e 698 MB com --hq false contra 3.396 ms e 897 MB sem (2,2 vezes mais rápido, 22% menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em tamanho cheio o --hq false não muda nada (3.488 contra 3.690 ms). Pra impressão grande, deixar o padrão.
+
+#### 619. JPEG 90 no lugar de 95 ao revelar RAW
+**Categoria:** armazenamento · **Componente:** darktable e RawTherapee · **Esforço:** baixo · **Risco:** baixo
+
+Exportar a foto revelada com qualidade 90 (no darktable-cli, --core --conf plugins/imageio/format/jpeg/quality=90; no rawtherapee-cli, -j90). O padrão do darktable é 95.
+
+**Ganho:** Foto de 24 MP: 2,04 contra 4,05 MB no darktable (metade) e 2,68 contra 4,48 MB no RawTherapee (40% menor). Contra o TIFF sem perda, o JPEG 90 dá 46,9 dB de PSNR e o 95 dá 48,0 dB; os dois são indistinguíveis a olho.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra arquivo que ainda vai ser editado, guardar TIFF ou o próprio RAW com o XMP; o JPEG é só pra entrega.
+
+#### 620. RawTherapee pra revelar RAW em lote quando a edição é simples
+**Categoria:** ferramentas · **Componente:** rawtherapee-cli contra darktable-cli · **Esforço:** baixo · **Risco:** baixo
+
+Pra revelar uma pasta de RAW com um perfil fixo (sem ajuste foto a foto), usar o rawtherapee-cli em vez do darktable-cli.
+
+**Ganho:** DNG de 24 MP pra JPEG: 2.277 ms no RawTherapee contra 3.690 ms no darktable (1,6 vez mais rápido), com RAM parecida (1.039 contra 1.018 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois aplicam cor e contraste diferentes por padrão, então a foto não sai igual; quem já edita no darktable deve continuar nele pra não perder o histórico. A comparação foi com um DNG sintético, porque não havia RAW livre no apt.
+
+#### 621. GIMP em lote com -i -d -f
+**Categoria:** ferramentas · **Componente:** GIMP (script-fu em lote) · **Esforço:** baixo · **Risco:** baixo
+
+Em script que chama o GIMP sem janela, usar gimp -i -d -f, que pula o carregamento de pincéis, padrões e fontes quando o script não usa texto.
+
+**Ganho:** Partida em lote: 672 ms com -i -d -f contra 887 ms só com -i (24% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com muitas fontes instaladas o ganho do -f cresce. Script que escreve texto precisa das fontes, então aí fica sem o -f.
+
+#### 622. GIMP em lote: todas as imagens numa chamada só
+**Categoria:** ferramentas · **Componente:** GIMP (script-fu em lote) · **Esforço:** médio · **Risco:** baixo
+
+Processar a pasta inteira dentro de um script-fu só (com file-glob e for-each) em vez de abrir um gimp por imagem num laço do shell.
+
+**Ganho:** Reduzir 10 PNG 1080p: 11.534 ms numa chamada contra 18.800 ms com um processo por imagem (39% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra só reduzir ou converter, o vips faz o mesmo lote em 1.501 ms e 47 MB contra 368 MB do GIMP (ver item 222); o GIMP em lote vale quando precisa de filtro dele.
+
+#### 623. Imagem do .kra tirada direto do arquivo, sem abrir o Krita
+**Categoria:** ferramentas · **Componente:** Krita · **Esforço:** baixo · **Risco:** baixo
+
+Pra pegar a imagem final de um desenho do Krita (miniatura, mandar, pôr no relatório), extrair o mergedimage.png que vai dentro do .kra com unzip -p arquivo.kra mergedimage.png, em vez de krita --export.
+
+**Ganho:** Desenho 1080p: 19 ms e 12 MB com unzip contra 1.580 ms e 225 MB com krita --export (80 vezes mais rápido), com os pixels idênticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O .kra é um zip e o Krita grava a imagem achatada toda vez que salva. Pra exportar em outro formato ou tamanho, converter esse PNG com vips depois.
+
+#### 624. Godot sem tela pra rodar script e testes
+**Categoria:** ferramentas · **Componente:** Godot (godot3-server ou --headless no 4) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar script de ferramenta, teste automático e servidor de jogo com o binário sem tela (godot3-server no Godot 3, godot --headless no Godot 4), sem abrir janela nem contexto gráfico.
+
+**Ganho:** Script GDScript simples: 211 ms e 59 MB no godot3-server contra 1.614 ms e 463 MB no godot3 --no-window (7,6 vezes mais rápido, quase 8 vezes menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Aqui o godot3 normal precisou de xvfb e de OpenGL por software, o que pesa; com a RX 580 a partida gráfica é mais leve, mas o modo sem tela continua sem pagar janela e driver.
+
+#### 625. Godot sem tela pra importar e exportar o projeto
+**Categoria:** ferramentas · **Componente:** Godot (editor em lote) · **Esforço:** baixo · **Risco:** baixo
+
+Pra reimportar recursos ou exportar o jogo em script, usar godot3-server --path projeto --editor --quit (ou godot --headless --import no Godot 4) em vez de abrir o editor gráfico.
+
+**Ganho:** Importar 8 texturas 1080p: 7.744 ms e 266 MB sem tela contra 11.731 ms e 900 MB com o editor gráfico (1,5 vez mais rápido, 3,4 vezes menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Exportar precisa dos templates de exportação instalados, que não deu pra baixar aqui (github bloqueado).
+
+#### 626. Textura 2D com compressão com perda no import do Godot
+**Categoria:** armazenamento · **Componente:** Godot (importação de texturas) · **Esforço:** baixo · **Risco:** baixo
+
+Nas texturas grandes de fundo e arte pintada, mudar o modo de compressão do import de Lossless pra Lossy (WebP, qualidade 0,7).
+
+**Ganho:** 8 texturas 1080p: cache .import de 458 KB contra 13 MB (28 vezes menor) e importação em 3.824 contra 7.744 ms (2 vezes mais rápida).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não usar em pixel art, interface com texto fino nem mapa de normal: o WebP com perda borra borda dura. No 3D o Godot usa compressão de VRAM, que é outra escolha.
+
+#### 627. FluidSynth com carga dinâmica de amostras
+**Categoria:** memória · **Componente:** FluidSynth · **Esforço:** baixo · **Risco:** baixo
+
+Ligar synth.dynamic-sample-loading=1 na configuração padrão do FluidSynth (e no Qsynth, que usa a mesma opção), pra ele carregar só as amostras dos instrumentos que a música usa.
+
+**Ganho:** Música MIDI de 3 min com o FluidR3_GM (148 MB): renderizar caiu de 170 MB pra 52 MB de RAM (3,3 vezes menos) no mesmo tempo (2.524 contra 2.517 ms, mediana de 5). Como servidor parado esperando teclado MIDI, de 175 MB pra 47 MB (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A primeira nota de um instrumento novo pode atrasar um pouco enquanto a amostra é lida do disco; num NVMe isso não deve ser notado, mas não foi medido com teclado de verdade. Com o MuseScore_General.sf3 o ganho é menor (242 pra 133 MB).
+
+#### 628. Renderizar MIDI sem reverb e chorus do FluidSynth
+**Categoria:** desempenho · **Componente:** FluidSynth · **Esforço:** baixo · **Risco:** baixo
+
+Ao exportar MIDI pra áudio que ainda vai pro editor (onde o reverb é posto depois), rodar o FluidSynth com -R 0 -C 0.
+
+**Ganho:** Mesma música de 3 min: 2.524 ms com efeitos contra 2.018 ms sem (20% mais rápido), mediana de 5; RAM igual.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Muda o som: sem reverb a música fica seca. Pra ouvir direto, deixar os efeitos ligados.
+
+#### 629. ffmpeg reamostrando com soxr
+**Categoria:** ferramentas · **Componente:** ffmpeg (libswresample com soxr) · **Esforço:** baixo · **Risco:** baixo
+
+Nas conversões de taxa de amostragem com ffmpeg (48 kHz pra 44,1 kHz, por exemplo), usar -af aresample=44100:resampler=soxr em vez do reamostrador padrão.
+
+**Ganho:** Tom de 23 kHz (acima do limite de 22,05 kHz) que deveria sumir: com o padrão do ffmpeg vaza como alias a -19,9 dB; com soxr a -135,1 dB. Tom de 1 kHz: 108,7 contra 134,5 dB de relação sinal ruído. Custo: 658 contra 738 ms em 3 min de música (12% mais tempo, mediana de 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho é de qualidade, não de velocidade. Precisa do ffmpeg compilado com libsoxr (o do Ubuntu e o do Void têm). Pra som de jogo ou voz a diferença quase não se ouve; em música com agudos fortes ela aparece.
+
+#### 630. SoX no lugar do ffmpeg pra conversão simples de áudio
+**Categoria:** desempenho · **Componente:** SoX contra ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter, reamostrar ou passar pra mono arquivos de áudio soltos (efeitos de jogo, amostras, gravações), usar sox entrada.wav saída.wav rate 44100 ou sox entrada.wav -c 1 saída.wav rate 16000 nos scripts.
+
+**Ganho:** Arquivo de 1 s: 6,4 ms e 12 MB com sox contra 57,8 ms e 51 MB com ffmpeg (9 vezes mais rápido). Música de 3 min pra mono 16 kHz: 263 contra 649 ms (2,5 vezes); pra 44,1 kHz: 578 contra 658 ms. Mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SoX não abre vídeo nem a maioria dos formatos com perda sem as bibliotecas extras (libsox-fmt-all); pra tirar áudio de vídeo, ffmpeg. Em lote grande de arquivos curtos o ganho é o que mais aparece.
+
+#### 631. flac na linha de comando pra gerar FLAC
+**Categoria:** ferramentas · **Componente:** flac contra ffmpeg e SoX · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter WAV em FLAC (gravações, stems, arquivo de música), chamar o flac direto (flac -s arquivo.wav) em vez de ffmpeg ou sox.
+
+**Ganho:** Música de 3 min: flac 408 ms, ffmpeg 806 ms, sox 1.085 ms (2 vezes mais rápido que o ffmpeg), mediana de 7; tamanhos quase iguais (15,3, 15,4 e 15,0 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale pra WAV e AIFF; se a origem é MP3, Opus ou vídeo, o ffmpeg continua sendo o caminho.
+
+#### 632. Gravações e stems em FLAC, não WAV
+**Categoria:** armazenamento · **Componente:** flac · **Esforço:** baixo · **Risco:** baixo
+
+Guardar gravação de aula, ensaio e stems de projeto em FLAC (sem perda) em vez de WAV; editores como Audacity, Ardour e o próprio ffmpeg abrem FLAC direto.
+
+**Ganho:** Música de 3 min em 48 kHz estéreo: 35,4 MB em WAV contra 15,3 MB em FLAC (2,3 vezes menor); gravação de fala com ruído, 6 min 21 s mono: 36,6 MB contra 18,4 MB (2 vezes). Converter levou 408 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Áudio real com muito ruído comprime menos que o material sintético daqui. O nível de compressão -5 padrão basta (o -8 já foi descartado na lista).
+
+#### 633. Pôr -ar depois do loudnorm do ffmpeg
+**Categoria:** armazenamento · **Componente:** ffmpeg (loudnorm) · **Esforço:** baixo · **Risco:** baixo
+
+Toda vez que usar o filtro loudnorm, acrescentar -ar 48000 (ou a taxa original) na saída.
+
+**Ganho:** O loudnorm trabalha a 192 kHz por dentro e, sem -ar, grava assim: gravação de 6 min 21 s saiu com 143.012 KB contra 35.756 KB com -ar 48000 (4 vezes maior), mesmo volume final.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Erro comum em script copiado. Alguns aparelhos e editores nem abrem áudio a 192 kHz.
+
+#### 634. Normalizar com medida ebur128 e ganho fixo
+**Categoria:** desempenho · **Componente:** ffmpeg (ebur128 + volume) · **Esforço:** baixo · **Risco:** baixo
+
+Pra deixar música ou locução num volume alvo, medir antes com -af ebur128=peak=true e aplicar o ganho com -af volume=XdB, em vez de passar pelo loudnorm.
+
+**Ganho:** Música de 3 min pra -16 LUFS: medida de 1.750 ms mais ganho de 652 ms (2,4 s) contra 6.995 ms do loudnorm de uma passada (2,9 vezes mais rápido), mediana de 3; o resultado bateu -16,0 LUFS contra -16,1 do loudnorm. A medida em si: 1.750 contra 6.374 ms da passada de medida do loudnorm.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só serve quando o ganho não estoura: na gravação de fala, subir 16,7 dB deixaria o pico em +0,1 dBFS, e aí precisa de limitador (alimiter) ou do loudnorm, que comprime a dinâmica.
+
+#### 635. ReplayGain com rsgain em vez de regravar a música
+**Categoria:** ferramentas · **Componente:** rsgain · **Esforço:** baixo · **Risco:** baixo
+
+Pra igualar o volume da biblioteca de música, marcar os arquivos com rsgain easy (ou rsgain custom -s i) e ligar ReplayGain no player (mpd, mpv), sem regravar o áudio.
+
+**Ganho:** Música de 3 min em FLAC: 400 ms pra gravar as etiquetas contra 6.932 ms pra reescrever o arquivo com loudnorm (17 vezes mais rápido), mediana de 3; o áudio fica intacto e sem nova perda.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só funciona em player que lê ReplayGain; celular e som de carro costumam ignorar. Pra arquivo que vai ser enviado a alguém, aí sim normalizar o áudio.
+
+#### 636. LilyPond com -dno-point-and-click no PDF final
+**Categoria:** armazenamento · **Componente:** LilyPond · **Esforço:** baixo · **Risco:** baixo
+
+Gerar a versão final da partitura com lilypond -dno-point-and-click (ou \pointAndClickOff no arquivo).
+
+**Ganho:** Partitura de piano de 6 páginas: PDF de 518.086 bytes contra 139.416 bytes (3,7 vezes menor), tempo quase igual (5.139 contra 4.977 ms, mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os links do PDF pro código-fonte só servem enquanto você edita no Frescobaldi; na versão pra imprimir ou mandar pra turma eles só ocupam espaço.
+
+#### 637. LilyPond: vários arquivos numa chamada só
+**Categoria:** desempenho · **Componente:** LilyPond · **Esforço:** baixo · **Risco:** baixo
+
+Ao compilar uma pasta de exercícios ou partes, passar todos os .ly de uma vez (lilypond *.ly) em vez de um laço que chama o lilypond arquivo por arquivo.
+
+**Ganho:** 8 exercícios de 16 compassos: 18.324 ms com 8 chamadas contra 5.870 ms numa chamada (3,1 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A maior parte do tempo de um arquivo pequeno é a partida do Guile e o carregamento das fontes, que assim acontece uma vez só.
+
+#### 638. LilyPond com -djob-count no lote
+**Categoria:** desempenho · **Componente:** LilyPond · **Esforço:** baixo · **Risco:** baixo
+
+No lote de vários arquivos, somar -djob-count=6 (número de núcleos do 4600G) pra ele compilar arquivos em paralelo.
+
+**Ganho:** Os mesmos 8 exercícios numa chamada: 5.870 ms contra 3.519 ms com -djob-count=4 nos 4 núcleos daqui (1,67 vez mais rápido; 5,2 vezes contra o laço de chamadas), RAM de pico parecida (81 contra 91 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só ajuda com vários arquivos; uma partitura grande sozinha não fica mais rápida.
+
+#### 639. SVG de partitura convertido do PDF, não pelo backend SVG
+**Categoria:** desempenho · **Componente:** LilyPond + mutool · **Esforço:** baixo · **Risco:** baixo
+
+Pra pôr partitura em página web ou slide como SVG, gerar o PDF normal e converter com mutool convert -o pagina-%d.svg partitura.pdf (ou pdftocairo -svg), em vez de lilypond -dbackend=svg.
+
+**Ganho:** Partitura de 6 páginas: 29.137 ms e 206 MB com o backend SVG contra 5.318 ms e 153 MB com PDF mais mutool (5,5 vezes mais rápido); com pdftocairo, 5.412 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SVG convertido tem as letras em contorno (2,4 MB contra 1,6 MB do backend), então não dá pra editar o texto depois; pra figura, tanto faz.
+
+#### 640. Notação ABC com abcm2ps pra partitura rápida
+**Categoria:** ferramentas · **Componente:** abcm2ps + abc2midi · **Esforço:** baixo · **Risco:** baixo
+
+Pra melodia curta, exercício de flauta ou teclado e música do tocador 8-bit, escrever em notação ABC e gerar a partitura com abcm2ps (e o MIDI com abc2midi), deixando o LilyPond pro trabalho caprichado.
+
+**Ganho:** Melodia de 200 compassos: abcm2ps 8,5 ms pra PostScript e 104 ms já em PDF com ps2pdf, contra 5.139 ms do LilyPond na partitura equivalente (49 vezes mais rápido); abc2midi 2,3 ms. Mediana de 3 a 5; PDF de 99 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A gravura do abcm2ps é mais simples e o ABC fica ruim pra piano com várias vozes. Pacotes abcm2ps e abcmidi ocupam menos de 2 MB.
+
+#### 641. MuseScore em lote com -j
+**Categoria:** desempenho · **Componente:** MuseScore 3 (mscore3) · **Esforço:** baixo · **Risco:** baixo
+
+Pra exportar várias partituras (PDF, MIDI, MusicXML) pela linha de comando, montar um job JSON e chamar mscore3 -j lote.json uma vez, em vez de uma chamada por arquivo.
+
+**Ganho:** 8 partituras pra PDF: 1.322 ms com 8 chamadas contra 275 ms numa chamada -j (4,8 vezes), mediana de 3; PDF mais MIDI de cada uma no mesmo job, 307 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem tela, precisa de QT_QPA_PLATFORM=offscreen. O MuseScore 4 tem a mesma opção -j.
+
+#### 642. Áudio da partitura via MIDI e FluidSynth, não pelo MuseScore
+**Categoria:** desempenho · **Componente:** MuseScore 3 + FluidSynth · **Esforço:** baixo · **Risco:** baixo
+
+Pra gerar o áudio de uma partitura pra ouvir ou mandar, exportar o MIDI (mscore3 -o peça.mid) e renderizar com fluidsynth -ni -F peça.wav, em vez de exportar WAV ou MP3 pelo MuseScore.
+
+**Ganho:** Peça de 8 min: mscore3 direto pra WAV 16.147 ms e 206 MB; exportar MIDI (197 ms) mais FluidSynth com o mesmo MuseScore_General.sf3, 6.240 ms (2,6 vezes); com FluidR3 e carga dinâmica, 3.217 ms e 46 MB (5 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O MuseScore aplica a mixagem e as articulações que você ajustou no mixer dele; pelo MIDI parte disso se perde. Pra ouvir o rascunho ou estudar, não faz diferença.
+
+#### 643. SoX noisered com perfil do ruído pra limpar gravação de aula
+**Categoria:** ferramentas · **Componente:** SoX · **Esforço:** baixo · **Risco:** baixo
+
+Pra tirar chiado constante de gravação (ventilador, microfone barato), gravar 1 a 2 s só de ruído, tirar o perfil com sox gravação.wav -n trim 0 1.8 noiseprof ruído.prof e aplicar sox gravação.wav limpa.wav noisered ruído.prof 0.21.
+
+**Ganho:** Fala com ruído rosa, 2 min: o piso de ruído caiu de -48,6 pra -65,9 dBFS (17,3 dB) em 601 ms e 12 MB, contra 2,2 dB do afftdn padrão do ffmpeg (685 ms, 52 MB). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 0,21 a fala perdeu 1,2 dB e ganha um pouco de chiado metálico; subir o valor tira mais ruído e estraga mais a voz. Só funciona pra ruído constante, não pra conversa no fundo.
+
+#### 644. Espectrograma com SoX, não com ffmpeg
+**Categoria:** ferramentas · **Componente:** SoX contra ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Pra ver o espectro de um sinal nas aulas de eletrônica (filtro, PWM, ruído de fonte) ou conferir uma gravação, usar sox sinal.wav -n spectrogram -o espectro.png.
+
+**Ganho:** 3 min de música em imagem de 1.200 pontos de largura: 256 ms e 12 MB com sox contra 1.130 ms e 142 MB com showspectrumpic do ffmpeg (4,4 vezes mais rápido e 12 vezes menos RAM), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O sox já põe escala de frequência e de tempo na imagem; o ffmpeg tem mais opções de cor e escala.
+
+#### 645. MP3 em VBR -V2 quando tem que ser MP3
+**Categoria:** armazenamento · **Componente:** lame · **Esforço:** baixo · **Risco:** baixo
+
+Quando o destino só toca MP3 (som de carro, aparelho antigo), gerar com lame -V2 em vez de CBR 320k.
+
+**Ganho:** Música de 3 min: 4,39 MB em -V2 contra 7,38 MB em 320k (40% menor) e 2.314 contra 3.129 ms (26% mais rápido); o ffmpeg com libmp3lame a 320k levou 3.955 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** -V2 é considerado transparente pra quase todo mundo, mas a qualidade de ouvido não foi medida aqui. Onde Opus toca, o item do Opus continua sendo melhor.
+
+#### 646. soundfile no lugar do librosa.load pra ler áudio no Python
+**Categoria:** desempenho · **Componente:** python-soundfile contra librosa · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts de análise de áudio da escola, ler o arquivo com soundfile.read(arquivo, dtype='float32') e só usar librosa.load quando precisar reamostrar.
+
+**Ganho:** WAV de 3 min estéreo: librosa.load padrão 890 ms e 317 MB, librosa.load com sr=None 579 ms e 239 MB, soundfile em float32 218 ms e 100 MB (4,1 vezes mais rápido e 3,2 vezes menos RAM que o padrão), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O librosa.load por padrão junta os canais e reamostra pra 22.050 Hz; quem depende disso precisa fazer o mesmo à mão ou manter o librosa.
+
+#### 647. librosa.stft no lugar do scipy.signal.stft em áudio longo
+**Categoria:** memória · **Componente:** librosa contra SciPy · **Esforço:** baixo · **Risco:** baixo
+
+Pra calcular espectrograma de gravação longa no Python, usar librosa.stft em vez de scipy.signal.stft.
+
+**Ganho:** 3 min a 48 kHz, janela de 2.048 e passo de 512: 444 MB com librosa contra 1.058 MB com SciPy (2,4 vezes menos RAM), tempo parecido (1.532 contra 1.407 ms, mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em trecho curto não importa. Pra gravação de horas, processar em blocos é o que resolve de verdade.
+
+#### 648. Modelos tessdata_fast no Tesseract
+**Categoria:** desempenho · **Componente:** tesseract (modelos de língua) · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar e usar os modelos tessdata_fast (o por.traineddata de cerca de 2 MB) como padrão do Tesseract, deixando os modelos best e os antigos com legado como pacote opcional.
+
+**Ganho:** 6 páginas escaneadas a 300 dpi, um núcleo: fast 10.653 ms com acerto de 92,2% das palavras contra best_int 16.331 ms (92,6%) e o modelo padrão com legado 17.439 ms (92,5%). O fast levou 35% menos tempo que o best_int com acerto praticamente igual (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Texto impresso limpo é onde o fast empata; em letra apagada, fonte rara ou manuscrito o best pode acertar mais, então manter o best instalável. Conferir o tamanho do arquivo pra saber qual modelo o pacote traz.
+
+#### 649. OCR só com a língua do documento (-l por)
+**Categoria:** desempenho · **Componente:** tesseract / ocrmypdf · **Esforço:** baixo · **Risco:** baixo
+
+Nos atalhos e scripts de OCR, passar só -l por quando o texto é em português, sem somar eng por garantia.
+
+**Ganho:** Mesmas 6 páginas: -l por 10.653 ms e 128 MB contra -l por+eng 12.694 ms e 148 MB (16% menos tempo). O acerto não melhorou com o inglês: 92,2% contra 92,1% (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Apostila com trechos longos em inglês (datasheet, manual) pede por+eng; termos técnicos soltos em inglês o modelo do português já lê.
+
+#### 650. Digitalizar texto a 200 dpi em cinza pra OCR
+**Categoria:** armazenamento · **Componente:** scanner + ocrmypdf · **Esforço:** baixo · **Risco:** baixo
+
+No perfil de digitalização de apostila e prova (simple-scan, NAPS2 ou o script de scan), usar 200 dpi em tons de cinza quando o objetivo é OCR e leitura na tela.
+
+**Ganho:** 6 páginas com ruído e inclinação: ocrmypdf 5.863 ms e 4,15 MB a 200 dpi contra 9.086 ms e 9,35 MB a 300 dpi (35% menos tempo, arquivo 2,3 vezes menor), acerto 93,2% contra 92,6%. Só o Tesseract: 7.875 contra 10.732 ms. Abaixo disso não vale: a 150 dpi o acerto caiu pra 85,0% (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com fonte de 10 pontos. Letra miúda (nota de rodapé, tabela de datasheet) e documento que vai ser impresso continuam em 300 dpi.
+
+#### 651. Digitalizar texto puro em preto e branco (1 bit)
+**Categoria:** armazenamento · **Componente:** scanner + ocrmypdf · **Esforço:** baixo · **Risco:** médio
+
+Pra páginas só de texto e esquema em linha, digitalizar em preto e branco (1 bit, modo lineart) no lugar de cinza.
+
+**Ganho:** 6 páginas a 300 dpi: scan de 0,46 MB contra 9,33 MB em cinza JPEG; o ocrmypdf levou 4.177 ms contra 8.157 ms (49% menos tempo) e o acerto ficou em 91,6% contra 92,6% (mediana de 3 e 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Foto, gráfico com tons e página com marca-texto perdem informação em 1 bit; nesses, ficar no cinza. O limiar errado apaga letra fina, então testar uma página antes do lote.
+
+#### 652. ocrmypdf com -O 3 pra PDF escaneado em cinza ou cor
+**Categoria:** armazenamento · **Componente:** ocrmypdf · **Esforço:** baixo · **Risco:** baixo
+
+No atalho de OCR do Nula, chamar o ocrmypdf com -O 3 quando o PDF é scan em cinza ou colorido (instalar pngquant junto).
+
+**Ganho:** 6 páginas em JPEG cinza a 300 dpi: 9,35 MB com o padrão -O 1 contra 2,04 MB com -O 3 (4,6 vezes menor), em 9.229 contra 9.086 ms (tempo praticamente igual); -O 2 deu 4,45 MB (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Recomprime as imagens com perda mas mantém os 300 dpi, por isso o texto continua nítido; a camada de texto do OCR não muda. O gs /ebook (item 459) encolhe mais porque desce pra 150 dpi.
+
+#### 653. jbig2enc instalado junto com o ocrmypdf
+**Categoria:** armazenamento · **Componente:** ocrmypdf + jbig2enc · **Esforço:** baixo · **Risco:** baixo
+
+Pôr o jbig2enc como dependência do pacote do ocrmypdf no Nula, pra que scans em preto e branco saiam comprimidos em JBIG2 sem perda.
+
+**Ganho:** Scan de 6 páginas em 1 bit: 0,22 MB com o jbig2 no PATH contra 0,49 MB sem ele (2,2 vezes menor), ao custo de 4.679 contra 4.177 ms (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só age em imagem de 1 bit; em scan cinza não muda nada. O modo JBIG2 com perda continua desligado, que é o certo pra documento.
+
+#### 654. ocrmypdf com --skip-text em PDF que já tem texto
+**Categoria:** desempenho · **Componente:** ocrmypdf · **Esforço:** baixo · **Risco:** baixo
+
+No atalho de OCR, usar --skip-text no lugar de --force-ocr, pra só fazer OCR nas páginas escaneadas de um PDF misto (apostila com páginas digitadas e páginas fotografadas).
+
+**Ganho:** PDF de 6 páginas, 3 digitadas e 3 escaneadas: --skip-text 5.978 ms e 202 MB contra --force-ocr 9.002 ms e 370 MB (34% menos tempo, 45% menos RAM); --redo-ocr deu 7.888 ms (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O --force-ocr ainda transforma as páginas digitadas em imagem, perdendo o texto vetorial; o --skip-text deixa elas como estão. Pra PDF que já passou por um OCR ruim, usar --redo-ocr.
+
+#### 655. ocrmypdf sem --deskew, --clean e --rotate-pages por padrão
+**Categoria:** desempenho · **Componente:** ocrmypdf · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o atalho de OCR sem --deskew, --clean e --rotate-pages, e oferecer esses três como opção pra scan torto ou de celular.
+
+**Ganho:** 6 páginas a 300 dpi: 8.157 ms no padrão contra 12.693 ms com --deskew (56% mais) e 23.325 ms com os três juntos (2,9 vezes mais). O --deskew subiu o acerto só de 92,6% pra 93,3% num scan inclinado 0,6 grau (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Foto de caderno tirada torta ou página de cabeça pra baixo ainda pede --deskew e --rotate-pages; o --clean precisa do unpaper instalado.
+
+#### 656. mutool draw -F txt pra extrair texto de PDF em script
+**Categoria:** ferramentas · **Componente:** mupdf-tools contra poppler · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que tiram o texto de PDF pra procurar, indexar ou contar palavras, usar mutool draw -F txt no lugar do pdftotext.
+
+**Ganho:** PDF de 240 páginas (10 MB): mutool 178 ms contra pdftotext 520 ms (2,9 vezes mais rápido), 20 contra 18 MB de RAM, e o mesmo número de palavras (100.860 contra 101.010; mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O pdftotext -layout ainda é melhor pra tabela alinhada em colunas; o mutool junta menos as colunas.
+
+#### 657. PyMuPDF nos scripts Python que leem PDF
+**Categoria:** desempenho · **Componente:** PyMuPDF contra pdfminer.six e pdfplumber · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts em Python que extraem texto de PDF (resumo de apostila, busca, contagem), usar PyMuPDF (pymupdf) no lugar de pdfminer.six, pypdf ou pdfplumber.
+
+**Ganho:** PDF de 240 páginas, contando o import: PyMuPDF 431 ms e 74 MB contra pypdf 3.173 ms, pdfminer.six 4.629 ms (10,7 vezes mais lento) e pdfplumber 14.136 ms com 964 MB (33 vezes mais lento e 13 vezes mais RAM; mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O pdfplumber continua útil quando a tarefa é tirar tabela com a posição de cada célula; pra texto corrido não compensa. PyMuPDF tem licença AGPL, o que importa se o script for distribuído fechado.
+
+#### 658. rga (ripgrep-all) pra procurar dentro das apostilas
+**Categoria:** ferramentas · **Componente:** ripgrep-all contra pdfgrep · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar o rga e usar ele pra procurar palavra dentro da pasta de apostilas em PDF, DOCX e EPUB; ele guarda o texto extraído em cache.
+
+**Ganho:** Pasta com 24 PDFs (89 MB): pdfgrep -r 1.706 ms; rga na primeira busca 939 ms (em paralelo) e nas seguintes 79 ms, 22 vezes mais rápido que o pdfgrep (mediana de 5). O cache ocupou 0,9 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache fica em ~/.cache/ripgrep-all e é refeito quando o arquivo muda. Nesta versão (0.10.10) a opção --rga-no-cache falhou com o adaptador poppler, então não usar ela.
+
+#### 659. pandoc no lugar do calibre pra gerar EPUB
+**Categoria:** ferramentas · **Componente:** pandoc contra calibre (ebook-convert) · **Esforço:** baixo · **Risco:** baixo
+
+Pra transformar anotação em Markdown ou relatório em DOCX num EPUB pro leitor ou celular, usar pandoc; deixar o calibre pra biblioteca e conversão entre formatos de e-book.
+
+**Ganho:** Relatório com 8 figuras (10 MB): Markdown para EPUB em 509 ms com pandoc contra 1.052 ms com ebook-convert (2,1 vezes; mediana de 5); DOCX para EPUB 642 contra 1.365 ms (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O pandoc também converteu a fórmula em MathML, enquanto o calibre deixou o LaTeX cru no texto. Pra MOBI ou AZW3 o calibre segue necessário.
+
+#### 660. natbib e bibtex no lugar de biblatex e biber em trabalho escolar
+**Categoria:** desempenho · **Componente:** bibtex contra biber (TeX Live) · **Esforço:** baixo · **Risco:** médio
+
+Nos modelos de relatório em LaTeX do Nula, usar natbib (ou abntex2cite) com bibtex; deixar biblatex com biber pra quem precisa de estilo que só existe nele.
+
+**Ganho:** Documento citando 300 referências: bibtex 20 ms contra biber 2.435 ms e 97 MB; o ciclo completo (pdflatex, bibliografia, pdflatex duas vezes) caiu de 8.521 ms com biblatex e biber pra 683 ms com natbib e bibtex (12 vezes; mediana de 3 e 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só trocar o biber pelo bibtex dentro do biblatex (backend=bibtex) ainda deixa o ciclo em 5.801 ms, porque o próprio biblatex pesa no pdflatex. O bibtex ordena mal nome com acento fora do ASCII; o biber trata UTF-8 direito.
+
+#### 661. aspell com --sug-mode=ultra pra corrigir texto no terminal
+**Categoria:** ferramentas · **Componente:** aspell contra hunspell · **Esforço:** baixo · **Risco:** baixo
+
+No editor de terminal e nos scripts que conferem relatório antes de entregar, usar aspell -l pt_BR (com --sug-mode=ultra quando pedir sugestão) no lugar do hunspell.
+
+**Ganho:** 197 palavras com letras trocadas: hunspell 27.851 ms (141 ms por palavra) contra aspell ultra 755 ms (37 vezes mais rápido), com a primeira sugestão certa em 81,2% nos dois e a certa entre as três primeiras em 88,3% no hunspell contra 88,8% no aspell. Listar os erros de 60 mil palavras: aspell 162 ms e 14 MB contra hunspell 414 ms e 41 MB (mediana de 3 e 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O LibreOffice e o Firefox usam o hunspell por conta própria e não mudam. O nuspell deu 11.107 ms, melhor que o hunspell mas longe do aspell.
+
+#### 662. enchant com aspell na frente pro português
+**Categoria:** desktop · **Componente:** enchant-2 (gspell e apps GTK) · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o aspell-pt-br e pôr a linha pt_BR:aspell,hunspell no enchant.ordering do sistema (/usr/share/enchant-2) ou do usuário (~/.config/enchant), pra os apps que corrigem pelo enchant sugerirem rápido.
+
+**Ganho:** Sugestões pras mesmas 197 palavras: enchant padrão (hunspell) 28.126 ms contra enchant com aspell na frente 4.692 ms (6 vezes mais rápido, de 143 pra 24 ms por palavra errada), com 88,8% de acerto nas três primeiras sugestões (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Afeta quem usa enchant (gedit, Geany, Pidgin e outros com gspell); LibreOffice, Firefox e Chromium não usam. A primeira sugestão do aspell no modo normal acertou um pouco menos (77,7% contra 81,2%).
+
+#### 663. python-calamine pra ler planilha nos scripts
+**Categoria:** desempenho · **Componente:** python-calamine (Rust) contra soffice e openpyxl · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que leem planilha de laboratório em xlsx ou ods, usar python-calamine (ou pandas.read_excel com engine='calamine') no lugar de converter com soffice ou ler com openpyxl.
+
+**Ganho:** Planilha de 20 mil linhas por 8 colunas, xlsx para CSV: calamine 192 ms e 25 MB contra soffice 1.225 ms e 218 MB (6,4 vezes), ssconvert 1.049 ms, openpyxl em modo só leitura 823 ms e xlsx2csv 759 ms (mediana de 3 a 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Lê valores, não recalcula fórmula: pega o último valor salvo na planilha. O Polars (item 146) já usa o calamine por baixo no read_excel.
+
+#### 664. ssconvert pra converter planilha em script, sem abrir o LibreOffice
+**Categoria:** memória · **Componente:** gnumeric (ssconvert) contra soffice · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter ODS em XLSX (e o contrário) ou planilha em CSV dentro de script, usar o ssconvert do Gnumeric em vez de soffice --headless quando for um arquivo por vez.
+
+**Ganho:** Planilha de 20 mil linhas: ODS para XLSX em 815 ms e 52 MB com ssconvert contra 1.472 ms e 218 MB com soffice (1,8 vez mais rápido e 4 vezes menos RAM); XLSX para CSV 1.049 contra 1.225 ms (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra PDF o ssconvert perdeu (6.647 contra 3.271 ms), então exportar PDF segue no soffice. Muitos arquivos de uma vez continuam melhores numa chamada só do soffice (item 513).
+
+#### 665. qpdf com object streams nos PDFs exportados pelo LibreOffice
+**Categoria:** armazenamento · **Componente:** qpdf · **Esforço:** baixo · **Risco:** baixo
+
+Depois de exportar relatório ou planilha em PDF pelo LibreOffice, passar qpdf --object-streams=generate --recompress-flate --compression-level=9 antes de mandar ou guardar.
+
+**Ganho:** PDF do relatório exportado pelo soffice: 1.024 KB para 858 KB (16% menor); planilha exportada em PDF: 1.803 KB para 1.436 KB (20% menor). Sem perda nenhuma.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em PDF do pdfLaTeX ou do Typst o ganho foi perto de 1%, e em scan também quase nada (ver o item 459); o mutool clean -gggz chegou a aumentar o arquivo.
+
+#### 666. docx2txt ou pandoc pra tirar o texto de DOCX
+**Categoria:** ferramentas · **Componente:** docx2txt e pandoc contra soffice · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que precisam do texto de um DOCX (buscar, contar palavras, mandar pro corretor), usar docx2txt ou pandoc -t plain no lugar de soffice --convert-to txt.
+
+**Ganho:** Relatório DOCX de 10 MB com figuras: docx2txt 51 ms e 14 MB, pandoc 179 ms e 131 MB, python-docx 182 ms, soffice 1.195 ms e 218 MB. O docx2txt foi 23 vezes mais rápido que o soffice e tirou o mesmo número de palavras (9.912; mediana de 3 a 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O python-docx perdeu texto de tabela (9.552 palavras). Pra manter títulos e listas, o pandoc em Markdown é a melhor saída.
+
+#### 667. img2pdf pra juntar fotos ou scans JPEG em PDF
+**Categoria:** ferramentas · **Componente:** img2pdf contra ImageMagick · **Esforço:** baixo · **Risco:** baixo
+
+No menu de contexto e nos scripts que juntam fotos de caderno ou scans em JPEG num PDF, usar img2pdf no lugar de convert (ImageMagick).
+
+**Ganho:** 6 páginas JPEG a 300 dpi: img2pdf 155 ms e 46 MB contra convert 1.261 ms e 520 MB (8 vezes mais rápido e 11 vezes menos RAM), com arquivo do mesmo tamanho (9,33 contra 9,35 MB; mediana de 3 a 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O img2pdf põe o JPEG dentro do PDF sem recomprimir, então não perde qualidade; o convert decodifica e codifica de novo. Foto de celular grande demais deve ser reduzida antes, porque o img2pdf não mexe na imagem.
+
+#### 668. fuzzel como lançador e menu dos scripts, não wofi
+**Categoria:** desktop · **Componente:** fuzzel / wofi · **Esforço:** baixo · **Risco:** baixo
+
+Usar o fuzzel como lançador de apps e como menu dos scripts do Nula (histórico da área de transferência, escolha de opção) no modo --dmenu, sem instalar o wofi por padrão.
+
+**Ganho:** Do exec até a tela pronta, 105 atalhos de apps: fuzzel 32,7 ms com 12,9 MB de RSS (5,2 MB de PSS) contra wofi 169,0 ms com 40,8 MB (30,9 MB de PSS), 5,2 vezes mais rápido e 6 vezes menos PSS. Com as 750 linhas do cliphist no modo dmenu: 34,9 ms contra 341,8 ms (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU (sway headless com pixman). O tofi foi um pouco mais rápido (20,5 ms) mas usou mais RAM (21,3 MB de RSS); o anyrun (item 86) não foi medido aqui. O rofi do Ubuntu é X11 e, aberto no Wayland, sobe o Xwayland junto (mais 65 MB de RSS aqui).
+
+#### 669. tofi com a fonte apontada por caminho de arquivo
+**Categoria:** desempenho · **Componente:** tofi · **Esforço:** baixo · **Risco:** baixo
+
+Se o Nula oferecer o tofi, deixar no config dele font = caminho do arquivo .ttf (por exemplo /usr/share/fonts/TTF/DejaVuSans.ttf) em vez do nome da família.
+
+**Ganho:** tofi-drun até a tela pronta: 12,2 ms e 17,9 MB de RSS com a fonte por caminho contra 20,5 ms e 21,3 MB com o nome da fonte, 40% menos tempo e 3,4 MB a menos (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Com o caminho o tofi pula o fontconfig, então perde o fallback: a fonte escolhida precisa cobrir cirílico e japonês se o menu for mostrar esses nomes. Se o pacote da fonte mudar o nome do arquivo, o tofi não abre.
+
+#### 670. Menu de desligar pelo fuzzel --dmenu, não pelo wlogout
+**Categoria:** desktop · **Componente:** wlogout · **Esforço:** baixo · **Risco:** baixo
+
+Fazer o menu de energia (bloquear, sair, suspender, reiniciar, desligar) como script de poucas linhas que passa as opções pro fuzzel --dmenu e chama loginctl ou niri msg action quit.
+
+**Ganho:** Tela pronta em 33,8 ms com 12,3 MB de RSS (4,0 MB de PSS) no fuzzel com cinco opções contra 293,7 ms com 40,8 MB (29,0 MB de PSS) no wlogout 1.1.1, 8,7 vezes mais rápido (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. O wlogout mostra botões grandes com ícone em tela cheia; quem prefere esse visual paga o tempo de subir o GTK3 a cada uso.
+
+#### 671. Capturas salvas com grim -l 3, não no nível 6 padrão
+**Categoria:** desempenho · **Componente:** grim · **Esforço:** baixo · **Risco:** baixo
+
+No atalho de captura que salva arquivo, chamar grim -l 3 em vez de deixar o nível padrão de compressão do PNG (6).
+
+**Ganho:** Tela 1920x1080 com foto de fundo e dois terminais: 160,4 ms e 1,52 MB com -l 3 contra 412,8 ms e 1,42 MB no padrão, 2,6 vezes mais rápido com arquivo 7% maior; tela só de texto: 58,6 contra 79,7 ms e arquivo até menor (301 contra 313 KB). O -l 9 levou 3.249 ms pra ganhar só 5% (mediana de 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU (o tempo inclui a cópia da tela pelo wlr-screencopy). Pra guardar a longo prazo, converter depois em WebP sem perda (item 271) ganha mais que subir o nível do grim.
+
+#### 672. Captura em PPM quando vai direto pro editor (satty)
+**Categoria:** desempenho · **Componente:** grim + satty · **Esforço:** baixo · **Risco:** baixo
+
+No atalho de captura com anotação, mandar a imagem sem compressão pelo pipe: grim -t ppm - | satty --filename -, e só gerar PNG quando salvar no satty.
+
+**Ganho:** Gerar a imagem: 21,9 ms em PPM contra 412,8 ms em PNG nível 6; abrir com o gdk-pixbuf: cerca de 3,5 ms em PPM contra 40 ms em PNG. Do atalho até a imagem estar na memória do editor, uns 25 ms contra uns 450 ms (mediana de 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU, com o gdk-pixbuf do Python no lugar do satty (que não tem pacote no Ubuntu). O PPM de uma tela 1080p tem 6,2 MB e só passa pelo pipe; não serve pra salvar nem pra mandar pra área de transferência.
+
+#### 673. Captura de tela inteira só do monitor em foco (grim -o)
+**Categoria:** desempenho · **Componente:** grim · **Esforço:** baixo · **Risco:** baixo
+
+No atalho de captura da tela inteira, capturar só a saída em foco, pegando o nome com niri msg --json focused-output, e deixar a área de todos os monitores num atalho à parte.
+
+**Ganho:** Duas saídas 1920x1080: 411,3 ms e 19,0 MB de RSS só com a saída em foco contra 986,5 ms e 34,9 MB da área toda (2,4 vezes mais rápido); com -l 3, 167,0 contra 343,9 ms (mediana de 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU, com a segunda saída criada no sway. Com um monitor só não muda nada; no PC do Nula vale quando o segundo monitor está ligado na saída da placa-mãe (item 101).
+
+#### 674. Papel de parede em JPEG na resolução da tela
+**Categoria:** desktop · **Componente:** swaybg · **Esforço:** baixo · **Risco:** baixo
+
+Guardar o papel de parede padrão do Nula (e orientar no guia) em JPEG de qualidade 90 no tamanho do monitor, em vez de PNG grande ou foto 4K num monitor 1080p.
+
+**Ganho:** swaybg até o quadro pronto: 27,7 ms com JPEG 1920x1080 de 0,3 MB contra 207,6 ms com PNG 3840x2160 de 4,5 MB (7,5 vezes mais rápido); PNG 1080p levou 65,6 ms e JPEG 4K 73,8 ms (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. A RAM parada não muda (cerca de 8 MB de RSS em todos), porque o swaybg solta a imagem depois de desenhar; o ganho é só no login e na troca de papel de parede. Fundo com degradê ou arte chapada fica melhor em PNG, que não borra.
+
+#### 675. swaybg no lugar de papel de parede em OpenGL (wpaperd)
+**Categoria:** memória · **Componente:** wpaperd / swaybg · **Esforço:** baixo · **Risco:** baixo
+
+Usar o swaybg como papel de parede padrão e deixar o wpaperd (ou o awww, item 87) só pra quem quer troca animada ou carrossel de imagens.
+
+**Ganho:** Mesmo JPEG 1080p: swaybg parado com 8,2 MB de RSS contra 147,4 MB do wpaperd 1.0.1, e tela pronta em 27,7 ms contra 573,8 ms (mediana de 3 e de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU: o wpaperd caiu no Mesa em software (llvmpipe), o que infla muito o número dele. Na RX 580 ele carrega o driver radeonsi, que custa menos, mas isso não foi medido aqui.
+
+#### 676. swaylock no lugar do gtklock
+**Categoria:** memória · **Componente:** gtklock / swaylock · **Esforço:** baixo · **Risco:** baixo
+
+Usar o swaylock como tela de bloqueio padrão (chamado pelo swayidle e pelo menu de energia) e não o gtklock.
+
+**Ganho:** Tela travada em 12,2 ms com 15,3 MB de RSS (5,3 MB de PSS) no swaylock contra 76,5 ms com 43,3 MB (26,5 MB de PSS) no gtklock 2.1.0, 6,3 vezes mais rápido (mediana de 5).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. O tempo pra travar importa no before-sleep do swayidle: a tela precisa estar travada antes de o PC dormir. O gtklock tem relógio e módulos em GTK; quem quer isso paga a diferença.
+
+#### 677. Tela de bloqueio com cor sólida ou imagem do tamanho da tela
+**Categoria:** memória · **Componente:** swaylock · **Esforço:** baixo · **Risco:** baixo
+
+Configurar o swaylock do Nula com cor sólida (color=050505) ou, se tiver imagem, um JPEG na resolução do monitor.
+
+**Ganho:** swaylock: 11,7 ms e 15,2 MB de RSS com cor; 29,6 ms e 24,4 MB com JPEG 1080p; 211,3 ms e 48,1 MB com PNG 4K (mediana de 5). Ao contrário do swaybg, ele guarda a imagem na memória enquanto a tela fica travada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Com dois monitores a imagem é escalada pra cada um, e o custo sobe.
+
+#### 678. Histórico da área de transferência só de texto
+**Categoria:** armazenamento · **Componente:** cliphist + wl-paste · **Esforço:** baixo · **Risco:** baixo
+
+No autostart do Nula, rodar só wl-paste --type text --watch cliphist store, sem a segunda linha que guarda imagens, e mandar capturas pra pasta de imagens.
+
+**Ganho:** 750 textos ocupam 1,4 MB no banco do cliphist; 40 capturas 1080p levaram o banco a 71 MB e fizeram o cliphist list subir de 12,3 MB pra 43,9 MB de RSS. Cada wl-paste --watch parado custa 1,9 MB de RSS, e sem a linha de imagens é um a menos (mediana de 3 a 7).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Quem copia muita imagem entre apps pode querer o histórico de imagens; aí vale o item do banco recriado.
+
+#### 679. Limpar o histórico do cliphist apagando o banco, não só com wipe
+**Categoria:** armazenamento · **Componente:** cliphist · **Esforço:** baixo · **Risco:** baixo
+
+No botão ou script de limpar histórico do Nula, apagar o arquivo ~/.cache/cliphist/db (o cliphist recria na próxima cópia) em vez de só rodar cliphist wipe.
+
+**Ganho:** Depois de 40 capturas, o cliphist wipe deixou o arquivo com 90 MB; e com -max-items 20, 60 capturas ainda deixaram 67 MB, porque o banco bbolt não devolve espaço ao disco. Apagar o arquivo leva a 0 e ele só cresce de novo com o que entrar.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Só pesa quando o histórico guarda imagens; com texto o banco fica na casa de 1 a 2 MB.
+
+#### 680. cliphist no lugar do clipman pro histórico
+**Categoria:** armazenamento · **Componente:** clipman / cliphist · **Esforço:** baixo · **Risco:** baixo
+
+Usar o cliphist como histórico da área de transferência e não o clipman.
+
+**Ganho:** Com 750 itens: 2,7 ms por cópia no cliphist contra 16,9 ms no clipman (6 vezes mais rápido, mediana de 15 em duas rodadas) e 40 KB gravados no disco por cópia contra 688 KB, porque o clipman regrava o JSON inteiro a cada cópia.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Com o limite padrão do clipman (15 itens) a diferença quase some; ela aparece com histórico longo, que é o normal no cliphist.
+
+#### 681. Temperatura na barra pelo módulo temperature, não por script com sensors
+**Categoria:** energia · **Componente:** waybar + lm-sensors · **Esforço:** baixo · **Risco:** baixo
+
+Mostrar a temperatura da CPU e da RX 580 com o módulo temperature do waybar, apontado pro arquivo do hwmon (hwmon-path-abs e input-filename), em vez de módulo custom que chama sensors e grep.
+
+**Ganho:** Atualizando a cada 1 s: o módulo custom com sensors e grep gastou 27 ticks de CPU em 30 s (0,9% de um núcleo) contra 4 ticks do módulo temperature lendo o arquivo (mediana de 3). Cada chamada do sensors custa 1,9 ms; com o grep no pipe, 3,8 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Aqui o sensors não achou chips (máquina virtual); com os chips do Ryzen e da RX 580 cada chamada lê mais arquivos e o custo sobe. Os números do hwmon mudam de ordem entre boots, por isso o caminho pelo nome do dispositivo.
+
+#### 682. Scripts da barra a cada 10 s ou por sinal, não a cada segundo
+**Categoria:** energia · **Componente:** waybar (custom) · **Esforço:** baixo · **Risco:** baixo
+
+Nos módulos custom do waybar que rodam comando (atualizações, VPN, sensor), usar interval de 10 s ou mais, ou interval once com signal e um pkill -RTMIN+N waybar quando algo mudar.
+
+**Ganho:** Mesmo módulo custom com sensors e grep: 27 ticks de CPU em 30 s com interval 1 contra 2 ticks com interval 10 (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Cada execução é um fork e exec de shell e dos comandos; script em Python custa bem mais por chamada.
+
+#### 683. Sem animação piscando na barra
+**Categoria:** energia · **Componente:** waybar (CSS) · **Esforço:** baixo · **Risco:** baixo
+
+Tirar do style.css padrão do waybar a animação infinita (o blink da bateria crítica que vem no exemplo) e marcar o estado só com cor fixa.
+
+**Ganho:** Com um módulo no estado crítico e a animação de 0,5 s do exemplo: 147 ticks de CPU em 30 s no waybar mais 70 no compositor (7,2% de um núcleo) contra 0 e 0 com a mesma cor parada (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. O PC do Nula não tem bateria, mas a mesma regra pega qualquer módulo com animação infinita no CSS (por exemplo, gravação ou microfone ligado). Na GPU real o custo vai pra outra parte, mas a barra continua redesenhando 60 vezes por segundo.
+
+#### 684. fancontrol com INTERVAL de 5 s ou mais
+**Categoria:** energia · **Componente:** fancontrol (lm-sensors) · **Esforço:** baixo · **Risco:** baixo
+
+Se o Nula usar o fancontrol pras ventoinhas do gabinete, deixar INTERVAL=5 (ou o 10 que o pwmconfig sugere) e nunca 1.
+
+**Ganho:** Duas ventoinhas com sensor de rotação: 70 ticks de CPU em 60 s (1,2% de um núcleo) com INTERVAL=1, 14 com INTERVAL=5 e 7 com INTERVAL=10 (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido sem GPU, com arquivos falsos no lugar do hwmon (a nuvem não tem sensores), rodando o fancontrol 3.6 do Ubuntu sem mudança; cada volta do laço chama sed e sleep. Com AVERAGE de 2 ou 3 a curva continua suave. O CoolerControl (item 90) é a alternativa com interface.
+
+#### 685. ffmpeg com -ss antes do -i
+**Categoria:** ferramentas · **Componente:** ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que tiram um quadro ou cortam a partir de um ponto do vídeo, pôr -ss antes do -i, pra o ffmpeg pular direto pro ponto em vez de decodificar tudo até lá.
+
+**Ganho:** Vídeo 1080p de 2 minutos, um quadro aos 100 s: 9.309 ms com -ss depois do -i contra 110 ms com -ss antes (85 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Desde o ffmpeg 2.1 o -ss antes do -i já cai no quadro certo; só muda o -to, que passa a contar a partir do ponto.
+
+#### 686. ffmpegthumbnailer pras miniaturas de vídeo do gerenciador de arquivos
+**Categoria:** desktop · **Componente:** ffmpegthumbnailer contra ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Usar o ffmpegthumbnailer como gerador de miniaturas de vídeo (pelo tumbler ou pelo .thumbnailer do gerenciador de arquivos).
+
+**Ganho:** Vídeo 1080p de 2 minutos, miniatura de 256 px: 59,5 ms e 53 MB contra 217 ms e 93 MB com ffmpeg direto (3,6 vezes mais rápido, 43% menos RAM).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Numa pasta de gravações de jogo, a primeira abertura gera dezenas de miniaturas de uma vez.
+
+#### 687. zip sem comprimir JPEG e MP4
+**Categoria:** ferramentas · **Componente:** Info-ZIP zip · **Esforço:** baixo · **Risco:** baixo
+
+Ao zipar pasta de fotos, vídeos ou mods, usar zip -n .jpg:.png:.mp4:.mkv:.webp:.zip pra só guardar o que já vem comprimido.
+
+**Ganho:** Pasta de 17 MB com 6 vídeos e 6 fotos: 461 ms no padrão contra 65 ms com -n (7 vezes), com o zip 4,8% maior.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Fotos e vídeos sintéticos; com foto de câmera de verdade a diferença de tamanho costuma ser ainda menor.
+
+#### 688. lmodern junto com T1 no LaTeX
+**Categoria:** ferramentas · **Componente:** TeX Live · **Esforço:** baixo · **Risco:** baixo
+
+Pôr \usepackage{lmodern} sempre que usar \usepackage[T1]{fontenc}, ou instalar o cm-super.
+
+**Ganho:** Sem isso o pdflatex gera fontes em bitmap: a primeira compilação levou 1,63 s criando as fontes, e o PDF saiu com fontes Type 3 sem Unicode, que ficam borradas no zoom e não copiam acento direito. Com lmodern: fontes Type 1 em vetor, com Unicode, desde a primeira vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O PDF fica maior (83 contra 11 KB num exemplo de uma linha) porque leva as fontes de verdade.
+
+#### 689. mutool draw pra prévia e miniatura de PDF
+**Categoria:** ferramentas · **Componente:** MuPDF contra Poppler e ImageMagick · **Esforço:** baixo · **Risco:** baixo
+
+Gerar a imagem da primeira página de PDF (miniatura, prévia, slide) com mutool draw.
+
+**Ganho:** Relatório de 22 páginas, página 1 a 100 dpi: mutool 30 ms e 15 MB, pdftoppm 144 ms e 20 MB, ImageMagick 203 ms e 33 MB (4,8 vezes mais rápido que o pdftoppm).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra tirar texto do PDF, ver o item do mutool draw -F txt.
+
+#### 690. mediainfo pra ler duração e formato nos scripts
+**Categoria:** ferramentas · **Componente:** mediainfo contra ffprobe e exiftool · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que leem duração, resolução ou codec de vídeo e áudio, usar mediainfo --Inform no lugar do ffprobe.
+
+**Ganho:** Duração de um MP4: mediainfo 13,5 ms e 15 MB, ffprobe 52 ms e 52 MB, exiftool 99 ms (o -fast2 do exiftool quase não muda: 94 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra informação de fluxo detalhada, o ffprobe continua mais completo.
+
+#### 691. -thumbnail no lugar de -resize no ImageMagick
+**Categoria:** desempenho · **Componente:** ImageMagick · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que reduzem imagem com ImageMagick, usar -thumbnail, que já tira os perfis e metadados no caminho.
+
+**Ganho:** Foto de 4000x3000 reduzida pra 400 px: 205 contra 122 ms (40% menos). Com o -define jpeg:size do item 357 junto, 33 ms e 20 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Tira o EXIF da miniatura, o que normalmente é o que se quer numa prévia.
+
+#### 692. qpdf --show-npages pra contar páginas de PDF
+**Categoria:** ferramentas · **Componente:** qpdf contra pypdf e pdfinfo · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que só precisam do número de páginas, usar qpdf --show-npages no lugar de abrir o PDF em Python.
+
+**Ganho:** Relatório de 22 páginas: qpdf 5,8 ms, mutool info 6,6 ms, pdfinfo 13,4 ms e pypdf 187 ms com 45 MB (32 vezes mais rápido que o pypdf).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em laço sobre uma pasta de apostilas a diferença soma segundos.
+
+### Ganhos pequenos (693 em diante)
+
+#### 693. Compilador C1 só (TieredStopAtLevel=1) em ferramenta Java curta
+**Categoria:** desempenho · **Componente:** OpenJDK 21 · **Esforço:** baixo · **Risco:** baixo
+
+Pra comando Java que roda poucos segundos, somar -XX:TieredStopAtLevel=1.
+
+**Ganho:** Mesmo programa: 134 contra 115 ms (14% menos); junto com SerialGC, 114 ms e 54 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em programa que roda minutos o código fica mais lento, porque o C2 nunca entra.
+
+#### 694. PNG sem canal alfa no Inkscape quando o fundo é opaco
+**Categoria:** desktop · **Componente:** Inkscape · **Esforço:** baixo · **Risco:** baixo
+
+Exportar com --export-png-color-mode=RGB_8 o desenho que tem fundo cheio, já que o canal de transparência não serve pra nada nele.
+
+**Ganho:** Desenho de 1600x1000: 3,11 contra 3,47 MB (10% menor) e 2.285 contra 2.456 ms (7% mais rápido).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale com fundo opaco; ícone e figura com transparência precisam do RGBA_8. Desligar o pontilhado (dithering) não mudou nada aqui.
+
+#### 695. Persistent data no Cycles ao renderizar animação
+**Categoria:** desempenho · **Componente:** Blender Cycles · **Esforço:** baixo · **Risco:** baixo
+
+Ligar Render Properties > Performance > Persistent Data ao renderizar uma sequência, pra o Cycles não remontar a cena a cada quadro.
+
+**Ganho:** 6 quadros: 3.160 contra 3.471 ms (9% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganha mais com cena pesada e quadros rápidos; custa RAM porque a cena fica carregada entre um quadro e outro.
+
+#### 696. Pasta inteira numa chamada do darktable-cli
+**Categoria:** desempenho · **Componente:** darktable-cli · **Esforço:** baixo · **Risco:** baixo
+
+Exportar uma pasta passando o diretório e o padrão de nome, como darktable-cli pasta/ saida/$(FILE_NAME).jpg, em vez de chamar uma vez por arquivo.
+
+**Ganho:** 5 fotos de 24 MP: 16.552 contra 18.543 ms (11% menos).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RAM de pico sobe um pouco (1.202 contra 1.018 MB). No RawTherapee a mesma ideia quase não ganha (4%).
+
+#### 697. Fundo de cor sólida pelo próprio niri, sem swaybg
+**Categoria:** memória · **Componente:** niri + swaybg · **Esforço:** baixo · **Risco:** baixo
+
+Quando o fundo for uma cor só (como o #050505 do tema do Nula), usar a opção background-color do niri e não subir o swaybg no login.
+
+**Ganho:** swaybg parado: 8,2 MB de RSS com imagem e 6,2 MB (1,3 a 2,7 MB de PSS) só com cor; sem ele, nada e um processo a menos no login (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. Ganho pequeno em números absolutos; vale porque não custa nada. Com papel de parede de verdade o swaybg continua sendo o mais leve.
+
+#### 698. Relógio da barra sem segundos
+**Categoria:** energia · **Componente:** waybar (clock) · **Esforço:** baixo · **Risco:** baixo
+
+No config padrão da barra do Nula, relógio no formato %H:%M com interval 60.
+
+**Ganho:** waybar com %H:%M:%S e interval 1: 4 ticks de CPU em 30 s na barra mais 1 a 2 no compositor; com %H:%M e interval 60, 0 e 0 (mediana de 3).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num compositor sem tela, sem GPU. É pouco (cerca de 0,2% de um núcleo), mas cada segundo também acorda a GPU pra redesenhar a barra num compositor real.
+
+#### 699. fuzzel sem ícones (-I) no menu dos scripts
+**Categoria:** desktop · **Componente:** fuzzel · **Esforço:** baixo · **Risco:** baixo
+
+Chamar fuzzel -I nos menus de script (energia, área de transferência, perfis do nula-gamer), onde ícone não ajuda.
+
+**Ganho:** Tela pronta em 18,1 contra 32,7 ms (45% menos), com 12,4 contra 12,9 MB, num compositor sway sem tela e sem GPU.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No lançador de aplicativos os ícones ajudam a achar; lá vale manter.
+
+#### 700. file --mime-type nos scripts, não xdg-mime query filetype
+**Categoria:** ferramentas · **Componente:** file contra xdg-utils · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type -b no lugar de xdg-mime query filetype.
+
+**Ganho:** Foto JPEG: 2,8 contra 16,6 ms (6 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O xdg-mime é um script de shell que tenta várias ferramentas antes de chegar ao file; só pesa em laço sobre muitos arquivos.
+
 ## O que não vale a pena
 
 - **x86-64-v3 sozinho:** medido: 0,94x a 0,99x, sem ganho
@@ -6627,6 +7731,47 @@ Pôr savefig.dpi: 150 no matplotlibrc em vez de salvar a 300 dpi.
 - **clang++ no lugar do g++ pra compilar treino de C++:** Medido aqui: o mesmo programa com bits/stdc++.h levou 1.193 ms no clang++ contra 1.218 ms no g++ (-O0), dentro do ruído. O que ganha é o cabeçalho pré-compilado.
 - **-O0 pra compilar mais rápido o treino de C++:** Medido aqui: 1.218 ms com -O0 contra 1.157 ms com -O2 no mesmo programa; quase todo o tempo é ler o cabeçalho, então otimizar não custa nada.
 - **pandoc pra gerar o relatório em DOCX:** Medido aqui: Markdown de 22 páginas pra DOCX em 2.383 ms e 198 MB, contra 485 ms do Typst pro PDF; só vale quando o professor pede DOCX.
+- **AppCDS (arquivo de classes) nas ferramentas Java pequenas:** Medido aqui no OpenJDK 21: o programa de teste ficou mais lento com o arquivo dinâmico (172 contra 134 ms) e o mvn -v quase igual (241 contra 244 ms); o CDS padrão do JDK já cobre o grosso.
+- **PGO do Go nos programas curtos:** Medido aqui no Go 1.24: 449 ms sem PGO contra 462 ms com o perfil (dentro do ruído); o PGO do Go precisa de perfil de programa que roda muito tempo.
+- **GOAMD64=v3 nos programas Go:** Medido aqui: 480 contra 468 ms (2,5%, dentro do ruído) e binário do mesmo tamanho.
+- **dust no lugar do du:** Medido aqui em /usr: 263 ms contra 464 ms do du, mas com 76 MB de RAM contra 29 MB do gdu, que é quase tão rápido.
+- **Neovim no lugar do Vim por velocidade de abrir:** Medido aqui com --clean: 11 contra 12 ms, igual.
+- **Mais ou menos threads no Cycles:** Medido aqui: 4 threads (automático) 20.851 ms contra 3 threads 28.755 ms. O padrão já usa todos os núcleos; reservar um núcleo só deixa o render 38% mais lento.
+- **Tile menor ou desligado no Cycles na CPU:** Medido aqui: tile 2.048 (padrão) 20.851 ms, tile 64 22.230 ms, sem tile 24.206 ms. O padrão já é o mais rápido.
+- **Menos bounces de luz pra prévia no Cycles:** Medido aqui: limitar a 4/2/2 deixou o render 15% mais rápido (5.556 contra 6.539 ms) mas a imagem caiu de 34,9 pra 26,8 dB de PSNR, porque o vidro fica preto; o limiar de ruído dá ganho maior sem estragar.
+- **Simplify com subdivisão 1 no render do Cycles:** Medido aqui: 20.645 contra 20.851 ms, só 8% menos RAM (299 contra 324 MB), e a malha perde a suavidade.
+- **Amostragem adaptativa no padrão 0,01:** Medido aqui: com 128 amostras 21.569 contra 20.851 ms, e com 512 amostras 21.502 contra 23.402 ms (8%). Só ganha de verdade subindo o limiar.
+- **Blender com -noaudio na linha de comando:** Medido aqui: partida em 423 contra 429 ms, dentro do ruído.
+- **Salvar o .blend com compressão:** Medido aqui: 15,4 contra 38,3 MB, mas abrir fica 25% mais lento (635 contra 507 ms) e no Btrfs com zstd:1 (item 124) o arquivo sem compressão já ocupa uns 15,9 MB no disco. Só vale pra mandar por pendrive ou nuvem.
+- **export-plain-svg no Inkscape pra encolher SVG:** Medido aqui: 268,6 contra 269,0 KB; o que o Inkscape acrescenta é pouco, e o svgo (item 227) é que reduz de verdade.
+- **darktable-cli com --library :memory::** Medido aqui: 3.880 contra 3.690 ms, sem ganho; a biblioteca em disco não pesa no export.
+- **darktable-cli com --disable-opencl sem GPU:** Medido aqui: 3.627 contra 3.690 ms, dentro do ruído.
+- **darktable-cli com --apply-custom-presets false:** Medido aqui: 3.487 contra 3.432 ms, sem diferença.
+- **rawtherapee-cli com vários arquivos numa chamada:** Medido aqui: 5 fotos em 11.340 contra 11.776 ms (4%); o RawTherapee já parte rápido.
+- **gimp-console no lugar do gimp -i:** Medido aqui: 743 contra 672 ms com as mesmas opções; não ganha nada.
+- **Denoise OIDN com poucas amostras no Cycles:** Não deu pra medir: o Blender 4.0 do Ubuntu vem sem OpenImageDenoise e o binário oficial não pôde ser baixado aqui. Fica a conferir no pacote do Void.
+- **FluidSynth com synth.cpu-cores pra renderizar mais rápido:** Medido aqui: renderizar 3 min de MIDI com synth.cpu-cores=4 levou 9.427 ms contra 2.524 ms com o padrão (3,7 vezes mais lento), RAM igual.
+- **Soundfont SF3 compactado pra poupar memória:** Medido aqui: o SF3 ocupa menos disco (40 MB contra 148 MB do FluidR3 SF2), mas o FluidSynth descompacta tudo ao carregar: 236 MB de RAM e 4.657 ms pra renderizar contra 170 MB e 2.524 ms com o SF2; parado, 242 contra 175 MB.
+- **TiMidity++ no lugar do FluidSynth:** Medido aqui: TiMidity++ com o mesmo FluidR3 levou 3.410 ms e 40 MB contra 2.517 ms e 52 MB do FluidSynth com carga dinâmica; mais lento pra economizar só 12 MB.
+- **sox rate -q pra reamostrar mais rápido:** Medido aqui: 241 contra 578 ms (2,4 vezes), mas o tom de 23 kHz vaza como alias a -4,1 dB contra -145,7 dB no modo padrão; estraga música.
+- **SoX com --multi-threaded:** Medido aqui: com rate no modo padrão foi de 576 ms pra 74.641 ms (130 vezes mais lento); só com rate -v ganhou 24% (619 contra 470 ms). Não vale como padrão.
+- **Filtro anlmdn do ffmpeg pra tirar ruído de gravação:** Medido aqui: 7.908 ms em 2 min de fala e o piso de ruído ficou igual (-48,6 dBFS); o noisered do SoX tirou 17,3 dB em 601 ms.
+- **loudnorm em duas passadas em gravação de fala:** Medido aqui: 6.535 ms de medida mais 7.121 ms de aplicação (13,7 s) contra 7.026 ms de uma passada, pra chegar a -16,4 contra -16,9 LUFS; como o ganho estourava o pico, o modo linear nem foi usado e virou compressão de novo.
+- **LilyPond com -dno-print-pages pra gerar só o MIDI:** Medido aqui: 4.700 contra 5.139 ms (9%); quase todo o tempo é o cálculo da gravura, que roda de qualquer jeito.
+- **Tesseract no modo legado (--oem 0):** Medido aqui: com o modelo que ainda traz o legado, 20.967 ms e 89,4% de acerto contra 17.439 ms e 92,5% no LSTM; mais lento e erra mais.
+- **Tesseract com --psm 6 pra ganhar tempo:** Medido aqui: 9.798 contra 10.653 ms (8% menos) com o mesmo acerto, mas o modo de bloco único bagunça página de duas colunas e figura; ganho pequeno demais pro risco.
+- **Tesseract com -c tessedit_do_invert=0:** Medido aqui: 10.606 contra 10.732 ms, mesmo acerto; não muda nada nesta versão.
+- **Digitalizar a 150 dpi pra OCR:** Medido aqui: 6.396 ms contra 8.488 ms a 200 dpi, mas o acerto caiu de 92,7% pra 85,0%; o tempo ganho não paga os erros.
+- **ocrmypdf com --output-type pdf no lugar de PDF/A:** Medido aqui: 9.145 contra 9.086 ms e 9,35 MB nos dois; no ocrmypdf 17 a saída PDF/A não custa nada a mais.
+- **Ajustar --jobs no ocrmypdf:** Medido aqui: o padrão já usa todos os núcleos (9.086 ms contra 21.231 ms com --jobs 1); não há o que ajustar.
+- **ocrmypdf com --pdf-renderer sandwich pra ganhar tempo:** Medido aqui: 7.924 contra 8.157 ms (3% menos, mediana de 5), dentro do ruído. O texto extraído depois saiu com mais acerto (95,2% contra 92,6%), mas isso é de ordem das palavras, não de desempenho.
+- **pdfgrep pra procurar em pasta de PDFs:** Medido aqui: 1.706 ms contra 1.924 ms do laço com pdftotext e grep; quase igual, e o rga com cache faz em 79 ms.
+- **nuspell no lugar do hunspell pro corretor:** Medido aqui: 11.107 contra 27.851 ms nas sugestões, mas o aspell no modo ultra faz em 755 ms com o mesmo acerto.
+- **ssconvert pra exportar planilha em PDF:** Medido aqui: 6.647 ms contra 3.271 ms do soffice; o Gnumeric é mais lento pra PDF.
+- **mutool clean -gggz pra encolher PDF:** Medido aqui: PDF de texto do pdfLaTeX subiu de 292 pra 313 KB e o do LibreOffice só caiu 1%; o qpdf com object streams é que reduz.
+- **biblatex com backend=bibtex pra acelerar:** Medido aqui: ciclo de 5.801 ms contra 8.521 ms com biber, ainda 8 vezes mais lento que natbib com bibtex (683 ms); o peso está no próprio biblatex.
+- **cwebp com -mt:** Medido aqui: foto de 12 MP em WebP q80: 661 contra 618 ms (7%), menos do que o ruído entre fotos diferentes.
+- **Escala fast_bilinear no ffmpeg pra prévia:** Medido aqui: reduzir vídeo 720p pra 320 px com x264 ultrafast: 433 contra 397 ms (8%), com imagem pior; o custo está no codificador.
 
 ## Como medi
 
@@ -6641,5 +7786,6 @@ Pôr savefig.dpi: 150 no matplotlibrc em vez de salvar a 300 dpi.
 - 334 em diante: fontes medidas com ftbench, apps Wayland num sway sem tela, openssl com AVX-512 e VAES desligados pra ficar perto do Zen 2, crates reais (ripgrep, libgit2, Lua) pros perfis de build; mediana de 3 a 10 rodadas.
 - 404 em diante: VMs com qemu-img e fio em imagens qcow2, ffmpeg com x264, VP8 e VP9, kopia, restic, borg e rustic em 906 MB de /usr, Btrfs e dd em loop sobre a RAM (mostra custo de CPU, não o limite do NVMe), SQLite com 2 a 5 milhões de linhas; mediana de 3 a 30 rodadas.
 - 506 em diante: scrcpy decodificando H.264, H.265 e AV1 em software, PrusaSlicer e Cura fatiando peças reais, kicad-cli, uutils contra GNU num CSV de 127 MB com a saída num pipe (o GNU e o uutils pulam trabalho quando a saída é /dev/null); itens de kernel e Mesa vêm das fontes, medidos em outro hardware.
+- 601 em diante: Blender, Inkscape, darktable, RawTherapee, GIMP, Krita e Godot em linha de comando; LilyPond, MuseScore, FluidSynth, SoX e ffmpeg; Tesseract, ocrmypdf, PyMuPDF, biber, aspell e hunspell; sway sem tela pra lançadores, papel de parede, grim e área de transferência; ngspice, Go, Java e ffmpeg. Itens de jogo (NTSYNC, lsfg-vk, cache do Mesa) vêm das fontes.
 - 586 em diante (escola): relatório de 22 páginas compilado em Typst, pdflatex e lualatex, Verilog no Icarus e no Verilator, SymPy contra SymEngine, OpenBLAS com 1 e 4 threads, matplotlib, gnuplot, Octave e Jupyter, todos com mediana de 3 a 5 e a RAM de pico.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
