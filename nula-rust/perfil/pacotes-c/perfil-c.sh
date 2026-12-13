@@ -24,7 +24,9 @@ if [ -n "$NULA_C" ] && [ -z "$cross" ] && [ -n "$CHROOT_READY" ] && [ -z "$nula_
 		x86-64*) _nula_march+=" -mtune=generic";;
 	esac
 	if [ "$NULA_C" = clang ]; then
-		hostmakedepends+=" clang lld llvm"
+		# se o template já fixa uma versão do LLVM (ex.: mesa usa _llvmver=22), usa a mesma
+		# no clang/lld: o bitcode do LTO não passa de um LLVM mais novo pra um mais velho
+		hostmakedepends+=" clang${_llvmver} lld${_llvmver} llvm${_llvmver}"
 		export CC=clang CXX=clang++ CPP="clang -E" GCC=clang
 		export AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib
 		# build nativo: as ferramentas "de build" (ex.: mkbuiltins do bash) recebem as mesmas
