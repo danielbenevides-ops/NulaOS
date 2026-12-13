@@ -1,0 +1,32 @@
+[package]
+name = "nula-kmod"
+version = "0.1.0"
+edition = "2021"
+# libkmod é LGPL-2.1-or-later e as ferramentas (depmod, modprobe...) são GPL-2.0-or-later;
+# este binário junta as duas partes, então vale a GPL-2.0-or-later.
+license = "GPL-2.0-or-later"
+description = "NulaOS: lsmod, modinfo, depmod e modprobe (só consulta) compatíveis com o kmod, em Rust"
+
+[[bin]]
+name = "nula-kmod"
+path = "src/main.rs"
+
+[features]
+default = ["kmod31-debug", "libs-ligadas"]
+# Mensagens de erro da libkmod no formato do kmod 31 do Ubuntu (compilado com ENABLE_DEBUG:
+# "libkmod: ERROR ../libkmod/arquivo.c:LINHA função: ..."). Sem ela: "libkmod: função: ...".
+kmod31-debug = []
+# Módulos .ko.gz (o kmod do Void tem +ZLIB; o do Ubuntu 24.04, não).
+gzip = []
+# zstd e xz ligados ao binário (crates zstd-safe e xz2). A versão kmod34 não usa: abre
+# libzstd/liblzma/libz com dlopen só quando precisa (lsmod e modprobe nunca pagam o custo).
+libs-ligadas = ["dep:zstd-safe", "dep:xz2"]
+# Comportamento do kmod 34.2 (o do Void): mensagens, weakdep, índices em pré-ordem, lsmod novo...
+kmod34 = ["gzip"]
+# libkmod compilada sem OpenSSL (Void: -Dopenssl=disabled): assinatura PKCS#7 sem signer/sig_key.
+sem-openssl = []
+
+[dependencies]
+libc = "0.2"
+zstd-safe = { version = "7", default-features = false, features = ["std", "pkg-config"], optional = true }
+xz2 = { version = "0.1", optional = true }

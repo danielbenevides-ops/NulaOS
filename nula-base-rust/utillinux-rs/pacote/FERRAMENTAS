@@ -1,0 +1,18 @@
+# Ferramentas ATIVADAS (ganham link em /usr/lib/nula/utillinux/bin). Uma por linha.
+# Só entra aqui o que ficou igual ao C nos testes e não ficou pior em tempo nem em RAM.
+getopt
+rev
+namei
+whereis
+findmnt
+column
+setsid
+flock
+look
+taskset
+ionice
+renice
+chrt
+uuidparse
+mcookie
+cal

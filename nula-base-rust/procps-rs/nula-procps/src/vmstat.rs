@@ -1,4 +1,7 @@
-//! vmstat compatível com o do procps-ng 4.0.4: mesmas colunas, contas, arredondamentos e mensagens.
+//! vmstat compatível com o do procps-ng 4.0.6: mesmas colunas, contas, arredondamentos e mensagens.
+//! (O 4.0.6 mudou duas coisas visíveis: coluna larga demais "empurra" as próximas e elas se
+//! encolhem pra compensar, e os percentuais de CPU não são mais cortados em 32 bits; o -s ganhou
+//! as linhas de pgalloc e pgfree.)
 //! As contas imitam o C bit a bit (conversões double → inteiro, divisões com sinal, campos de 32 bits),
 //! porque é isso que aparece na tela quando os contadores do kernel fazem coisas estranhas.
 
@@ -151,6 +154,8 @@ struct Vm {
     pgpgout: u64,
     pswpin: u64,
     pswpout: u64,
+    pgalloc: [u64; 5],
+    pgfree: u64,
 }
 
 fn read_vm() -> Vm {
@@ -165,6 +170,12 @@ fn read_vm() -> Vm {
             b"pgpgout" => v.pgpgout = n,
             b"pswpin" => v.pswpin = n,
             b"pswpout" => v.pswpout = n,
+            b"pgalloc_dma" => v.pgalloc[0] = n,
+            b"pgalloc_dma32" => v.pgalloc[1] = n,
+            b"pgalloc_high" => v.pgalloc[2] = n,
+            b"pgalloc_movable" => v.pgalloc[3] = n,
+            b"pgalloc_normal" => v.pgalloc[4] = n,
+            b"pgfree" => v.pgfree = n,
             _ => {}
         }
     }
@@ -299,23 +310,54 @@ fn vm_header(o: &mut Out, c: &Cfg) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn vm_line(o: &mut Out, c: &Cfg, st: &Stat, m: &Mem, io: [u64; 4], sys: [u32; 2], cpu: [u32; 6], ts: &str) {
+fn vm_line(o: &mut Out, c: &Cfg, st: &Stat, m: &Mem, io: [u64; 4], sys: [u32; 2], cpu: [u64; 6], ts: &str) {
     let (b, k) = if c.a { (m.inactive, m.active) } else { (m.buffers, m.cached.wrapping_add(m.srecl)) };
-    let mem = [c.unit_conv(m.swap_used), c.unit_conv(m.free), c.unit_conv(b), c.unit_conv(k)];
-    let io32: Vec<u32> = io.iter().map(|&x| x as u32).collect();
-    let mut s = if c.w {
-        format!(
-            "{:>4} {:>4} {:>12} {:>12} {:>12} {:>12} {:>4} {:>4} {:>5} {:>5} {:>4} {:>4} {:>3} {:>3} {:>3} {:>3} {:>3} {:>3}",
-            st.running, st.blocked, mem[0], mem[1], mem[2], mem[3], io32[0], io32[1], io32[2], io32[3], sys[0], sys[1],
-            cpu[0], cpu[1], cpu[2], cpu[3], cpu[4], cpu[5]
-        )
-    } else {
-        format!(
-            "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>4} {:>4} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
-            st.running, st.blocked, mem[0], mem[1], mem[2], mem[3], io32[0], io32[1], io32[2], io32[3], sys[0], sys[1],
-            cpu[0], cpu[1], cpu[2], cpu[3], cpu[4], cpu[5]
-        )
-    };
+    let v: [u64; 18] = [
+        st.running as u64,
+        st.blocked as u64,
+        c.unit_conv(m.swap_used),
+        c.unit_conv(m.free),
+        c.unit_conv(b),
+        c.unit_conv(k),
+        io[0] as u32 as u64,
+        io[1] as u32 as u64,
+        io[2] as u32 as u64,
+        io[3] as u32 as u64,
+        sys[0] as u64,
+        sys[1] as u64,
+        cpu[0],
+        cpu[1],
+        cpu[2],
+        cpu[3],
+        cpu[4],
+        cpu[5],
+    ];
+    const LARG: [usize; 18] = [2, 2, 6, 6, 6, 6, 4, 4, 5, 5, 4, 4, 2, 2, 2, 2, 2, 2];
+    const LARG_W: [usize; 18] = [4, 4, 12, 12, 12, 12, 4, 4, 5, 5, 4, 4, 3, 3, 3, 3, 3, 3];
+    // output_line do 4.0.6: o que uma coluna passa da largura ("skew") é descontado das
+    // próximas que tiverem folga
+    let mut s = String::new();
+    let mut skew = 0usize;
+    for (n, &x) in v.iter().enumerate() {
+        let mut digitos = 1usize;
+        let mut t = x;
+        while t > 9 {
+            t /= 10;
+            digitos += 1;
+        }
+        let mut w = if c.w { LARG_W[n] } else { LARG[n] };
+        while skew > 0 && digitos < w {
+            w -= 1;
+            skew -= 1;
+        }
+        s.push_str(&format!("{:>w$}", x, w = w));
+        if digitos > w {
+            skew += digitos - w;
+        }
+        if n < 17 {
+            s.push(' ');
+        }
+    }
     if c.t {
         s.push(' ');
         s.push_str(ts);
@@ -325,15 +367,15 @@ fn vm_line(o: &mut Out, c: &Cfg, st: &Stat, m: &Mem, io: [u64; 4], sys: [u32; 2]
 }
 
 /// Percentuais como no C: (100*x + Div/2) / Div com divisão com sinal.
-fn pcts(us: u64, sy: u64, id: u64, wa: u64, st: u64, gu: u64, div: u64) -> [u32; 6] {
+fn pcts(us: u64, sy: u64, id: u64, wa: u64, st: u64, gu: u64, div: u64) -> [u64; 6] {
     let half = (div >> 1) as i64;
-    let p = |x: u64| -> u32 {
+    let p = |x: u64| -> u64 {
         let n = (x as i64).wrapping_mul(100).wrapping_add(half);
         let d = div as i64;
         if d == -1 {
-            n.wrapping_neg() as u32
+            n.wrapping_neg() as u64
         } else {
-            (n / d) as u32
+            (n / d) as u64
         }
     };
     [p(us), p(sy), p(id), p(wa), p(st), p(gu)]
@@ -392,19 +434,19 @@ fn new_format(c: &mut Cfg) -> i32 {
             vm_header(&mut o, c);
         }
         let new = read_stat().unwrap_or_else(|| die("Unable to select stat information"));
-        // stat_derive_unique da libproc2: se uma das somas andou para trás (CPU saiu/entrou),
-        // todos os deltas viram zero; senão cada delta negativo vira zero
+        // stat_derive_unique da libproc2 4.0.6: se qualquer contador (os 10 do kernel ou as 5
+        // somas) andou para trás (CPU saiu/entrou), todos os deltas viram zero
         let sums = |t: &[u64; 10]| {
             let xusr = t[0].wrapping_add(t[1]);
             let xsys = t[2].wrapping_add(t[5]).wrapping_add(t[6]);
             let xidl = t[3].wrapping_add(t[4]);
-            let xbsy = xusr.wrapping_add(xsys).wrapping_add(t[7]);
-            let xtot = xbsy.wrapping_add(xidl);
+            let xtot = xusr.wrapping_add(xsys).wrapping_add(xidl).wrapping_add(t[7]);
+            let xbsy = xtot.wrapping_sub(xidl);
             [xusr, xsys, xidl, xbsy, xtot]
         };
         let (sn, so) = (sums(&new.t), sums(&st.t));
-        let back = (0..5).any(|k| sn[k] < so[k]);
-        let d = |k: usize| if back || new.t[k] < st.t[k] { 0 } else { new.t[k] - st.t[k] };
+        let back = (0..5).any(|k| sn[k] < so[k]) || (0..10).any(|k| new.t[k] < st.t[k]);
+        let d = |k: usize| if back { 0 } else { new.t[k] - st.t[k] };
         let user = d(0).wrapping_add(d(1));
         let sys = d(2).wrapping_add(d(5)).wrapping_add(d(6));
         let mut idl = d(3);
@@ -640,6 +682,11 @@ fn sum_format(c: &Cfg) -> i32 {
     s.push_str(&format!("{:>13} K paged out\n", vm.pgpgout));
     s.push_str(&format!("{:>13} pages swapped in\n", vm.pswpin));
     s.push_str(&format!("{:>13} pages swapped out\n", vm.pswpout));
+    let pa = ["dma", "dma32", "high", "movable", "normal"];
+    for k in 0..5 {
+        s.push_str(&format!("{:>13} pages alloc in {}\n", vm.pgalloc[k], pa[k]));
+    }
+    s.push_str(&format!("{:>13} pages free\n", vm.pgfree));
     s.push_str(&format!("{:>13} interrupts\n", st.intr));
     s.push_str(&format!("{:>13} CPU context switches\n", st.ctxt));
     s.push_str(&format!("{:>13} boot time\n", st.btime));
@@ -776,7 +823,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             b't' => c.t = true,
             b'h' => usage(false),
             b'V' => {
-                println!("{} from procps-ng 4.0.4", prog());
+                println!("{} from procps-ng 4.0.6 (nula-procps {})", prog(), env!("CARGO_PKG_VERSION"));
                 crate::close_stdout();
                 std::process::exit(0);
             }

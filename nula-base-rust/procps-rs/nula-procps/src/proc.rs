@@ -9,6 +9,14 @@ pub(crate) const MAX_BUFSZ: usize = 128 * 1024;
 
 static mut UTF_SW: i32 = 0;
 
+/// Quando ligado, Task segue o procps-ng 4.0.6 (escape novo e "-" pra linha de comando vazia).
+/// O pgrep/pkill/pidwait ligam (o ps usa direto escape_str6/cmdline6 do 4.0.6).
+pub static mut V6: bool = false;
+
+fn v6() -> bool {
+    unsafe { V6 }
+}
+
 pub fn init_locale() {
     unsafe {
         libc::setlocale(libc::LC_ALL, b"\0".as_ptr() as *const libc::c_char);
@@ -65,6 +73,79 @@ pub fn escape_str(src: &[u8], bufsize: usize) -> Vec<u8> {
         esc_all(&mut d);
     } else {
         esc_ctl(&mut d);
+    }
+    d
+}
+
+/// u8charlen do escape.c do procps-ng 4.0.6 (mudou em relação ao 4.0.4): valida UTF-8 e troca
+/// por '?' o que é inválido, controle (< 0x20, DEL, U+0080–U+009F) ou de uso privado (PUA).
+fn u8charlen6(s: &mut [u8]) {
+    let mut i = 0usize;
+    let mut size = s.len();
+    while size > 0 {
+        let c0 = s[i];
+        let at = |k: usize| -> u32 { s[i + k] as u32 };
+        let mut n: isize;
+        let mut definitely = false;
+        let mut ok = false;
+        if c0 <= 0x7f {
+            n = 1;
+        } else {
+            n = -1;
+            if size >= 2 && (s[i + 1] & 0xc0) == 0x80 {
+                if (0xc2..=0xdf).contains(&c0) {
+                    n = 2;
+                } else if size >= 3 && (s[i + 2] & 0xc0) == 0x80 {
+                    let x = (at(0) << 16) + (at(1) << 8) + at(2);
+                    if (0xee8080..=0xefa3bf).contains(&x) {
+                        definitely = true;
+                    } else {
+                        let x = at(0) << 6 | (at(1) & 0x3f);
+                        if (0x3820..=0x3b5f).contains(&x) || (0x3b80..=0x3bff).contains(&x) {
+                            n = 3;
+                            ok = true;
+                        } else if size >= 4 && (s[i + 3] & 0xc0) == 0x80 {
+                            let y = (at(0) << 24) + (at(1) << 16) + (at(2) << 8) + at(3);
+                            if (0xf3b08080..=0xf3bfbfbd).contains(&y) || (0xf4808080..=0xf48fbfbd).contains(&y) {
+                                definitely = true;
+                            } else if (0x3c10..=0x3d0f).contains(&x) {
+                                n = 4;
+                                ok = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if definitely {
+                n = -1;
+            }
+        }
+        if !ok {
+            // esc_maybe
+            if n < 0 || s[i] < 0x20 || s[i] == 0x7f || (s[i] == 0xc2 && n == 2 && (0x80..=0x9f).contains(&s[i + 1])) {
+                s[i] = b'?';
+                n = 1;
+            }
+        }
+        i += n as usize;
+        size -= n as usize;
+    }
+}
+
+/// escape_str do procps-ng 4.0.6: corta no NUL e em bufsize-1; fora de UTF-8 troca por '?' tudo
+/// que o isprint() do locale não aceita.
+pub fn escape_str6(src: &[u8], bufsize: usize) -> Vec<u8> {
+    let end = src.iter().position(|&c| c == 0).unwrap_or(src.len());
+    let n = end.min(bufsize.saturating_sub(1));
+    let mut d = src[..n].to_vec();
+    if unsafe { UTF_SW } < 0 {
+        for c in d.iter_mut() {
+            if unsafe { libc::isprint(*c as i32) } == 0 {
+                *c = b'?';
+            }
+        }
+    } else {
+        u8charlen6(&mut d);
     }
     d
 }
@@ -128,6 +209,9 @@ pub struct Task {
     pub pgrp: i32,
     pub session: i32,
     pub tty: i32,
+    pub tpgid: i32,
+    pub utime: u64,
+    pub stime: u64,
     pub start: u64,
     pub ruid: u32,
     pub euid: u32,
@@ -169,7 +253,7 @@ impl Task {
         }
         let mut raw = st[open + 1..close].to_vec();
         raw.truncate(63);
-        let cmd = escape_str(&raw, 64);
+        let cmd = if v6() { escape_str6(&raw, 64) } else { escape_str(&raw, 64) };
         let rest = &st[close + 1..];
         let f: Vec<&[u8]> = rest.split(|&c| c == b' ').filter(|x| !x.is_empty()).collect();
         if f.len() < 20 {
@@ -180,6 +264,9 @@ impl Task {
         let pgrp = parse_i64(f[2]) as i32;
         let session = parse_i64(f[3]) as i32;
         let tty = parse_i64(f[4]) as i32;
+        let tpgid = parse_i64(f[5]) as i32;
+        let utime = parse_i64(f[11]) as u64;
+        let stime = parse_i64(f[12]) as u64;
         let start = parse_i64(f[19]) as u64;
 
         let mut p = dir.clone();
@@ -203,11 +290,14 @@ impl Task {
                 sigcatch = v.iter().copied().filter(|c| !c.is_ascii_whitespace()).collect();
             }
         }
-        Some(Task { pid, tgid, cmd, state, ppid, pgrp, session, tty, start, ruid, euid, rgid, sigcatch, dir })
+        Some(Task { pid, tgid, cmd, state, ppid, pgrp, session, tty, tpgid, utime, stime, start, ruid, euid, rgid, sigcatch, dir })
     }
 
     /// Linha de comando como a libproc2 mostra (fill_cmdline_cvt).
     pub fn cmdline(&self) -> Vec<u8> {
+        if v6() {
+            return self.cmdline6();
+        }
         let mut p = self.dir.clone();
         p.extend_from_slice(b"/cmdline");
         let src = read_unvectored(&p);
@@ -226,13 +316,48 @@ impl Task {
         out
     }
 
-    /// Linhas de /proc/.../cgroup (file2strvec separa em '\n' e NUL).
-    pub fn cgroups(&self) -> Vec<Vec<u8>> {
+    /// fill_cmdline_cvt do 4.0.6: se o arquivo tem algum byte, escape dele (mesmo que dê vazio);
+    /// senão "[comm]" (+ " <defunct>"); vazio vira "-".
+    fn cmdline6(&self) -> Vec<u8> {
         let mut p = self.dir.clone();
-        p.extend_from_slice(b"/cgroup");
-        let Some(d) = read_file(&p, 1 << 20) else { return Vec::new() };
-        d.split(|&c| c == b'\n' || c == 0).map(|x| x.to_vec()).collect()
+        p.extend_from_slice(b"/cmdline");
+        let src = read_unvectored(&p);
+        let out = if !src.is_empty() {
+            escape_str6(&src, MAX_BUFSZ)
+        } else {
+            let over = if self.state == b'Z' { 12 } else { 2 };
+            let mut o = Vec::with_capacity(self.cmd.len() + 12);
+            o.push(b'[');
+            o.extend_from_slice(&escape_str6(&self.cmd, MAX_BUFSZ - over));
+            o.push(b']');
+            if self.state == b'Z' {
+                o.extend_from_slice(b" <defunct>");
+            }
+            o
+        };
+        if out.is_empty() {
+            b"-".to_vec()
+        } else {
+            out
+        }
     }
+
+    /// file2strvec da libproc2: separa em NUL e '\n'; arquivo vazio ou que não abre vira ["-"].
+    pub fn strvec(&self, what: &[u8]) -> Vec<Vec<u8>> {
+        let mut p = self.dir.clone();
+        p.push(b'/');
+        p.extend_from_slice(what);
+        let d = read_file(&p, usize::MAX >> 1).unwrap_or_default();
+        if d.is_empty() {
+            return vec![b"-".to_vec()];
+        }
+        let mut v: Vec<Vec<u8>> = d.split(|&c| c == 0 || c == b'\n').map(|x| x.to_vec()).collect();
+        if d.last() == Some(&0) {
+            v.pop();
+        }
+        v
+    }
+
 }
 
 /// Inodes dos namespaces de um pid, na ordem da libproc2 (0 quando não dá para ler).

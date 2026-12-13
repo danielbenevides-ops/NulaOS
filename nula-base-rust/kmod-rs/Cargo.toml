@@ -1,0 +1,17 @@
+[workspace]
+members = ["nula-kmod"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Só o crate nula-kmod em opt-level "s" (o resto do perfil Nula fica igual: LTO fat, cgu=1,
+# panic=abort, x86-64-v3). Com opt-level 3 o .text tem 550 KB e quase todo ele fica residente
+# (o kernel mapeia 64 KB em volta de cada página de código tocada), o que deixava o pico de
+# memória acima do kmod C (110 KB de .text). Com "s": 460 KB e o mesmo tempo (medicoes/).
+[profile.release.package.nula-kmod]
+opt-level = "s"

@@ -19,7 +19,10 @@ extra = [["-o", "pid=", "-o", "comm"], ["-o", "pid", "-o", "comm="], ["-o", "pid
          ["-e", "-o", "nada"], ["-e", "-o", ""], ["-e", "-o", "pid:10"], ["-e", "-o", "pid,,comm"], ["-L"], ["-eH"], ["-ejH"],
          ["--forest"], ["axjf"], ["-e", "--sort", "pid"], ["-ely"], ["-eF"], ["-o"], ["-p"], ["-p", "x"], ["-p", "0"],
          ["-p", "1,"], ["-e", "-o", "pid,wchan"], ["-C", "sleep"], ["-u", "root"], ["-e", "w"], ["axww"], ["-Z"], ["--help"],
-         ["-V"], ["-e", "-x"], ["auxf"], ["aux", "-f"], ["u", "-o", "pid"], ["-f", "-o", "pid"], ["-ef", "-p", "1"], ["-T"]]
+         ["-V"], ["-e", "-x"], ["auxf"], ["aux", "-f"], ["u", "-o", "pid"], ["-f", "-o", "pid"], ["-ef", "-p", "1"], ["-T"],
+         # 4.0.6: -p sozinho lê só os PIDs dados, na ordem dada
+         ["-p", "3,1,2"], ["-p", "2,2"], ["-A", "-p", "3,1"], ["--pid", "3,2", "-f"], ["-p", "3", "-p", "1"],
+         ["-p", "3,1", "-o", "pid,args"], ["-e", "--pid=2,1", "-o", "pid,pcpu,c,etimes,cls"]]
 out = []
 for loc in ("C", "C.UTF-8"):
     cases = list(base) + extra

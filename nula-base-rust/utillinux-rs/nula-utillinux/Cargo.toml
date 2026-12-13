@@ -1,0 +1,13 @@
+[package]
+name = "nula-utillinux"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later AND GPL-2.0-only AND BSD-4-Clause-UC AND BSD-3-Clause AND LGPL-2.1-or-later AND MIT AND LicenseRef-Public-Domain"
+description = "NulaOS: ferramentas do util-linux (getopt e outras) em Rust, num binário só"
+
+[[bin]]
+name = "nula-utillinux"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"

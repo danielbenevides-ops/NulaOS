@@ -7,7 +7,7 @@
 //! threads, ordenação, árvore) é entregue ao ps do procps-ng com os mesmos argumentos, então o
 //! comportamento nunca fica diferente: no pior caso é o próprio C que responde.
 
-use crate::proc::{escape_str, read_file, read_unvectored, TtyNames, MAX_BUFSZ};
+use crate::proc::{escape_str6 as escape_str, read_file, read_unvectored, TtyNames, MAX_BUFSZ};
 use std::collections::HashMap;
 use std::ffi::CStr;
 use std::io::Write;
@@ -223,6 +223,8 @@ struct Opts {
     bsd_u: bool,
     bsd: bool,
     pids: Vec<i32>,
+    /// quantas vezes apareceu -p/--pid (cada uma é uma lista de seleção no C)
+    pid_lists: u32,
     fmt: Vec<Col>,
     has_fmt: bool,
     no_head: bool,
@@ -230,7 +232,7 @@ struct Opts {
 
 /// Lê os argumentos. None = fora do que este ps faz (vai pro C).
 fn parse_args(args: &[Vec<u8>]) -> Option<Opts> {
-    let mut o = Opts { all: false, full: false, bsd_a: false, bsd_x: false, bsd_u: false, bsd: false, pids: Vec::new(), fmt: Vec::new(), has_fmt: false, no_head: false };
+    let mut o = Opts { all: false, full: false, bsd_a: false, bsd_x: false, bsd_u: false, bsd: false, pids: Vec::new(), pid_lists: 0, fmt: Vec::new(), has_fmt: false, no_head: false };
     let mut i = 1;
     while i < args.len() {
         let a = &args[i];
@@ -252,6 +254,7 @@ fn parse_args(args: &[Vec<u8>]) -> Option<Opts> {
                         }
                     };
                     if name == b"pid" {
+                        o.pid_lists += 1;
                         if !parse_pids(&v, &mut o.pids) {
                             return None;
                         }
@@ -286,6 +289,7 @@ fn parse_args(args: &[Vec<u8>]) -> Option<Opts> {
                             v
                         };
                         if c == b'p' {
+                            o.pid_lists += 1;
                             if !parse_pids(&v, &mut o.pids) {
                                 return None;
                             }
@@ -442,7 +446,8 @@ fn read_p(pid: i32) -> Option<P> {
 struct Ctx {
     hz: u64,
     now: libc::time_t,
-    uptime: f64,
+    /// boot_tics da libproc2 4.0.6: CLOCK_BOOTTIME em tiques (truncado), lido uma vez
+    boot_tics: u64,
     btime: i64,
     mem_total: u64,
     tty: TtyNames,
@@ -557,7 +562,10 @@ fn ctime(t: libc::time_t) -> Vec<u8> {
 fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
     let hz = x.hz;
     let total = p.utime + p.stime;
-    let elapsed = { let t = p.start as f64 / hz as f64; if x.uptime >= t { x.uptime - t } else { 0.0 } };
+    // TIME_ELAPSED e UTILIZATION da libproc2 4.0.6 (o "100.0f" do C faz a conta em float)
+    let tt = x.boot_tics as f64 - p.start as f64;
+    let elapsed = if tt > 0.0 { tt / hz as f64 } else { 0.0 };
+    let util = if tt > 0.0 { ((total as f32) * 100.0f32) as f64 / tt } else { 0.0 };
     let el_u = if elapsed > 0.0 { elapsed as u64 } else { 0 };
     let start_t = (x.btime as f64 + p.start as f64 / hz as f64) as libc::time_t;
     let s = |v: String| -> (Vec<u8>, i32) {
@@ -566,7 +574,7 @@ fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
     };
     match c.k {
         K::Pcpu => {
-            let pc = if elapsed != 0.0 { ((total * 1000 / hz) as f64 / elapsed) as u32 } else { 0 };
+            let pc = (util * 10.0) as u32;
             if pc > 999 {
                 s(format!("{}", pc / 10))
             } else {
@@ -582,9 +590,10 @@ fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
         }
         K::Args | K::Comm => {
             let full: Vec<u8> = if c.k == K::Args {
+                // fill_cmdline_cvt do 4.0.6: se o arquivo tem bytes, escapa (mesmo que dê vazio);
+                // senão "[comm]" (+ " <defunct>"); vazio vira "-"
                 let src = read_unvectored(format!("/proc/{}/cmdline", p.pid).as_bytes());
-                let len = src.iter().position(|&b| b == 0).unwrap_or(src.len());
-                if len > 0 {
+                let o = if !src.is_empty() {
                     escape_str(&src, MAX_BUFSZ)
                 } else {
                     let mut o = b"[".to_vec();
@@ -594,9 +603,19 @@ fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
                         o.extend_from_slice(b" <defunct>");
                     }
                     o
+                };
+                if o.is_empty() {
+                    b"-".to_vec()
+                } else {
+                    o
                 }
             } else {
-                p.comm.clone()
+                // 4.0.6: a coluna do comando curto também ganha " <defunct>"
+                let mut o = p.comm.clone();
+                if p.state == b'Z' {
+                    o.extend_from_slice(b" <defunct>");
+                }
+                o
             };
             fit(&full, max_r, x.utf)
         }
@@ -743,7 +762,7 @@ fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
             (v, n)
         }
         K::C => {
-            let mut pc = if elapsed != 0.0 { ((total * 100 / hz) as f64 / elapsed) as u64 } else { 0 };
+            let mut pc = util as u32;
             if pc > 99 {
                 pc = 99;
             }
@@ -756,10 +775,12 @@ fn value(c: &Col, p: &P, x: &mut Ctx, max_r: i32) -> (Vec<u8>, i32) {
                 1 => "FF",
                 2 => "RR",
                 3 => "B",
-                4 => "#4",
+                4 => "ISO",
                 5 => "IDL",
                 6 => "DLN",
                 7 => "#7",
+                8 => "#8",
+                9 => "#9",
                 _ => "?",
             };
             s(v.into())
@@ -972,7 +993,15 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     let mut x = Ctx {
         hz: crate::proc::hertz(),
         now: unsafe { libc::time(std::ptr::null_mut()) },
-        uptime: crate::proc::uptime_secs(),
+
+        boot_tics: {
+            let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+            if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut ts) } == 0 {
+                ((ts.tv_sec as f64 + ts.tv_nsec as f64 * 1.0e-9) * crate::proc::hertz() as f64) as u64
+            } else {
+                0
+            }
+        },
         btime: btime(),
         mem_total: mem_total(),
         tty: TtyNames::new(),
@@ -984,7 +1013,12 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     let mut out: Vec<Vec<u8>> = Vec::new();
     let mut rows = 0;
     let mut pids: Vec<i32> = Vec::new();
-    if let Ok(rd) = std::fs::read_dir("/proc") {
+    // 4.0.6 (SEL_PID_TRY_QUICK): com uma lista só de -p/--pid e nenhuma outra seleção, lê só esses
+    // PIDs, na ordem dada (repetidos saem repetidos), e o -e/-A não traz mais os outros
+    let quick = o.pid_lists == 1;
+    if quick {
+        pids = o.pids.clone();
+    } else if let Ok(rd) = std::fs::read_dir("/proc") {
         for e in rd.flatten() {
             let n = e.file_name();
             let b = n.as_bytes();
@@ -1003,7 +1037,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     }
     for pid in pids {
         let Some(p) = read_p(pid) else { continue };
-        let sel = if o.all || (o.bsd_a && o.bsd_x) {
+        let sel = if quick || o.all || (o.bsd_a && o.bsd_x) {
             true
         } else {
             let mut s = false;
