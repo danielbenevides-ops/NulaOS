@@ -101,7 +101,9 @@ fn utf8_locale() -> bool {
 }
 
 pub fn compat239() -> bool {
+    // NULA_UL_SCOLS=2.39: só a libsmartcols como a 2.39 (pra testar um C 2.41 ligado na libsmartcols 2.39)
     std::env::var("NULA_UL_COMPAT").map(|v| v == "2.39").unwrap_or(false)
+        || std::env::var("NULA_UL_SCOLS").map(|v| v == "2.39").unwrap_or(false)
 }
 
 #[inline]

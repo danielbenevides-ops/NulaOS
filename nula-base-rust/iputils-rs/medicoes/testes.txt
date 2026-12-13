@@ -1,0 +1,5 @@
+# Resultado dos testes com o binário final (13/12). Tempos normalizados só no número antes de "ms" (tracepath, arping) e só a hora em segundos na 1ª coluna (clockdiff).
+tracepath: 1040/1040 casos iguais ao C
+arping: 878/878 casos iguais ao C
+clockdiff: 506/506 casos iguais ao C
+clockdiff_tty.py (modo interativo, num pty, só a hora HH:MM:SS trocada): 3/3 iguais

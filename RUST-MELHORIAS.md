@@ -1,4 +1,4 @@
-# NulaOS: 700 melhorias, do Rust ao kernel
+# NulaOS: 1000 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -7548,6 +7548,3318 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 
 **Nota:** O xdg-mime é um script de shell que tenta várias ferramentas antes de chegar ao file; só pesa em laço sobre muitos arquivos.
 
+## 701 a 800: programação em C e C++, Python, JS e TypeScript, Java, Go e Rust
+
+#### 701. clangd sem índice em segundo plano pros treinos de arquivo único
+**Categoria:** memória · **Componente:** clangd · **Esforço:** baixo · **Risco:** baixo
+
+Pra pasta de exercícios soltos de C++, rodar o clangd com --background-index=false (ou Index: Background: Skip no .clangd), e deixar o índice ligado só nos projetos com várias unidades.
+
+**Ganho:** Abrindo um .cpp do yaml-cpp: 198 MB de RSS sem índice contra 610 MB com o índice do projeto inteiro (3 vezes menos), 1o diagnóstico em 0,45 s nos dois, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem índice, ir pra definição e achar usos só enxergam os arquivos abertos. Com o índice já salvo em disco o clangd reabre usando 267 MB.
+
+#### 702. clangd no lugar do ccls pra indexar o projeto
+**Categoria:** ferramentas · **Componente:** clangd contra ccls · **Esforço:** baixo · **Risco:** baixo
+
+Usar o clangd como servidor de linguagem padrão de C e C++ no editor do Nula, com o índice em disco que ele já faz sozinho.
+
+**Ganho:** Índice inteiro do yaml-cpp (52 unidades, 4 threads): 10,9 s no clangd contra 17,4 s no ccls (1,6 vezes), e cache de 3,4 MB contra 33 MB do ccls; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ccls gasta menos RAM: 204 MB depois de indexar contra 610 MB do clangd, e 175 contra 267 MB ao reabrir com cache. Se a RAM do editor apertar, vale o ccls ou o item do clangd sem índice.
+
+#### 703. AddressSanitizer no lugar do Valgrind pra achar erro de memória
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=address contra valgrind memcheck · **Esforço:** baixo · **Risco:** baixo
+
+Pra caçar leitura fora do bloco, uso depois de liberar e parecidos, compilar com -g -fsanitize=address em vez de rodar o programa inteiro dentro do valgrind.
+
+**Ganho:** Programa de treino (map de 300 mil strings) com leitura além do bloco no fim: ASan com -O1 achou em 542,5 ms e 81 MB contra 12.686,5 ms e 127 MB no valgrind memcheck (23 vezes mais rápido), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa recompilar; o valgrind ainda serve pra binário que você não pode recompilar. No clang o ASan pede o pacote do compiler-rt.
+
+#### 704. ASan com -O1, não com -O0
+**Categoria:** compilador · **Componente:** g++ -fsanitize=address · **Esforço:** baixo · **Risco:** baixo
+
+Nas builds com AddressSanitizer usar -O1 -g -fno-omit-frame-pointer, que é o que a documentação do ASan recomenda, em vez de -O0.
+
+**Ganho:** Mesmo programa de treino sem erro: 501,1 ms com ASan -O1 contra 946,7 ms com ASan -O0 (1,9 vez mais rápido); achando o erro, 542,5 contra 1.011,6 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O relatório continua com arquivo e linha certos; uma ou outra variável local pode aparecer como otimizada no gdb.
+
+#### 705. LeakSanitizer sozinho pra caçar vazamento
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=leak contra valgrind · **Esforço:** baixo · **Risco:** baixo
+
+Quando a dúvida é só vazamento de memória, compilar com -fsanitize=leak, que avisa no fim do programa o que ficou sem free ou delete.
+
+**Ganho:** Programa de treino com um new[] perdido: LSan achou em 329,8 ms contra 12.636,5 ms do valgrind --leak-check=full (38 vezes); sem erro roda em 222,9 ms contra 477,9 ms do ASan completo. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não acha acesso fora do bloco; pra isso é o ASan, que já inclui o LSan.
+
+#### 706. UBSan sozinho no dia a dia, ASan quando suspeitar de memória
+**Categoria:** compilador · **Componente:** g++ -fsanitize=undefined · **Esforço:** baixo · **Risco:** baixo
+
+Deixar -fsanitize=undefined nas builds de teste do dia a dia pra pegar estouro de int com sinal, shift inválido e divisão por zero, e juntar o ASan só quando for caçar erro de memória.
+
+**Ganho:** Programa de treino em -O2: 244,8 ms só com UBSan contra 656,9 ms com ASan e UBSan juntos (2,7 vezes) e 175,3 ms sem nada; o estouro de int foi achado só pelo UBSan, o valgrind não vê esse erro. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Durante as medições um laço com i * 7919 estourando int virou laço infinito no -O2, exatamente o tipo de erro que o UBSan mostra na hora.
+
+#### 707. _GLIBCXX_ASSERTIONS nas builds de treino
+**Categoria:** compilador · **Componente:** libstdc++ · **Esforço:** baixo · **Risco:** baixo
+
+Compilar os treinos e testes com -D_GLIBCXX_ASSERTIONS, que confere índice de vector, string e array e aborta com mensagem clara, em vez de usar o modo pesado _GLIBCXX_DEBUG.
+
+**Ganho:** vector[] além do size mas dentro da capacidade: ASan e valgrind não acharam, as asserções acharam. Custo em -O2: 183,6 contra 175,3 ms (5%), contra 196,9 ms do _GLIBCXX_DEBUG e 477,9 ms do ASan. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Ubuntu e o Fedora já ligam isso nos pacotes; o _GLIBCXX_DEBUG muda o tamanho dos contêineres e exige recompilar tudo junto.
+
+#### 708. ThreadSanitizer no lugar do helgrind e do drd
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=thread contra valgrind · **Esforço:** baixo · **Risco:** baixo
+
+Pra achar corrida de dados em programa com threads, compilar com -O1 -g -fsanitize=thread em vez de rodar no helgrind ou no drd.
+
+**Ganho:** Duas threads mexendo num contador sem trava: TSan achou em 320,0 ms (5 de 5 vezes) contra 12.048,0 ms no helgrind e 11.163,9 ms no drd (38 vezes mais rápido que o helgrind). Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não dá pra juntar TSan com ASan na mesma build. Corrida que quase nunca se sobrepõe no tempo pode escapar; na primeira versão do teste, sem sobreposição, achou em 2 de 5.
+
+#### 709. heaptrack no lugar do massif pra ver quem gasta memória
+**Categoria:** ferramentas · **Componente:** heaptrack contra valgrind massif · **Esforço:** baixo · **Risco:** baixo
+
+Pra descobrir onde o programa aloca memória, rodar heaptrack ./programa e abrir com heaptrack_print ou heaptrack_gui, em vez do valgrind --tool=massif.
+
+**Ganho:** Programa de treino em -O2 (178,4 ms sozinho): 457,1 ms no heaptrack contra 1.127,0 ms no massif (2,5 vezes), mediana de 3; o heaptrack ainda mostra o pico (21,6 MB) por pilha de chamada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não precisa recompilar; com -g as pilhas saem com arquivo e linha.
+
+#### 710. perf no lugar do callgrind pra achar a função lenta
+**Categoria:** ferramentas · **Componente:** perf contra valgrind callgrind · **Esforço:** baixo · **Risco:** baixo
+
+Pra saber onde o programa gasta tempo, usar perf record -g e perf report (com -fno-omit-frame-pointer) em vez do callgrind.
+
+**Ganho:** Programa de treino: perf record com relatório em 1.266,3 ms contra 3.583,7 ms do callgrind com callgrind_annotate (2,8 vezes); com --no-bpf-event, 531,4 ms (6,7 vezes). Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O callgrind conta instrução exata e serve pra comparar duas versões sem ruído; o perf amostra, então programa de menos de 1 s dá poucas amostras.
+
+#### 711. perf record com --no-bpf-event
+**Categoria:** ferramentas · **Componente:** perf · **Esforço:** baixo · **Risco:** baixo
+
+Pôr --no-bpf-event no alias de perf record do Nula, porque quase nunca se perfila programa BPF no dia a dia.
+
+**Ganho:** perf record de um programa vazio: 1.155,8 ms contra 149,4 ms com --no-bpf-event (7,7 vezes); no programa de treino, perfil e relatório caíram de 1.266,3 para 531,4 ms. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo fixo vem de ler os programas BPF carregados no kernel; numa máquina com poucos (o Nula sem systemd) pode ser bem menor que nesta nuvem.
+
+#### 712. inferno no lugar do flamegraph.pl
+**Categoria:** ferramentas · **Componente:** inferno contra FlameGraph em perl · **Esforço:** baixo · **Risco:** baixo
+
+Gerar flamegraph com inferno-collapse-perf e inferno-flamegraph (instalados pelo cargo ou pacote) em vez dos scripts em perl.
+
+**Ganho:** Mesmas 256 pilhas dobradas: 11,8 ms no inferno-flamegraph contra 68,0 ms no flamegraph.pl (5,8 vezes), com SVG de 173 KB contra 372 KB; o collapse de um perf script de 42 MB levou 95,4 ms. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com github bloqueado aqui o stackcollapse-perf.pl não pôde ser medido; o perl comparado é o flamegraph.pl que vem no NYTProf. O tempo grande de verdade é o perf script.
+
+#### 713. gdb-add-index nos binários grandes de debug
+**Categoria:** ferramentas · **Componente:** gdb · **Esforço:** baixo · **Risco:** baixo
+
+Rodar gdb-add-index no executável de debug que você abre muitas vezes no gdb (ou linkar com -Wl,--gdb-index no lld), pra o gdb não montar o índice de símbolos a cada abertura.
+
+**Ganho:** Executável de testes do yaml-cpp (24 MB, -O0 -g), abrir e pôr um breakpoint: 239,9 ms e 63 MB com índice contra 299,1 ms e 83 MB sem (20% menos tempo, 24% menos RAM). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O binário cresceu de 24,0 para 27,8 MB; o ganho cresce com o tamanho do programa. O lldb não usa esse índice.
+
+#### 714. gdb no lugar do lldb pra depurar no Nula
+**Categoria:** ferramentas · **Componente:** gdb contra lldb · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o gdb como depurador padrão de C e C++ (também no editor), mesmo nos binários feitos com clang.
+
+**Ganho:** Executável de testes do yaml-cpp, abrir e pôr breakpoint em YAML::Load: 299,1 ms e 83 MB no gdb contra 420,0 ms e 158 MB no lldb (29% menos tempo, metade da RAM). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O lldb ainda é útil com o CodeLLDB do VS Code; no ESP32 o depurador do ESP-IDF já é um gdb.
+
+#### 715. -Og no lugar de -O0 pra depurar programa que demora
+**Categoria:** compilador · **Componente:** g++ -Og · **Esforço:** baixo · **Risco:** baixo
+
+Nas builds de depuração de programa que faz muita conta ou roda testes grandes, usar -Og -g em vez de -O0 -g.
+
+**Ganho:** Programa de treino: 188,1 ms em -Og contra 346,5 ms em -O0 (1,8 vez), compilando em 399,4 contra 366,7 ms; os testes do yaml-cpp rodaram em 231,6 contra 796,2 ms (3,4 vezes). O gdb ainda mostrou as variáveis do laço. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em código cheio de template a compilação pesa: a build com testes do yaml-cpp foi de 18,3 s para 46,4 s. Pra arquivo de exercício pequeno não faz diferença.
+
+#### 716. cppcheck como checagem rápida antes do clang-tidy
+**Categoria:** ferramentas · **Componente:** cppcheck contra clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Rodar cppcheck --project=compile_commands.json -j4 a cada salvar ou no pre-commit, e deixar o clang-tidy pro commit ou pra integração contínua.
+
+**Ganho:** 29 fontes do yaml-cpp: 967,5 ms e 20 MB no cppcheck -j4 contra 15.271,4 ms e 175 MB no clang-tidy com 4 jobs (16 vezes); com -j4 contra -j1 o cppcheck caiu de 3.414 para 2.421 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois acham coisas diferentes: o cppcheck achou referência a variável local retornada e membro sem iniciar no construtor de cópia; o clang-tidy achou conversões estreitas e switch sem default.
+
+#### 717. clang-tidy com checagens escolhidas, não o padrão do analisador
+**Categoria:** ferramentas · **Componente:** clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Pôr um .clang-tidy no modelo de projeto do Nula com Checks: '-*,bugprone-*,performance-*' (e mais o que quiser), em vez de rodar com o padrão, que é só o clang-analyzer.
+
+**Ganho:** 29 fontes do yaml-cpp com 4 jobs: 15.271,4 ms e 24 avisos úteis com bugprone e performance contra 26.834,6 ms e 0 avisos no padrão (1,8 vez mais rápido). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O analisador estático do clang acha caminhos de erro mais profundos; vale rodar ele de vez em quando, não a cada salvar.
+
+#### 718. run-clang-tidy com vários jobs
+**Categoria:** ferramentas · **Componente:** run-clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Rodar o clang-tidy no projeto inteiro pelo run-clang-tidy -j $(nproc) em vez de chamar clang-tidy arquivo por arquivo.
+
+**Ganho:** 29 fontes do yaml-cpp, checagens bugprone e performance: 15.271,4 ms com -j 4 contra 42.889,2 ms com -j 1 (2,8 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada job gasta cerca de 175 MB; no Ryzen de 12 threads com jogo aberto, limitar a uns 6 jobs.
+
+#### 719. json_fwd.hpp nos cabeçalhos que só citam o nlohmann::json
+**Categoria:** compilador · **Componente:** nlohmann-json · **Esforço:** baixo · **Risco:** baixo
+
+Nos .h e .hpp que só recebem ou devolvem json por referência, incluir <nlohmann/json_fwd.hpp> e deixar o json.hpp completo só nos .cpp que usam o objeto.
+
+**Ganho:** Unidade que só declara uma função com const nlohmann::json&: 215,2 ms e 61 MB com json_fwd.hpp contra 985,7 ms e 190 MB com json.hpp (4,6 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho se repete em cada .cpp que inclui esse cabeçalho; não muda nada no programa final.
+
+#### 720. libfmt compilada no lugar de header-only e de std::format
+**Categoria:** compilador · **Componente:** fmt · **Esforço:** baixo · **Risco:** baixo
+
+Usar fmt linkando com -lfmt (pacote fmt-devel) em vez de FMT_HEADER_ONLY, e preferir ela ao std::format do gcc enquanto o tempo de compilação importar.
+
+**Ganho:** Programa pequeno com fmt::format e fmt::print: 444,4 ms e 89 MB com -lfmt contra 1.533,7 ms e 156 MB header-only (3,5 vezes) e 1.012,6 ms com std::format do gcc 13; o executável caiu de 335 KB para 18 KB. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No ESP32 o fmt header-only pode ser mais prático; o std::print do C++23 ainda não está no gcc 13.
+
+#### 721. '\n' no lugar de std::endl em saída grande
+**Categoria:** desempenho · **Componente:** C++ (iostream) · **Esforço:** baixo · **Risco:** baixo
+
+Nos programas de treino que imprimem muito, terminar a linha com '\n' e usar std::endl só quando precisar esvaziar o buffer na hora; em programa de juiz online, somar std::ios::sync_with_stdio(false).
+
+**Ganho:** Imprimir 1 milhão de números: 56,0 ms com '\n' contra 359,9 ms com std::endl (6,4 vezes) num arquivo, e 44,5 contra 1.196,1 ms num pipe (27 vezes); o sync_with_stdio(false) tirou mais 13% (48,5 ms). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com sync_with_stdio(false) não misture printf e cout no mesmo programa.
+
+#### 722. g++ -fsyntax-only no atalho de checar do editor
+**Categoria:** compilador · **Componente:** g++ · **Esforço:** baixo · **Risco:** baixo
+
+Pra conferir erro de compilação enquanto escreve (atalho do editor ou script de treino), chamar g++ -fsyntax-only em vez de compilar e linkar.
+
+**Ganho:** Programa de treino: 203,8 ms com -fsyntax-only contra 404,6 ms compilando com -O0 -g e 452,5 ms com -O2 (2 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não pega erro de link (função declarada e não definida); o clangd já faz isso sozinho no editor.
+
+#### 723. reserve no vector quando já sabe o tamanho
+**Categoria:** desempenho · **Componente:** C++ (std::vector) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o número de elementos é conhecido antes do laço, chamar v.reserve(n) antes dos push_back.
+
+**Ganho:** 20 vezes 2 milhões de push_back em -O2: 40,4 ms e 12 MB com reserve contra 155,9 ms e 19 MB sem (3,9 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não chame reserve dentro do laço a cada elemento, que piora em vez de melhorar.
+
+#### 724. unordered_map com reserve no lugar de map quando não precisa de ordem
+**Categoria:** desempenho · **Componente:** C++ (contêineres) · **Esforço:** baixo · **Risco:** baixo
+
+Pra contar ou buscar por chave sem precisar percorrer em ordem, usar std::unordered_map com reserve(n) em vez de std::map.
+
+**Ganho:** 1 milhão de inserções e 1 milhão de buscas de int em -O2: 109,4 ms e 42 MB com unordered_map contra 383,6 ms e 49 MB com map (3,5 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se precisar das chaves em ordem ou de lower_bound, o map continua sendo o certo.
+
+#### 725. pytest-xdist com -n 4 nas suítes de testes pesados
+**Categoria:** ferramentas · **Componente:** pytest-xdist · **Esforço:** baixo · **Risco:** baixo
+
+Rodar a suíte com pytest -n 4 (ou -n auto) quando os testes forem pesados, como os que usam Hypothesis, e deixar em série as suítes de milhares de testes minúsculos.
+
+**Ganho:** Suíte do attrs (Hypothesis): 11.114 ms em série contra 7.030 ms com -n 4, 1,6 vez mais rápido, mediana de 3. No click, 5.664 contra 4.997 ms (12%), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na suíte do packaging (64 mil testes de menos de 1 ms) o ganho foi só de 40,3 para 35,4 s, porque cada processo coleta tudo de novo, e a RAM somada sobe. Nunca usar --dist loadfile nessa suíte: foi pra 149 s.
+
+#### 726. coverage.py com COVERAGE_CORE=sysmon em código que faz conta
+**Categoria:** ferramentas · **Componente:** coverage.py · **Esforço:** baixo · **Risco:** baixo
+
+No Python 3.12 ou mais novo, rodar o coverage com COVERAGE_CORE=sysmon (sys.monitoring da PEP 669) quando o código medido for pesado em laço Python.
+
+**Ganho:** Laço em Python puro (parse e ordenação de 60 mil versões com packaging): 518 ms sem coverage, 1.429 ms com o núcleo ctrace e 618 ms com sysmon, ou seja, 2,3 vezes mais rápido e custo extra de 19% contra 176%, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na suíte do click e do attrs, onde o tempo é quase todo do próprio pytest, não mudou nada (8.631 contra 8.730 ms e 16,6 contra 16,6 s). Com --branch no 3.13 o sysmon perde a vantagem (veja o item da cobertura de ramos).
+
+#### 727. Cobertura de ramos só no CI, de linha no dia a dia
+**Categoria:** ferramentas · **Componente:** coverage.py · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia rodar coverage só de linha com sysmon e deixar --branch pro CI ou pro relatório final, enquanto o sistema estiver no Python 3.13.
+
+**Ganho:** Mesmo laço do item do sysmon: com sysmon, 618 ms só de linha contra 1.476 ms com --branch, 2,4 vezes mais rápido, mediana de 5. Com ctrace a diferença é menor (1.429 contra 1.668 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Python 3.14 o sysmon passa a medir ramos sem cair no caminho lento; reavaliar ao trocar de versão.
+
+#### 728. Manter o .mypy_cache entre execuções
+**Categoria:** ferramentas · **Componente:** mypy · **Esforço:** baixo · **Risco:** baixo
+
+Não limpar o .mypy_cache no hook de commit, no Makefile nem no CI (guardar como cache do CI) e não usar --cache-dir=/dev/null.
+
+**Ganho:** rich (100 arquivos, 38,5 mil linhas): 5.374 ms frio contra 204 ms com cache e sem mudança (26 vezes) e 994 ms depois de mexer em console.py, que muitos módulos importam (5,4 vezes), mediana de 3 a 5; RSS de 283 contra 61 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache do rich ocupa poucos MB. --sqlite-cache não mudou nada aqui (217 contra 204 ms).
+
+#### 729. dmypy no lugar do mypy quando checa toda hora
+**Categoria:** ferramentas · **Componente:** mypy (dmypy) · **Esforço:** baixo · **Risco:** baixo
+
+No editor ou no laço de salvar e checar, usar dmypy run ou dmypy check, que mantém o projeto carregado num processo, em vez de chamar mypy a cada vez.
+
+**Ganho:** rich, depois de mexer em console.py: 994 ms com mypy e cache quente contra 269 ms com dmypy, 3,7 vezes mais rápido, mediana de 5; sem mudança, 204 contra 116 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O daemon fica com 343 MB de RSS parado com o rich carregado; vale pra sessão de trabalho, não pra deixar ligado sempre. Parar com dmypy stop.
+
+#### 730. Empacotar o mypy compilado com mypyc
+**Categoria:** compilador · **Componente:** mypy · **Esforço:** médio · **Risco:** baixo
+
+No pacote mypy do Nula, compilar com MYPY_USE_MYPYC=1 (como o wheel do PyPI) em vez de instalar a versão Python pura.
+
+**Ganho:** mypy 2.4.1 no rich, sem cache: 4.907 ms compilado contra 7.916 ms puro, 1,6 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O compilado usou mais RAM no pico (283 contra 119 MB) e o build do pacote fica bem mais longo. Conferir como o template do Void constrói hoje.
+
+#### 731. jedi-language-server mais ruff server no editor no lugar do basedpyright
+**Categoria:** desktop · **Componente:** servidor de linguagem Python · **Esforço:** baixo · **Risco:** baixo
+
+No editor, usar jedi-language-server pra completar e ir pra definição e ruff server pra lint e formatação, deixando pyright ou basedpyright pra quando precisar de checagem de tipos no editor.
+
+**Ganho:** Abrindo rich/console.py: basedpyright (pip) com 463 MB e diagnóstico em 2,2 a 3,9 s; pyright com 338 MB; jedi-language-server com 106 MB e completion em 413 ms; ruff server com 23 MB e diagnóstico em 21 ms. Jedi mais ruff somam 129 MB, 3,6 vezes menos que o basedpyright, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Jedi não checa tipos. O ty server ficou em 62 MB e 153 ms de diagnóstico, mas não devolveu itens de completion no teste. O pylsp gasta o mesmo que o jedi (110 MB).
+
+#### 732. basedpyright pelo npm com o node do sistema
+**Categoria:** armazenamento · **Componente:** basedpyright · **Esforço:** baixo · **Risco:** baixo
+
+Instalar basedpyright (e pyright) pelo npm usando o node que o sistema já tem, em vez do pacote do pip que traz o próprio Node.
+
+**Ganho:** Disco: 46 MB pelo npm contra 281 MB pelo pip (77 MB do basedpyright mais 204 MB do nodejs_wheel). RAM do servidor de linguagem com rich/console.py: 319 contra 463 MB, mediana de 3. Checagem do rich na linha de comando: 7,98 contra 7,26 s, sem diferença real.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Parte da diferença de RAM pode vir da versão do Node (22 do sistema contra 24 embutido). Só vale se o Node já estiver instalado por outro motivo.
+
+#### 733. pylint com -j 0 onde ele continuar
+**Categoria:** ferramentas · **Componente:** pylint · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ainda precisam do pylint pelas checagens que o ruff não faz, rodar com -j 0 (ou jobs=0 no pylintrc) pra usar todos os núcleos.
+
+**Ganho:** Pacote rich (erros e avisos): 14.567 ms com -j 1 contra 5.370 ms com -j 4, 2,7 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada processo carrega a própria cópia do astroid; em projeto pequeno o ganho some.
+
+#### 734. py-spy no lugar do cProfile pra achar gargalo
+**Categoria:** ferramentas · **Componente:** py-spy · **Esforço:** baixo · **Risco:** baixo
+
+Pra descobrir onde um script Python gasta tempo, usar py-spy record (ou py-spy top num processo rodando) em vez de python -m cProfile.
+
+**Ganho:** Laço de 2 s em Python puro: 2.065 ms sem perfilador, 2.155 ms com py-spy a 100 Hz (4% a mais) e 8.015 ms com cProfile (3,9 vezes), mediana de 5. pyinstrument ficou em 6.214 ms e scalene em 3.113 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** py-spy precisa de ptrace (root, CAP_SYS_PTRACE ou ptrace_scope 0). cProfile continua útil pra contar chamadas exatas.
+
+#### 735. memray no lugar do tracemalloc pra perfil de memória
+**Categoria:** ferramentas · **Componente:** memray · **Esforço:** baixo · **Risco:** baixo
+
+Pra ver quem aloca memória num script Python, usar memray run em vez de ligar o tracemalloc.
+
+**Ganho:** Mesmo laço de 2 s: 10.414 ms e 172 MB com -X tracemalloc contra 4.610 ms e 91 MB com memray, 2,3 vezes mais rápido e metade da RAM, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O arquivo de captura do memray pode ficar grande em programa longo; usar --aggregate. Só Linux e macOS.
+
+#### 736. breakpoint() no código em vez de rodar tudo sob python -m pdb
+**Categoria:** ferramentas · **Componente:** pdb · **Esforço:** baixo · **Risco:** baixo
+
+Pra depurar um ponto de um script longo, pôr breakpoint() na linha e rodar normal, em vez de abrir o script inteiro com python -m pdb e marcar o breakpoint por lá.
+
+**Ganho:** Laço de 2 s com parada na última linha: 18.102 ms sob python -m pdb com breakpoint marcado contra 2.053 ms com breakpoint() no código, 8,8 vezes mais rápido, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale no Python 3.13, onde o pdb rastreia cada linha com settrace enquanto há breakpoint marcado. Lembrar de tirar o breakpoint() antes do commit (o ruff tem a regra T100).
+
+#### 737. Não exportar PYTHONDONTWRITEBYTECODE no ambiente de desenvolvimento
+**Categoria:** ferramentas · **Componente:** Python · **Esforço:** baixo · **Risco:** baixo
+
+Tirar PYTHONDONTWRITEBYTECODE=1 do perfil do shell e dos arquivos de ambiente de desenvolvimento, deixando só em contêiner descartável.
+
+**Ganho:** Suíte do click no estado estável: 7.787 ms sem gravar .pyc contra 5.790 ms gravando (26% menos tempo gravando), mediana de 5; importar rich.console, table e syntax: 148 contra 93 ms, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com a variável ligada, o pytest também não guarda as asserções reescritas e recompila tudo a cada rodada. Complementa o item do UV_COMPILE_BYTECODE, que trata dos .pyc dos pacotes instalados.
+
+#### 738. venv sem pip embutido
+**Categoria:** ferramentas · **Componente:** venv · **Esforço:** baixo · **Risco:** baixo
+
+Criar ambientes com python -m venv --without-pip e instalar com o pip do sistema usando pip --python caminho/do/venv (ou com uv), em vez de copiar o pip pra cada venv.
+
+**Ganho:** Criar um venv: 2.792 ms e 16 MB com pip contra 53 ms e 56 KB com --without-pip, 53 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** pip --python precisa do pip 22.3 ou mais novo. Ferramentas que esperam venv/bin/pip quebram; nesse caso, chamar o pip do sistema.
+
+#### 739. venv com --system-site-packages pros pacotes científicos
+**Categoria:** armazenamento · **Componente:** venv · **Esforço:** baixo · **Risco:** médio
+
+Nos projetos da escola que usam numpy, scipy, matplotlib e pillow, instalar esses pelo xbps e criar o venv com --system-site-packages, instalando no venv só o que faltar.
+
+**Ganho:** venv com numpy, scipy, matplotlib e pillow: 321 MB e 11,6 s com pip (wheels já no cache, mediana de 3) e 248 MB com uv em modo cópia, contra 84 KB e 49 ms com --system-site-packages.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As versões ficam presas às do sistema; projeto que precisa de outra versão instala dentro do venv, que tem prioridade. Atualizar o sistema pode mudar a versão debaixo do projeto.
+
+#### 740. REPL do Python 3.13 ou ptpython no lugar do IPython pra conta rápida
+**Categoria:** ferramentas · **Componente:** Python REPL · **Esforço:** baixo · **Risco:** baixo
+
+Pra conta rápida e teste de uma linha, usar o REPL novo do Python 3.13 (cores, edição de várias linhas) ou o ptpython, deixando o IPython pro trabalho longo.
+
+**Ganho:** Abrir o REPL: 59 ms e 16 MB (REPL do 3.13) e 194 ms e 34 MB (ptpython) contra 281 ms e 38 MB (IPython), 4,8 vezes mais rápido no caso do REPL padrão, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O REPL do 3.13 não tem as mágicas do IPython (%timeit e afins).
+
+#### 741. flit_core ou hatchling no lugar do setuptools nos projetos próprios
+**Categoria:** ferramentas · **Componente:** backend de build Python · **Esforço:** baixo · **Risco:** baixo
+
+Nos pacotes Python puros do Dani e do Nula, usar flit_core ou hatchling como build-backend no pyproject em vez do setuptools.
+
+**Ganho:** Wheel de um pacote com 100 arquivos (cópia do rich), python -m build sem isolamento: setuptools 795 ms contra flit_core 354 ms (2,2 vezes) e hatchling 403 ms (2 vezes); pdm-backend 467 ms e poetry-core 528 ms, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pacote com extensão em C continua no setuptools (ou meson-python). Com isolamento de build, o tempo de instalar o backend pesa ainda mais contra o setuptools.
+
+#### 742. compileall com -j 0 no gatilho de .pyc do xbps
+**Categoria:** sistema · **Componente:** xbps (pycompile) · **Esforço:** baixo · **Risco:** baixo
+
+No gatilho que gera os .pyc ao instalar pacotes Python, chamar python -m compileall com -j 0 pra usar todos os núcleos.
+
+**Ganho:** 1.518 arquivos .py de 9 pacotes grandes: 4.382 ms com -j 1 contra 1.628 ms com -j 0, 2,7 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Conferir o gatilho pycompile do Void; atualizações grandes de Python (troca de versão) são onde mais aparece.
+
+#### 743. Só .pyc de nível 0, sem opt-1 e opt-2
+**Categoria:** armazenamento · **Componente:** xbps (pycompile) · **Esforço:** baixo · **Risco:** baixo
+
+Gerar só os .pyc normais no gatilho de instalação e não os otimizados (.opt-1.pyc e .opt-2.pyc), já que nada no sistema roda com -O.
+
+**Ganho:** Os mesmos 1.518 arquivos: 23,8 MB de .pyc de nível 0 contra 44,6 MB a mais com opt-1 e opt-2 (68,4 MB no total); tempo 1.628 contra 3.788 ms com -j 0, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quem rodar python -O sem os .opt-1.pyc só perde tempo de compilar na primeira vez. Conferir se o Void gera os níveis otimizados hoje.
+
+#### 744. mypyc pros módulos tipados que fazem conta
+**Categoria:** compilador · **Componente:** mypyc · **Esforço:** médio · **Risco:** baixo
+
+Nos scripts e ferramentas próprias que já têm anotação de tipos e laço pesado (simulação de circuito, conversão de dados), compilar o módulo com mypyc e importar a extensão gerada.
+
+**Ganho:** Simulador de somador de 16 bits feito de portas NAND, 300 mil somas: 2.923 ms em Python puro contra 298 ms compilado com mypyc, 9,8 vezes mais rápido, mesma RAM (12 MB), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compilar leva uns 4 s e precisa do gcc e dos cabeçalhos do Python. PyPy fez 154 ms, mas com 183 MB de RSS. Código dinâmico demais não ganha nada.
+
+#### 745. python -m unittest nas suítes escritas em unittest
+**Categoria:** ferramentas · **Componente:** unittest · **Esforço:** baixo · **Risco:** baixo
+
+Pra rodar rápido uma suíte escrita com unittest, chamar python -m unittest em vez do pytest, deixando o pytest pro relatório completo.
+
+**Ganho:** test_recipes do more-itertools: 6.051 ms e 87 MB com unittest contra 7.349 ms e 95 MB com pytest, 18% mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença é fixa (uns 1,3 s de coleta e plugins) e some em suíte longa. Não serve pra suíte com fixtures do pytest.
+
+#### 746. Vite no lugar do webpack pra empacotar app web
+**Categoria:** ferramentas · **Componente:** Vite 8 · **Esforço:** médio · **Risco:** médio
+
+Nos projetos web novos ou migráveis (React, Vue, Svelte), usar o Vite, que no 8 empacota com rolldown e minifica com Oxc, em vez de webpack com babel-loader e terser.
+
+**Ganho:** App React com 400 componentes: vite build em 737 ms e 353 MB contra 12.120 ms e 972 MB do webpack 5 com babel-loader, 16 vezes mais rápido e com 64% menos RAM, mediana de 5 contra 3. Saída de 607 KB contra 639 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não trocar o minificador do Vite pra terser: no mesmo app foi de 889 ms pra 4.315 ms e de 349 pra 600 MB, com saída praticamente igual (609 contra 607 KB). Projeto com muito plugin de webpack sem equivalente pode ficar no Rspack (item próprio).
+
+#### 747. Servidor de dev do Vite no lugar do webpack-dev-server
+**Categoria:** ferramentas · **Componente:** Vite 8 · **Esforço:** médio · **Risco:** médio
+
+No desenvolvimento, subir o app com o servidor do Vite, que serve os módulos sob demanda, em vez do webpack-dev-server com babel-loader.
+
+**Ganho:** Tempo do comando até a página e todos os 416 módulos servidos: 1.355 ms com o Vite contra 5.339 ms no webpack-dev-server, 3,9 vezes mais rápido, e RSS do servidor de 302 a 308 MB contra 441 a 477 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com swc-loader o webpack-dev-server cai pra 2.604 ms e 300 MB, mas isso é o ganho do SWC no lugar do Babel, que já está na lista. A medição não inclui o navegador, que não pôde ser instalado aqui.
+
+#### 748. Rspack quando o projeto precisa continuar no formato do webpack
+**Categoria:** ferramentas · **Componente:** Rspack 2 · **Esforço:** médio · **Risco:** médio
+
+Em projeto preso a configuração, loaders e plugins de webpack, trocar o webpack pelo @rspack/core e @rspack/cli, que leem quase a mesma configuração e já trazem swc-loader e minificador nativos.
+
+**Ganho:** Mesmo app: build de produção em 1.174 ms e 237 MB contra 12.120 ms e 972 MB do webpack com babel-loader (10 vezes mais rápido), mediana de 5 contra 3; servidor de dev pronto em 804 ms e 203 MB contra 5.339 ms e 442 MB (6,6 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O serve precisa do pacote @rspack/dev-server à parte. O arquivo saiu maior (1.005 KB contra 639 KB sem compressão), mas com gzip ficou perto (160 KB contra 148 KB do Vite). Plugin de webpack que mexe em detalhes internos do compilador pode não funcionar.
+
+#### 749. Cache em disco do webpack ligado
+**Categoria:** ferramentas · **Componente:** webpack 5 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o webpack continuar, pôr cache: { type: 'filesystem' } na configuração e não apagar node_modules/.cache/webpack entre execuções.
+
+**Ganho:** Build de desenvolvimento com 1 arquivo mudado: 2,4 s contra 5,65 s sem cache (2,3 vezes), mediana de 3; build de produção sem mudança: 1.534 ms e 242 MB contra 12.120 ms e 972 MB (7,9 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em produção com um arquivo mudado o ganho cai pra 8,1 contra 12,1 s, porque o terser minifica o pacote inteiro de novo. O cache ocupou 48 MB em disco.
+
+#### 750. esbuild sozinho pra empacotar script pequeno
+**Categoria:** ferramentas · **Componente:** esbuild · **Esforço:** baixo · **Risco:** baixo
+
+Pra juntar um script pequeno em TypeScript com suas dependências num arquivo só (ferramenta de linha de comando, script de automação), chamar esbuild --bundle --minify --platform=node direto, sem montar webpack ou Vite.
+
+**Ganho:** Script com lodash-es e date-fns: 125 ms e 68 MB com esbuild contra 1.933 ms e 277 MB com webpack e babel-loader, 15 vezes mais rápido, mediana de 7 contra 5. Saída de 39,5 KB contra 36,3 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O esbuild não checa tipos; deixar isso pro tsc. Pra app com HTML, CSS e servidor de dev, o Vite continua sendo a escolha.
+
+#### 751. skipLibCheck ligado no tsconfig
+**Categoria:** ferramentas · **Componente:** TypeScript · **Esforço:** baixo · **Risco:** baixo
+
+Deixar "skipLibCheck": true no tsconfig dos projetos, pra o compilador não rechecar os .d.ts das dependências a cada vez.
+
+**Ganho:** App com MUI e three no TypeScript 7.0.2: 532 ms e 204 MB contra 2.696 ms e 841 MB sem a opção (5,1 vezes mais rápido e 76% menos RAM), mediana de 5. No TypeScript 5.9: 5.255 contra 11.769 ms (2,2 vezes) e 337 contra 772 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O modelo do create-vite já vem com a opção; o ganho é pros projetos antigos ou feitos à mão. Erro de tipo dentro de uma dependência deixa de aparecer, o que raramente importa.
+
+#### 752. tsc --incremental enquanto o projeto estiver no TypeScript 5
+**Categoria:** ferramentas · **Componente:** TypeScript 5.9 · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ainda usam o TypeScript 5, ligar "incremental": true (com tsBuildInfoFile fora do src) no tsconfig usado pra checar tipos.
+
+**Ganho:** App de 400 componentes, um arquivo mudado: 1,92 s contra 5,26 s da checagem completa, 2,7 vezes mais rápido, mediana de 3; sem mudança, 2.045 ms. RAM de 305 contra 337 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No TypeScript 7 não fez diferença (571 contra 532 ms), então ao migrar pro 7 a opção pode sair. O .tsbuildinfo tem de sobreviver entre execuções, inclusive no CI.
+
+#### 753. Vitest com isolate: false nas suítes que não mexem em estado global
+**Categoria:** ferramentas · **Componente:** Vitest 5 · **Esforço:** baixo · **Risco:** médio
+
+Nas suítes de funções puras e de componentes que limpam o que criam, pôr test.isolate: false no vitest.config (ou rodar com --no-isolate), pra cada worker reaproveitar o ambiente entre arquivos.
+
+**Ganho:** Suíte de 80 arquivos e 1.600 testes: 928 ms contra 8.059 ms no padrão, 8,7 vezes mais rápido, mediana de 3. Testes de componente React com jsdom (30 arquivos): 2.432 contra 9.719 ms, 4 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Teste que muda variável de módulo, mock global ou o DOM sem limpar passa a vazar pro arquivo seguinte. Ligar suíte por suíte e manter o isolamento onde houver vi.mock pesado.
+
+#### 754. @swc/jest no lugar do ts-jest
+**Categoria:** ferramentas · **Componente:** Jest 30 · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ficam no Jest, transformar o TypeScript com @swc/jest em vez de ts-jest e deixar a checagem de tipos pro tsc.
+
+**Ganho:** Suíte de 1.600 testes sem cache do Jest (CI ou primeira rodada): 2.580 ms contra 4.502 ms com ts-jest, 1,7 vez mais rápido, e 192 contra 237 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o cache do Jest quente os dois empatam (1.981 contra 1.866 ms). O babel-jest foi o mais lento com cache (3.004 ms).
+
+#### 755. Guardar o cache do Jest entre execuções
+**Categoria:** ferramentas · **Componente:** Jest 30 · **Esforço:** baixo · **Risco:** baixo
+
+Não rodar o Jest com --no-cache nem com cache: false, e no CI guardar a pasta de cache (jest --showConfig mostra o cacheDirectory) entre execuções.
+
+**Ganho:** Suíte de 1.600 testes com ts-jest: 1.866 ms e 195 MB com cache contra 4.502 ms e 237 MB sem, 2,4 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache só guarda o resultado da transformação; mudança de configuração do transformador invalida tudo sozinha.
+
+#### 756. node --test sem isolamento nos testes de biblioteca sem DOM
+**Categoria:** ferramentas · **Componente:** Node.js 22 · **Esforço:** médio · **Risco:** baixo
+
+Em biblioteca ou script TypeScript que não precisa de DOM, escrever os testes com node:test e rodar node --test --experimental-test-isolation=none, sem instalar Jest nem Vitest.
+
+**Ganho:** Mesma suíte de 1.600 testes: 744 ms contra 1.866 ms do Jest com ts-jest e cache (2,5 vezes) e contra 8.059 ms do Vitest no padrão, mediana de 5 contra 3. Com o isolamento padrão por processo o node --test levou 5.259 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A opção ainda é experimental no Node 22 e os imports precisam da extensão .ts. Não tem snapshot nem ambiente de DOM; pra componente React, ficar no Vitest.
+
+#### 757. sharp no lugar do jimp pra imagem em Node
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e serviços em Node que redimensionam ou convertem imagem, usar sharp (libvips) em vez do jimp, que faz tudo em JavaScript.
+
+**Ganho:** 8 fotos 4000x3000 reduzidas pra 800 px em JPEG 80: 183 ms e 121 MB com sharp contra 4.388 ms e 256 MB com jimp, 24 vezes mais rápido, mediana de 5 contra 3. Arquivos de tamanho igual (238 contra 240 KB no total).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O sharp traz binário nativo por plataforma; num pacote do Nula, ligar à libvips do sistema. jimp só se fizer sentido não ter nada nativo.
+
+#### 758. AVIF do sharp com effort 2
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Ao gerar AVIF com sharp na hora (miniatura, upload), passar effort: 2 em vez do padrão 4.
+
+**Ganho:** 8 fotos reduzidas pra 800 px: 919 ms e 220 MB contra 5.723 ms e 260 MB, 6,2 vezes mais rápido, mediana de 3, com arquivos só 3,6% maiores (109.805 contra 105.969 bytes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com effort 0 cai pra 433 ms, mas os arquivos crescem 23%. Pra build estático que roda uma vez, o padrão ainda pode valer. WebP saiu em 413 ms com 164.848 bytes.
+
+#### 759. sharp em lote com Promise.all, não um arquivo por vez
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Ao processar várias imagens com sharp, disparar as conversões juntas (Promise.all ou um limite de 4 a 8 em paralelo) em vez de esperar cada uma num laço com await.
+
+**Ganho:** 8 fotos reduzidas pra 800 px: 249 ms contra 358 ms no laço sequencial, 1,4 vez mais rápido, mediana de 7; numa rodada de 5 foi 183 contra 306 ms. RSS de 122 contra 109 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com centenas de fotos grandes, limitar o número em paralelo pra não estourar a RAM. Com jogo aberto, usar sharp.concurrency(1) pra deixar núcleos livres.
+
+#### 760. Build de produção sem sourcemap publicado
+**Categoria:** armazenamento · **Componente:** Vite e webpack · **Esforço:** baixo · **Risco:** baixo
+
+Gerar sourcemap só no build de desenvolvimento ou de depuração e deixar build.sourcemap desligado (ou devtool: false no webpack) no que vai pro ar ou pro pacote.
+
+**Ganho:** App de 400 componentes no Vite: pasta dist com 624 KB contra 4,97 MB com sourcemap, 8 vezes menor, mesmo tempo de build (908 contra 842 ms, ruído), mediana de 5. No webpack, 4,92 MB com source-map.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quem quer stack trace legível em produção pode gerar o mapa e guardar fora do que é servido (sourcemap: 'hidden').
+
+#### 761. sass-embedded no lugar do sass
+**Categoria:** ferramentas · **Componente:** Dart Sass · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos com SCSS, instalar sass-embedded (o Dart Sass nativo falando com o Node) em vez do pacote sass, que é o mesmo compilador convertido pra JavaScript; Vite e webpack usam o que estiver instalado.
+
+**Ganho:** Bootstrap 5.3 inteiro: 595 ms e 84 MB (mais 61 MB do processo do Dart) contra 1.940 ms e 167 MB, 3,3 vezes mais rápido, mediana de 5. Cinco compilações no mesmo processo, como num servidor de dev: 1.625 contra 10.416 ms, 6,4 vezes, e 136 contra 256 MB somando os processos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** CSS de saída idêntico (233.723 bytes). O pacote traz um binário do Dart por plataforma.
+
+#### 762. Lightning CSS também no lugar do autoprefixer
+**Categoria:** ferramentas · **Componente:** Lightning CSS · **Esforço:** baixo · **Risco:** médio
+
+Onde o PostCSS só roda o autoprefixer, trocar por Lightning CSS com os mesmos alvos do browserslist (no Vite, css.transformer: 'lightningcss').
+
+**Ganho:** CSS de 842 KB com prefixos pra "> 0.5%, last 2 versions": 121 ms e 82 MB contra 514 ms e 120 MB do PostCSS com autoprefixer, 4,2 vezes mais rápido, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Complementa o item do Lightning CSS no lugar do cssnano, que é só a minificação. Plugins de PostCSS que não sejam o autoprefixer não têm equivalente direto. A saída também ficou mais compacta (566 contra 995 KB sem minificar).
+
+#### 763. Tailwind CSS 4 no lugar do 3
+**Categoria:** ferramentas · **Componente:** Tailwind CSS · **Esforço:** médio · **Risco:** médio
+
+Nos projetos com Tailwind, migrar pra versão 4 (motor Oxide, CLI @tailwindcss/cli ou plugin @tailwindcss/vite).
+
+**Ganho:** 400 arquivos com 12 mil linhas de classes: 246 ms e 88 MB contra 816 ms e 136 MB do Tailwind 3, 3,3 vezes mais rápido, mediana de 5; CSS de 33 KB contra 43 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A configuração muda de tailwind.config.js pra CSS e algumas classes foram renomeadas; existe ferramenta oficial de migração. Exige navegador recente.
+
+#### 764. ESLint sempre com --cache
+**Categoria:** ferramentas · **Componente:** ESLint 9 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o ESLint continuar, rodar sempre eslint --cache (no script de lint, no hook de commit e no editor) e guardar o .eslintcache no CI.
+
+**Ganho:** 401 arquivos com typescript-eslint e react-hooks: 695 ms e 176 MB com cache quente contra 9.376 ms e 549 MB sem, 13 vezes mais rápido, mediana de 5 contra 3. Com regras que usam tipo e um arquivo mudado: 3,3 s contra 16,7 s, 5 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale pra quem precisa de regra que o oxlint ainda não tem. Com regras de tipo, mudar um arquivo muito importado invalida mais coisa.
+
+#### 765. Prettier sempre com --cache
+**Categoria:** ferramentas · **Componente:** Prettier 3 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o Prettier continuar, rodar prettier --check --cache e prettier --write --cache, pra pular arquivos que não mudaram.
+
+**Ganho:** 401 arquivos já formatados: 875 ms e 113 MB contra 3.204 ms e 173 MB, 3,7 vezes mais rápido, mediana de 5 contra 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra quem não trocou pelo Biome. O cache só guarda arquivos já formatados; numa pasta cheia de arquivo fora do padrão não ajuda até rodar o --write uma vez.
+
+#### 766. Sem @vitejs/plugin-legacy quando o público usa navegador atual
+**Categoria:** ferramentas · **Componente:** Vite · **Esforço:** baixo · **Risco:** baixo
+
+Não pôr o @vitejs/plugin-legacy nos apps do Nula e da escola, que rodam em navegador atual; usar só se houver usuário real em navegador antigo.
+
+**Ganho:** App de 400 componentes: 662 ms e 353 MB sem o plugin contra 6.515 ms e 735 MB com ele, 9,8 vezes mais rápido, mediana de 5 contra 3; pasta dist de 624 KB contra 1,31 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Mudar o build.target pra esnext não deu ganho nenhum (721 ms). O plugin legado gera um segundo pacote inteiro com polyfills, por isso o custo.
+
+#### 767. Manter o cache de dependências do Vite
+**Categoria:** ferramentas · **Componente:** Vite · **Esforço:** baixo · **Risco:** baixo
+
+Não apagar node_modules/.vite nem rodar o vite com --force por rotina; deixar o Vite reaproveitar as dependências pré-empacotadas.
+
+**Ganho:** Servidor de dev até a página e os 416 módulos servidos: 1.628 ms e 303 MB com o cache contra 2.428 ms e 363 MB sem, 1,5 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache ocupou 15 MB e é refeito sozinho quando o lockfile muda. Apagar só se aparecer erro estranho de dependência.
+
+#### 768. lodash-es ou import por função no lugar do lodash inteiro
+**Categoria:** armazenamento · **Componente:** lodash · **Esforço:** baixo · **Risco:** baixo
+
+Nos apps web, importar de lodash-es (ou lodash/groupBy) em vez de import _ from 'lodash', pra o empacotador descartar o que não é usado.
+
+**Ganho:** Script que usa groupBy e debounce, minificado com esbuild: 18.743 bytes contra 73.863 (3,9 vezes menor), e 7.292 contra 26.460 bytes com gzip -9. Tamanho determinístico, medido uma vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Muitas funções do lodash já existem prontas no JavaScript atual (structuredClone, Object.groupBy, Array.prototype.at).
+
+#### 769. date-fns ou dayjs no lugar do moment
+**Categoria:** armazenamento · **Componente:** moment · **Esforço:** médio · **Risco:** baixo
+
+Nos apps web, trocar o moment por date-fns (funções importadas uma a uma) ou dayjs.
+
+**Ganho:** Somar dias e formatar uma data, minificado com esbuild: moment 64.008 bytes, date-fns 19.768 (3,2 vezes menor) e dayjs 7.815 (8,2 vezes menor); com gzip -9, 20.634 contra 5.731 e 3.414 bytes. Tamanho determinístico, medido uma vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O moment está em modo de manutenção. A troca pede revisar formatos de data, que mudam de YYYY pra yyyy no date-fns.
+
+#### 770. happy-dom no lugar do jsdom nos testes de componente
+**Categoria:** ferramentas · **Componente:** Vitest · **Esforço:** baixo · **Risco:** médio
+
+Nos testes de componente do Vitest que já rodam sem isolamento, usar environment: 'happy-dom' em vez de jsdom.
+
+**Ganho:** 30 arquivos de teste React com Testing Library e isolate: false: 1.639 ms e 131 MB contra 2.691 ms e 156 MB com jsdom, 1,6 vez mais rápido, mediana de 5; numa rodada de 3, 1.975 contra 2.432 ms (19%).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o isolamento padrão não ganhou nada (9.599 contra 9.719 ms), porque o tempo vai em subir os workers. O happy-dom implementa menos coisa que o jsdom; teste que depende de layout ou API rara pode quebrar.
+
+#### 771. Regras de lint que usam tipo só no CI e antes do push
+**Categoria:** ferramentas · **Componente:** typescript-eslint · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia e no hook de commit, rodar o ESLint com a configuração recommended do typescript-eslint, e deixar a recommendedTypeChecked (que carrega o projeto TypeScript) pro CI e pro pre-push.
+
+**Ganho:** 401 arquivos sem cache: 9.376 ms e 549 MB sem regras de tipo contra 16.690 ms e 855 MB com elas, 1,8 vez mais rápido e 36% menos RAM, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Algumas regras importantes (promessa sem await, chamada insegura) só aparecem no CI. Com --cache a diferença no dia a dia já cai bastante.
+
+#### 772. Daemon do Gradle sempre ligado, sem --no-daemon
+**Categoria:** ferramentas · **Componente:** Gradle · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o daemon do Gradle ligado (é o padrão) e tirar --no-daemon e org.gradle.daemon=false de scripts, aliases e do gradle.properties de uso local.
+
+**Ganho:** Projeto de 14 módulos: build sem mudança em 1.611 ms com daemon contra 8.840 ms sem (5,5 vezes), e depois de mudar um arquivo 2.261 contra 8.289 ms (3,7 vezes), mediana de 3 a 5; o processo do terminal cai de 427 para 104 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O daemon fica com a RAM dele enquanto estiver vivo (veja o item do tempo ocioso). Em CI que roda um build só por máquina o daemon não ajuda.
+
+#### 773. Configuration cache do Gradle ligado nos projetos antigos
+**Categoria:** ferramentas · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.configuration-cache=true no gradle.properties dos projetos que vieram de antes do Gradle 8.14, que o gradle init novo já liga sozinho.
+
+**Ganho:** Projeto de 14 módulos com daemon quente: build sem mudança em 730 contra 891 ms e gradle test em 701 contra 903 ms, 18% e 22% mais rápido, mediana de 7 intercalada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Plugins antigos podem não ser compatíveis e o Gradle avisa na hora. A opção configuration-cache.parallel não mudou nada aqui (773 contra 753 ms).
+
+#### 774. Build cache local do Gradle (org.gradle.caching)
+**Categoria:** compilador · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.caching=true no gradle.properties do usuário (~/.gradle) pra reaproveitar saídas de tarefas depois de clean, troca de branch ou outra pasta do mesmo projeto.
+
+**Ganho:** clean build do projeto de 14 módulos: 1.360 ms com o cache quente contra 13.039 ms sem cache, 9,6 vezes mais rápido, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache fica em ~/.gradle/caches/build-cache-1 e o Gradle apaga entradas velhas sozinho depois de 7 dias. Tarefa mal declarada pode reaproveitar saída errada; se suspeitar, rodar com --no-build-cache.
+
+#### 775. org.gradle.parallel nos projetos com vários módulos
+**Categoria:** compilador · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.parallel=true no ~/.gradle/gradle.properties pra compilar e testar módulos independentes ao mesmo tempo.
+
+**Ganho:** clean build do projeto de 14 módulos sem build cache: 7.303 ms em paralelo contra 13.039 ms em série, 1,8 vez mais rápido, mediana de 3, com 4 núcleos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Projeto de um módulo só não ganha nada. Com os 12 núcleos lógicos do 4600G a folga deve ser maior; com jogo aberto, limitar com org.gradle.workers.max.
+
+#### 776. Daemon do Gradle com tempo ocioso curto
+**Categoria:** memória · **Componente:** Gradle e daemon do Kotlin · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.daemon.idletimeout=900000 (15 min) no ~/.gradle/gradle.properties e rodar gradle --stop antes de abrir jogo, pra não deixar o daemon parado na RAM por 3 horas, que é o padrão.
+
+**Ganho:** Depois de 3 builds o daemon do Gradle ficou com 825 MB e continuou assim parado; num projeto Kotlin ficaram 1.098 MB do daemon do Gradle mais 896 MB do daemon do Kotlin, quase 2 GB liberados quando eles saem.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O próximo build depois que o daemon sai paga a partida de novo (cerca de 8,8 s contra 1,6 s neste projeto). Se a RAM estiver curta com o daemon vivo, -XX:+UseSerialGC no org.gradle.jvmargs baixou o daemon de 825 para 582 MB sem mudar o tempo de build aqui.
+
+#### 777. Kotlin compilando no daemon, não in-process
+**Categoria:** compilador · **Componente:** Kotlin Gradle Plugin · **Esforço:** baixo · **Risco:** baixo
+
+Manter kotlin.compiler.execution.strategy no padrão (daemon) e não trocar para in-process só pra economizar processo, a não ser que o heap do Gradle seja aumentado junto.
+
+**Ganho:** Projeto Kotlin de 150 arquivos: clean build em 6.693 ms com o daemon do Kotlin contra 22.541 ms in-process (3,4 vezes), e depois de mudar um arquivo 1.410 contra 21.721 ms (15 vezes), mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Aqui o in-process, com o heap padrão de 512 MB do daemon do Gradle, ficou lento até na mudança de um arquivo, sinal de que perde a compilação incremental e aperta o heap. O daemon do Kotlin custa uns 900 MB enquanto vive; o item do tempo ocioso cuida disso.
+
+#### 778. Maven com -T 1C em projeto de vários módulos
+**Categoria:** compilador · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+Rodar mvn -T 1C (uma thread por núcleo) nos projetos de vários módulos, ou pôr -T 1C no .mvn/maven.config.
+
+**Ganho:** clean package do projeto de 14 módulos: 17.094 contra 20.696 ms em série, 17% mais rápido, mediana de 3 intercalada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O processo do Maven sobe de 496 para 852 MB. Plugins antigos que não são thread-safe dão aviso; aí volta pro serial. Com o build cache do Maven o ganho cai pra 3.109 contra 3.556 ms.
+
+#### 779. Maven só no módulo mexido com -pl e -am
+**Categoria:** ferramentas · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia, compilar e testar só o módulo que mudou com mvn -pl modulo -am package (o -am traz junto os módulos de que ele depende) e deixar o build inteiro pro fim.
+
+**Ganho:** Depois de mudar um arquivo do m05: 6.363 ms com -pl m05 -am contra 14.242 ms do package inteiro, 2,2 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os módulos que dependem do que mudou (o app, aqui) não são refeitos nem testados; rodar o build inteiro antes do commit.
+
+#### 780. Não rodar mvn clean em todo build
+**Categoria:** ferramentas · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+Usar mvn package ou mvn verify sem clean no laço de editar e testar, e guardar o clean pra troca de versão do JDK, de plugin ou quando algo parecer velho.
+
+**Ganho:** Projeto de 14 módulos: clean package em 20.696 ms contra package sem clean em 14.242 ms depois de mudar um arquivo (31% mais rápido) e 11.406 ms sem mudança (45%), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Maven ainda roda todos os testes de novo; quem quer pular trabalho de verdade usa o build cache do item seguinte ou -pl.
+
+#### 781. Build cache do Maven (maven-build-cache-extension)
+**Categoria:** compilador · **Componente:** Maven 3.9 · **Esforço:** baixo · **Risco:** médio
+
+Pôr a extensão org.apache.maven.extensions:maven-build-cache-extension no .mvn/extensions.xml do projeto pra pular módulos que não mudaram, testes incluídos.
+
+**Ganho:** clean package do projeto de 14 módulos: 3.556 ms com o cache quente contra 20.696 ms sem, 5,8 vezes mais rápido, mediana de 3; o cache ocupou 1,8 MB em ~/.m2/build-cache.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Baixa do Maven Central. Plugins que geram código ou leem arquivos fora do src podem precisar de configuração no maven-build-cache-config.xml; sem ela o cache pode reaproveitar saída velha.
+
+#### 782. Compilar com javac em vez de rodar java Arquivo.java toda vez
+**Categoria:** desempenho · **Componente:** OpenJDK 21 · **Esforço:** baixo · **Risco:** baixo
+
+Pra programa Java pequeno que roda muitas vezes (exercício da escola, script), compilar uma vez com javac -d out e rodar java -cp out Classe, em vez de java Arquivo.java, que recompila a cada execução.
+
+**Ganho:** Programa de 10 linhas com HashMap: 57 ms com a classe compilada contra 502 ms com java Arquivo.java (8,8 vezes), e 40 contra 96 MB, mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra rodar uma vez só o lançador de fonte é prático; o custo é por execução.
+
+#### 783. Runtime Java próprio com jlink e arquivo CDS
+**Categoria:** armazenamento · **Componente:** OpenJDK 21 (jlink) · **Esforço:** baixo · **Risco:** baixo
+
+Pra levar um programa Java do Nula (ferramenta própria ou simulador) sem o JDK inteiro, gerar um runtime com jlink --add-modules (os de jdeps --print-module-deps) --strip-debug --no-header-files --no-man-pages --generate-cds-archive.
+
+**Ganho:** Programa que só usa java.base: runtime de 77 MB contra 287 MB do JDK completo (3,7 vezes menor), partida igual (57 contra 61 ms), mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem --generate-cds-archive o runtime perde o arquivo de classes e a partida piora (77 ms sem compressão, 95 ms com --compress=zip-6, que deixa em 39 MB). Programas com Swing ou JavaFX levam mais módulos e ficam maiores.
+
+#### 784. Não usar go test -count=1 por hábito
+**Categoria:** ferramentas · **Componente:** Go (go test) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar go test ./... sem -count=1 no laço de edição, deixando o cache de testes do Go pular pacotes que não mudaram; usar -count=1 só quando o teste depende de algo de fora (rede, arquivo, hora).
+
+**Ganho:** kopia, go test ./internal/...: 1.767 ms com o cache de testes contra 27.082 ms com -count=1 (15 vezes), mediana de 3; 94 contra 726 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache só vale pra testes que leem os mesmos arquivos e variáveis de ambiente; o Go já confere isso sozinho.
+
+#### 785. go test -race só no CI ou antes do commit
+**Categoria:** ferramentas · **Componente:** Go (go test) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar go test sem -race no laço de edição e deixar -race pro CI, pro hook de push ou pra caça de bug de concorrência.
+
+**Ganho:** kopia, go test -count=1 ./internal/...: 27.823 ms e 988 MB somados sem -race contra 115.911 ms e 1.980 MB com -race (4,2 vezes mais lento e o dobro de RAM), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O -race acha erro que nada mais acha; não é pra largar, só pra tirar do laço curto.
+
+#### 786. golangci-lint no lugar de go vet e staticcheck separados
+**Categoria:** ferramentas · **Componente:** golangci-lint 2 · **Esforço:** baixo · **Risco:** baixo
+
+No hook de commit e no editor, rodar um golangci-lint run (que já inclui govet, staticcheck, errcheck, ineffassign e unused) em vez de chamar go vet e staticcheck um depois do outro.
+
+**Ganho:** kopia inteiro com cache quente: golangci-lint 1.136 ms contra 4.188 ms de go vet (3.338 ms) mais staticcheck (850 ms), 3,7 vezes mais rápido, mediana de 3; pico de 162 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na primeira execução com o cache do golangci-lint vazio ele passou de 1 GB (1.123 MB); depois fica perto de 160 MB. Instalar com go install pelo proxy.golang.org.
+
+#### 787. golangci-lint --fast-only no editor, completo no CI
+**Categoria:** ferramentas · **Componente:** golangci-lint 2 · **Esforço:** baixo · **Risco:** baixo
+
+Quando o projeto liga muitos linters no .golangci.yml, usar golangci-lint run --fast-only no salvar do editor e no hook, e a lista completa só no CI.
+
+**Ganho:** kopia com a config dele (dezenas de linters): 855 ms com --fast-only contra 1.566 ms completo, 1,8 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os linters lentos ficam de fora até o CI, então alguns avisos aparecem só lá.
+
+#### 788. Manter o cache do gopls entre sessões
+**Categoria:** memória · **Componente:** gopls · **Esforço:** baixo · **Risco:** baixo
+
+Deixar ~/.cache/gopls fora de limpeza automática (BleachBit, scripts de limpeza, tmpfs) e não apagar ao trocar de branch.
+
+**Ganho:** gopls v0.25 abrindo o kopia: com o cache quente 272 a 281 MB parado e references em 137 a 160 ms; com o cache vazio 1.937 a 2.225 MB parado, hover em 2,5 s e references em 3,9 s. São 7 vezes menos RAM, mediana de 2.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RAM alta da primeira indexação não volta sozinha; se o cache foi apagado, vale reiniciar o gopls depois de abrir o projeto uma vez. O cache do kopia ocupou dezenas de MB.
+
+#### 789. Cache de build do Go e do golangci-lint fora da limpeza
+**Categoria:** armazenamento · **Componente:** Go (GOCACHE) e golangci-lint · **Esforço:** baixo · **Risco:** baixo
+
+Não rodar go clean -cache nem golangci-lint cache clean em rotina de limpeza e não apontar GOCACHE pra /tmp; se precisar de espaço, usar go clean -cache só quando o disco apertar.
+
+**Ganho:** kopia: go build com o cache vazio 43.948 ms contra 488 ms depois de mexer num arquivo e 238 ms sem mudança, mediana de 3 a 5; golangci-lint com o próprio cache vazio 11.767 ms e 1.123 MB contra 1.136 ms e 162 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O GOCACHE cresce (612 MB só pra compilar o kopia), mas o Go apaga sozinho o que não é usado há 5 dias.
+
+#### 790. Instalar ferramentas Go com go install, sem go run pacote@versão
+**Categoria:** ferramentas · **Componente:** Go · **Esforço:** baixo · **Risco:** baixo
+
+Em Makefile, go:generate e scripts, chamar a ferramenta instalada com go install pacote@versão em vez de go run pacote@versão, que resolve o módulo e confere o binário no cache a cada chamada.
+
+**Ganho:** staticcheck em ./repo/... do kopia: 474 ms com o binário instalado contra 844 ms com go run staticcheck@v0.8.2 (1,8 vez), e 495 contra 797 ms com @latest, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com @latest o go run ainda pode trocar de versão sem aviso. A diretiva tool do go.mod (Go 1.24) fixa a versão, mas go tool não foi medido aqui.
+
+#### 791. cargo machete pra tirar dependências sem uso
+**Categoria:** compilador · **Componente:** Cargo (cargo-machete) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar cargo machete nos crates do Nula de tempos em tempos (ou no CI) e tirar com --fix as dependências que sobraram de refatoração.
+
+**Ganho:** Projeto com clap e serde que ainda listava tokio, regex, chrono e rand sem usar: build limpo de debug 5.638 contra 13.014 ms (2,3 vezes) e de release 7.488 contra 20.905 ms (2,8 vezes), mediana de 3; target de 314 para 185 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ele procura o nome do crate no código, então dá falso positivo com macro ou crate usado só por feature; esses vão em [package.metadata.cargo-machete] ignored. A versão 0.10.1 não compilou com o Rust 1.97; a 0.9.1 funcionou.
+
+#### 792. bacon no lugar do cargo watch
+**Categoria:** ferramentas · **Componente:** bacon · **Esforço:** baixo · **Risco:** baixo
+
+Usar bacon (ou bacon --headless em script) como observador que roda cargo check ao salvar, em vez do cargo watch, que está sem manutenção.
+
+**Ganho:** Projeto pequeno: do salvar ao check pronto em 104 a 114 ms com o bacon contra 591 a 600 ms com o cargo watch, mediana de 7 em duas rodadas; 9,7 contra 7,4 MB parado e CPU parada zero nos dois.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença é a espera fixa de 0,5 s do cargo watch; em check longo ela pesa menos. O bacon também mostra os erros já ordenados e troca entre check, clippy e test com uma tecla.
+
+#### 793. rust-analyzer sem --all-targets no check ao salvar
+**Categoria:** ferramentas · **Componente:** rust-analyzer · **Esforço:** baixo · **Risco:** baixo
+
+Em crate com muitos testes, exemplos e benchmarks, pôr rust-analyzer.check.allTargets=false pra o check ao salvar olhar só a lib e os binários.
+
+**Ganho:** Mexendo no lib.rs do itertools: 457 ms só a lib contra 785 ms com --all-targets (1,7 vez), mediana de 5; no ripgrep 247 contra 320 ms (23%), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Erro nos testes só aparece no cargo test ou no CI. Projeto pequeno sem testes pesados quase não ganha.
+
+#### 794. Doctests fora do laço de teste do Rust
+**Categoria:** ferramentas · **Componente:** Cargo (cargo test) · **Esforço:** baixo · **Risco:** baixo
+
+No laço de editar e testar, rodar cargo test --lib --tests e deixar os doctests (cargo test --doc) pro CI ou antes do commit.
+
+**Ganho:** itertools sem mudança: 5.689 ms com --lib --tests contra 11.566 ms com doctests, 2 vezes mais rápido, mediana de 3, porque cada exemplo da documentação é compilado de novo toda vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em crate na edição 2024 o rustdoc junta os doctests num binário e o custo cai; o ganho é maior nas edições 2018 e 2021.
+
+#### 795. Perfil release incremental pra testar com otimização
+**Categoria:** compilador · **Componente:** Cargo.toml dos crates do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Criar um perfil [profile.rel-inc] com inherits = "release", incremental = true e codegen-units = 256 e usar cargo build --profile rel-inc quando precisa testar o programa otimizado várias vezes seguidas, deixando o release normal pro pacote.
+
+**Ganho:** ripgrep: rebuild depois de mexer no main.rs em 594 ms contra 7.040 ms do release (12 vezes), mediana de 5, com a mesma velocidade do rg (10 contra 10 ms na busca).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ocupa outra pasta no target (248 MB contra 160 MB do release). Código quente dentro do próprio crate pode perder um pouco de otimização com 256 unidades; medir antes de usar em benchmark.
+
+### Ganhos pequenos (796 em diante)
+
+#### 796. compile_commands.json pelo CMake, não pelo bear
+**Categoria:** ferramentas · **Componente:** CMake contra bear · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos CMake, ligar CMAKE_EXPORT_COMPILE_COMMANDS=ON (ou pôr no CMakePresets) pra o clangd achar as opções de compilação, e deixar o bear só pra projeto de Makefile puro.
+
+**Ganho:** yaml-cpp com testes, build limpo com 4 jobs: 22.905 ms gerando o json pelo CMake contra 26.390 ms com bear -- ninja (13% menos), mediana de 3; os dois json saem com as mesmas 52 entradas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com Ninja sem CMake, ninja -t compdb também gera o arquivo sem refazer a build; Meson já gera sozinho.
+
+#### 797. Desligar o carregamento automático de plugins do pytest
+**Categoria:** ferramentas · **Componente:** pytest · **Esforço:** baixo · **Risco:** baixo
+
+No ambiente com muitos plugins instalados, exportar PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 e ligar só os plugins que o projeto usa com -p (por exemplo -p xdist), ou pôr isso no addopts do pyproject.
+
+**Ganho:** Suíte do click com 8 plugins instalados: 5.664 ms contra 5.148 ms (9%) e RSS de 151 contra 139 MB, mediana de 5; só a coleta (--co): 2.655 contra 2.324 ms (12%), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho cresce com o número de plugins instalados no mesmo ambiente. Quem esquecer de listar um plugin necessário vê erro de opção desconhecida, nada silencioso.
+
+#### 798. mypy com -n 4 na checagem fria
+**Categoria:** ferramentas · **Componente:** mypy · **Esforço:** baixo · **Risco:** baixo
+
+Na checagem sem cache (CI, primeira vez num projeto), usar mypy -n 4 (workers paralelos do mypy 2.x) ou num_workers no pyproject.
+
+**Ganho:** rich sem cache: 4.870 ms com um processo contra 4.048 ms com -n 4 (17%), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Recurso novo do mypy; num projeto de 100 arquivos o ganho é pequeno porque o grafo de importações limita o paralelismo. Com cache quente não muda nada.
+
+#### 799. PYTHONDEVMODE só no CI, não ligado sempre
+**Categoria:** ferramentas · **Componente:** Python · **Esforço:** baixo · **Risco:** baixo
+
+Usar o modo de desenvolvimento do Python (-X dev ou PYTHONDEVMODE=1) no CI e quando caçar bug, em vez de deixar exportado no shell.
+
+**Ganho:** Suíte do click: 6.290 ms e 183 MB com PYTHONDEVMODE=1 contra 5.533 ms e 149 MB sem, 12% menos tempo e 34 MB a menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O modo dev mostra avisos úteis (ResourceWarning, asyncio); por isso vale manter no CI.
+
+#### 800. GOGC=off com GOMEMLIMIT em build grande de Go
+**Categoria:** compilador · **Componente:** Go (go build) · **Esforço:** baixo · **Risco:** baixo
+
+Pra compilar projeto Go grande do zero (pacote do Nula, kopia, restic), exportar GOGC=off GOMEMLIMIT=3GiB só no comando de build.
+
+**Ganho:** kopia com o cache vazio: 40.270 ms contra 43.948 ms (8% mais rápido), mediana de 3, com o pico de RAM somada subindo de 486 para 1.285 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho pequeno e só em build do zero; com o cache quente não faz diferença. Não usar com jogo aberto. GOGC=200 ficou pior (48.167 ms).
+
+## 801 a 900: dados e ciência, serviços em casa, IA na CPU, downloads, git, fotos e vídeo
+
+#### 801. usecols no read_csv quando só precisa de algumas colunas
+**Categoria:** memória · **Componente:** pandas · **Esforço:** baixo · **Risco:** baixo
+
+Passar usecols=[...] no pd.read_csv com só as colunas que a análise usa, em vez de ler o arquivo inteiro e descartar depois.
+
+**Ganho:** CSV de 2 milhões de linhas e 6 colunas lendo 2 colunas: pico de 178 MB contra 453 MB lendo tudo (2,5 vezes menos RAM), e 885 contra 961 ms no processo inteiro, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O tempo quase não muda porque o arquivo ainda é varrido inteiro; o ganho é de memória. Em Parquet a seleção de colunas pula até a leitura do disco.
+
+#### 802. Tipo category nas colunas de texto que se repetem
+**Categoria:** memória · **Componente:** pandas · **Esforço:** baixo · **Risco:** baixo
+
+Converter colunas de texto com poucos valores distintos (nome de sensor, turma, placa, componente) para category, com astype("category") ou dtype={"coluna":"category"} no read_csv.
+
+**Ganho:** Coluna de 2 milhões de linhas com 50 nomes de sensor: 2,0 MB como category contra 34,0 MB como texto (17 vezes menos), e groupby nela em 28,5 contra 51,8 ms (1,8 vez mais rápido), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não vale para coluna em que quase todo valor é diferente (nome de arquivo, carimbo de tempo). No groupby usar observed=True para não gerar grupos vazios.
+
+#### 803. float32 e inteiros pequenos quando a precisão dupla não importa
+**Categoria:** desempenho · **Componente:** numpy e pandas · **Esforço:** baixo · **Risco:** médio
+
+Usar float32 (e int8 ou int16 para canais e contadores) em vetores e colunas de medição de sensor, osciloscópio e áudio, que já têm bem menos que 7 dígitos significativos, com dtype=np.float32 ou astype no DataFrame.
+
+**Ganho:** 10 milhões de amostras: expressão com seno em 71 contra 228 ms (3,2 vezes), matmul 2000x2000 em 111 contra 207 ms (1,9 vez), mediana de 3 a 5; as 4 colunas numéricas do CSV de teste caem de 64 para 26 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não usar em solve de sistema mal condicionado, soma acumulada muito longa ou dinheiro: o solve 2000x2000 em float32 até ficou mais lento (1.069 contra 873 ms). Conferir o erro contra float64 uma vez antes de adotar.
+
+#### 804. Conta vetorizada no pandas, nunca iterrows nem apply por linha
+**Categoria:** desempenho · **Componente:** pandas · **Esforço:** baixo · **Risco:** baixo
+
+Escrever contas entre colunas como operação de coluna inteira (df["p"] = df["tensao"] * df["corrente"]) e usar np.where ou máscaras para condições, em vez de iterrows ou apply com axis=1.
+
+**Ganho:** Potência em 100 mil linhas: 0,41 ms vetorizado contra 530 ms com apply(axis=1) e 2.401 ms com iterrows, mais de mil vezes mais rápido, mediana de 3 a 5; nos 2 milhões de linhas a conta vetorizada leva 3,2 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quando a lógica não tem jeito de vetorizar, itertuples (192 ms no mesmo teste) é o mal menor; para laço numérico pesado veja o item do numba.
+
+#### 805. pyarrow.csv.write_csv no lugar do DataFrame.to_csv
+**Categoria:** desempenho · **Componente:** pandas e pyarrow · **Esforço:** baixo · **Risco:** baixo
+
+Para salvar DataFrame grande em CSV, converter com pyarrow.Table.from_pandas e gravar com pyarrow.csv.write_csv em vez de df.to_csv.
+
+**Ganho:** 2 milhões de linhas: 707 contra 5.045 ms do to_csv (7,1 vezes mais rápido), mediana de 3; o write_csv do polars fez 372 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O formato dos números e das datas pode sair um pouco diferente do to_csv (aspas, precisão), então conferir se quem lê o arquivo aceita. Se o CSV for só cache entre scripts, Parquet é melhor ainda.
+
+#### 806. numexpr pra expressão grande em vetor
+**Categoria:** desempenho · **Componente:** numexpr · **Esforço:** baixo · **Risco:** baixo
+
+Instalar numexpr e calcular expressões longas sobre vetores grandes com numexpr.evaluate("a*b+c*sin(a)-2*b**2"), que também é usado sozinho pelo pandas em df.eval e df.query.
+
+**Ganho:** 10 milhões de amostras: 47 contra 228 ms do numpy (4,8 vezes) com 4 threads, e 136 ms com uma thread só (1,7 vez), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só compensa com vetor grande (acima de uns 100 mil elementos) e expressão com várias operações; numa conta simples o numpy já basta. Limitar as threads com NUMEXPR_MAX_THREADS se tiver jogo aberto.
+
+#### 807. rfft pra sinal real e tamanho de FFT com next_fast_len
+**Categoria:** desempenho · **Componente:** numpy.fft e scipy.fft · **Esforço:** baixo · **Risco:** baixo
+
+Usar np.fft.rfft (e irfft) em sinal real de sensor ou áudio, no lugar de np.fft.fft, e completar o tamanho com n=scipy.fft.next_fast_len(len(x), real=True) quando o número de amostras é primo ou tem fator primo grande.
+
+**Ganho:** 4 milhões de amostras reais: rfft em 107 contra 203 ms da fft (1,9 vez); sinal com 1.000.003 amostras: 10,2 ms com n=1.012.500 contra 167 ms no tamanho original (16 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Completar com zeros muda levemente a resolução em frequência (as raias ficam em outro espaçamento); para medir amplitude de uma raia exata, escolher o tamanho a mão. O scipy.fft não ganhou do np.fft aqui (veja nao_y).
+
+#### 808. statistics.fmean ou numpy, nunca statistics.mean e stdev em lista grande
+**Categoria:** desempenho · **Componente:** Python (statistics) · **Esforço:** baixo · **Risco:** baixo
+
+Em scripts que tiram média e desvio de muitas leituras, trocar statistics.mean e statistics.stdev por statistics.fmean ou, se o numpy já estiver carregado, por np.mean e np.std(ddof=1).
+
+**Ganho:** Lista de 1 milhão de leituras: statistics.mean mais stdev em 668 ms contra fmean em 9,1 ms (73 vezes) e numpy em 3,2 ms com array ou 33,8 ms convertendo a lista, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** statistics.mean é lento porque soma com frações exatas; para medição física essa exatidão não serve para nada. Até o Python 3.13 a biblioteca padrão não tem um stdev rápido; para desvio, usar numpy.
+
+#### 809. scipy.signal.lfilter no lugar de laço pra filtro digital
+**Categoria:** desempenho · **Componente:** SciPy · **Esforço:** baixo · **Risco:** baixo
+
+Aplicar filtros IIR e FIR (passa-baixa RC, média móvel exponencial) com scipy.signal.lfilter(b, a, x) em vez de um laço for em Python sobre as amostras.
+
+**Ganho:** Filtro RC em 5 milhões de amostras: 29 ms com lfilter contra 398 ms no laço de Python puro (13,7 vezes), mediana de 5, com resultado igual.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa traduzir a recorrência para os coeficientes b e a (aqui b=[k] e a=[1, -(1-k)]). Para filtro de ordem alta usar sosfilt, que é numericamente mais estável.
+
+#### 810. numba com cache=True pra laço numérico que não vetoriza
+**Categoria:** desempenho · **Componente:** Numba · **Esforço:** médio · **Risco:** baixo
+
+Para laços numéricos que não têm forma vetorizada (simulação passo a passo, máquina de estados sobre amostras), decorar a função com @numba.njit(cache=True).
+
+**Ganho:** Recorrência em 5 milhões de amostras: 32,6 ms com numba já compilado contra 398 ms em Python puro (12 vezes), mediana de 5; o cache=True corta o processo de 963 para 722 ms (25%) por não recompilar a cada execução.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A primeira compilação custa uns 600 ms, então para menos de alguns milhões de passos o ganho some. Só funciona com numpy e tipos simples; pandas e objetos ficam de fora.
+
+#### 811. scipy.sparse pra análise nodal de circuito grande
+**Categoria:** desempenho · **Componente:** SciPy (sparse) · **Esforço:** médio · **Risco:** baixo
+
+Montar a matriz de condutância de circuitos e malhas grandes como matriz esparsa (scipy.sparse, formato CSC) e resolver com scipy.sparse.linalg.spsolve, em vez de np.linalg.solve numa matriz densa.
+
+**Ganho:** Malha de resistores 60x60 (3.600 nós): 22 ms contra 1.083 ms do solve denso (49 vezes), e 0,23 MB contra 103,7 MB de matriz, mediana de 3 a 5, mesmo resultado.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com poucas dezenas de nós a matriz densa é mais simples e igualmente rápida. Montar com lil ou coo e converter para csc antes de resolver.
+
+#### 812. OPENBLAS_NUM_THREADS=1 em script com muita matriz pequena
+**Categoria:** desempenho · **Componente:** OpenBLAS (numpy e scipy) · **Esforço:** baixo · **Risco:** baixo
+
+Exportar OPENBLAS_NUM_THREADS=1 nos scripts e notebooks que resolvem muitos sistemas pequenos e quando houver jogo ou compilação rodando junto, deixando as threads só para quem multiplica matriz grande com o PC livre.
+
+**Ganho:** Com a máquina ocupada: 2.000 solves de 100x100 em 130 ms com 1 thread contra 371 ms com 2 e 14.758 ms com 4 (mais de 100 vezes); até o solve 1500x1500 ficou em 48 contra 439 ms, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido numa máquina de 4 núcleos já carregada por outros processos, onde as threads do OpenBLAS ficam brigando por núcleo. No 4600G parado, matriz grande ganha com mais threads; o ganho certo é em matriz pequena e com o PC ocupado.
+
+#### 813. Operações in-place no numpy pra vetor grande
+**Categoria:** memória · **Componente:** numpy · **Esforço:** baixo · **Risco:** baixo
+
+Em contas sobre vetores grandes, usar a *= 2, a += 1 ou o parâmetro out= das ufuncs quando o vetor original não é mais necessário, em vez de escrever b = (a*2+1)/3 que cria um vetor temporário a cada operação.
+
+**Ganho:** 50 milhões de floats (400 MB): pico de 413 MB contra 1.176 MB (2,8 vezes menos RAM) e 508 contra 791 ms, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só serve quando pode sobrescrever o vetor. Para expressão longa, numexpr também evita os temporários.
+
+#### 814. np.load com mmap_mode pra ler pedaço de arquivo .npy grande
+**Categoria:** memória · **Componente:** numpy · **Esforço:** baixo · **Risco:** baixo
+
+Abrir arquivos .npy grandes com np.load(caminho, mmap_mode="r") quando o script só usa uma fatia ou algumas colunas.
+
+**Ganho:** Arquivo de 800 MB lendo 100 mil linhas de uma coluna: 29 MB de pico contra 788 MB carregando tudo, e 187 contra 416 ms, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o arquivo fora do cache do disco a primeira leitura depende do NVMe. Se o script acaba lendo o arquivo todo, não há ganho.
+
+#### 815. np.save e np.load no lugar de savetxt e loadtxt pros dados intermediários
+**Categoria:** armazenamento · **Componente:** numpy · **Esforço:** baixo · **Risco:** baixo
+
+Guardar matrizes de resultado que só o próprio Python vai ler em .npy (np.save e np.load) e, quando o arquivo tiver que ser texto, ler com pd.read_csv em vez de np.loadtxt ou np.genfromtxt.
+
+**Ganho:** Matriz de 1 milhão por 4: gravar em 6,7 contra 1.575 ms do savetxt (235 vezes) e ler em 4,6 contra 232 ms do loadtxt (50 vezes) e 1.908 ms do genfromtxt; o pd.read_csv lê o mesmo texto em 99 ms, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O .npy não abre em planilha. Para tabela com colunas de tipos diferentes o Parquet já está na lista; o .npy é para matriz numérica pura.
+
+#### 816. math no lugar de numpy pra conta com escalar em laço
+**Categoria:** desempenho · **Componente:** Python (math) · **Esforço:** baixo · **Risco:** baixo
+
+Dentro de laços que trabalham com um número de cada vez, usar math.sin, math.exp e similares em vez de np.sin e np.exp, que têm custo fixo alto por chamada.
+
+**Ganho:** 200 mil chamadas de seno vezes exponencial: 11,1 ms com math contra 60,5 ms com numpy (5,5 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se der para vetorizar o laço inteiro, o numpy em array ganha dos dois. math não aceita array nem número complexo (usar cmath).
+
+#### 817. sympy.lambdify pra avaliar fórmula simbólica em muitos pontos
+**Categoria:** desempenho · **Componente:** SymPy · **Esforço:** baixo · **Risco:** baixo
+
+Depois de deduzir a fórmula no SymPy (carga de capacitor, ganho de filtro), transformar em função numérica com sympy.lambdify(simbolos, expr, "numpy") e chamar com arrays, em vez de subs e evalf ponto a ponto.
+
+**Ganho:** Carga de um capacitor em 2.000 pontos: 0,01 ms com a função do lambdify contra 892 ms com subs e evalf, mediana de 3 a 5; criar a função custa 0,5 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O lambdify usa precisão de float64; se precisar de precisão arbitrária, aí sim subs e evalf. Complementa o item do SymEngine, que acelera a parte simbólica.
+
+#### 818. Consulta lazy no polars (scan_parquet e scan_csv)
+**Categoria:** memória · **Componente:** Polars · **Esforço:** baixo · **Risco:** baixo
+
+Nas consultas que filtram e agregam, usar pl.scan_parquet ou pl.scan_csv com .collect() no fim em vez de read_parquet e read_csv, para o polars ler só as colunas e linhas necessárias.
+
+**Ganho:** Filtro e média por sensor em 2 milhões de linhas: Parquet lazy em 182 ms e 99 MB contra 465 ms e 311 MB lendo tudo (2,6 vezes mais rápido e 3 vezes menos RAM); em CSV, 229 contra 392 MB com o tempo quase igual, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No CSV o arquivo ainda precisa ser varrido inteiro, então o ganho é só de memória. Complementa os itens do polars e do Parquet.
+
+#### 819. sqlite3 .import pra carregar CSV num banco
+**Categoria:** ferramentas · **Componente:** sqlite3 (linha de comando) · **Esforço:** baixo · **Risco:** baixo
+
+Carregar CSV grande num banco SQLite com sqlite3 banco.db -cmd ".mode csv" ".import arquivo.csv tabela" em vez de um script Python com csv.reader e executemany.
+
+**Ganho:** 2 milhões de linhas: 1.952 contra 3.437 ms do Python numa transação só (1,8 vez), mediana de 3, com 12 MB de RAM.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As colunas ficam sem tipo declarado (texto) se a tabela não existir antes; criar a tabela com os tipos certos e depois usar .import --skip 1 resolve.
+
+#### 820. Índice no SQLite nas colunas usadas no where
+**Categoria:** desempenho · **Componente:** SQLite · **Esforço:** baixo · **Risco:** baixo
+
+Criar índice (CREATE INDEX ix ON tabela(sensor, canal)) nas colunas que aparecem em where e join das consultas repetidas dos bancos de medição e dos apps próprios.
+
+**Ganho:** Média filtrada por sensor e canal em 2 milhões de linhas: 4,75 contra 109 ms sem índice (23 vezes), mediana de 5; criar o índice levou 1,3 s uma vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Índice deixa insert mais lento e ocupa disco; não vale em tabela pequena nem em consulta que lê quase a tabela inteira. Usar EXPLAIN QUERY PLAN para ver se o índice está sendo usado.
+
+#### 821. Miller (mlr) pra conta rápida em CSV pequeno no terminal
+**Categoria:** ferramentas · **Componente:** Miller · **Esforço:** baixo · **Risco:** baixo
+
+Para tirar média, contagem ou filtro rápido de CSV pequeno no terminal, usar mlr --icsv --opprint stats1 -a mean -f tensao -g sensor arquivo.csv em vez de abrir um script com pandas.
+
+**Ganho:** CSV de 5 mil linhas: 23,7 ms e 19 MB com mlr contra 604 ms e 126 MB com pandas (25 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com arquivo grande o mlr perde: 2 milhões de linhas em 3.694 ms e 660 MB contra 777 ms do pandas. Acima de umas 100 mil linhas, usar polars, DuckDB ou pandas. Para CSV simples sem aspas, o mawk é ainda mais rápido (3,1 ms).
+
+#### 822. data.table (fread e fwrite) no lugar de read.csv e write.csv no R
+**Categoria:** desempenho · **Componente:** R (data.table) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts R da escola, ler CSV com data.table::fread, agrupar com d[, .(m = mean(tensao)), by = sensor] e gravar com fwrite, em vez de read.csv, aggregate e write.csv.
+
+**Ganho:** 2 milhões de linhas: ler e tirar média por sensor em 561 ms e 264 MB contra 9.152 ms e 564 MB com read.csv e aggregate (16 vezes), mediana de 3; gravar em 422 contra 8.106 ms do write.csv (19 vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O pacote r-cran-data.table tem pouca dependência. O select= do fread baixa mais o pico (210 MB lendo 2 colunas).
+
+#### 823. Pré-alocar e vetorizar no R, nunca crescer vetor com c()
+**Categoria:** desempenho · **Componente:** R · **Esforço:** baixo · **Risco:** baixo
+
+Nos laços em R, criar o vetor do tamanho final com numeric(n) antes do laço, ou melhor, trocar o laço por operação vetorizada, em vez de crescer o vetor com v <- c(v, x).
+
+**Ganho:** 200 mil itens: 11 ms pré-alocado e 0,85 ms vetorizado contra 23.692 ms crescendo com c() (mais de 2 mil vezes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Crescer vetor copia tudo a cada passo, então o custo explode com o tamanho; com poucas centenas de itens não se nota.
+
+#### 824. Vetorizar os scripts do Octave
+**Categoria:** desempenho · **Componente:** GNU Octave · **Esforço:** baixo · **Risco:** baixo
+
+Reescrever laços for sobre elementos de vetor nos scripts do Octave como operações de vetor inteiro (y = x*2 + sin(x)), e pré-alocar com zeros(n,1) quando o laço for inevitável.
+
+**Ganho:** 2 milhões de elementos: 26,9 ms vetorizado contra 10.151 ms em laço (377 vezes); 50 mil itens pré-alocados em 93 contra 137 ms crescendo o vetor.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Octave não tem o compilador JIT do MATLAB, então laço é bem mais caro nele. Complementa os itens de Octave e numpy já na lista.
+
+#### 825. plot com marcador de pixel no lugar de scatter pra muitos pontos
+**Categoria:** desempenho · **Componente:** matplotlib · **Esforço:** baixo · **Risco:** baixo
+
+Para nuvem de muitos pontos com a mesma cor e tamanho, usar ax.plot(x, y, ",", linestyle="none") (ou marcador ".") em vez de ax.scatter, que trata cada ponto como objeto separado.
+
+**Ganho:** 1 milhão de pontos salvo em PNG: 178 contra 514 ms do scatter (2,9 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quando cor ou tamanho variam por ponto, o scatter continua necessário. Para vários milhões de pontos, um histograma 2D (hist2d ou hexbin) diz mais e é mais leve.
+
+#### 826. Gráficos em lote com plt.close e figura reaproveitada
+**Categoria:** memória · **Componente:** matplotlib · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que geram muitos gráficos para relatório, chamar plt.close(fig) depois de cada savefig e, quando o formato é igual, criar a figura uma vez e só trocar os dados com set_ydata antes de salvar.
+
+**Ganho:** 150 figuras: pico de 121 MB com plt.close contra 430 MB sem (3,6 vezes menos RAM), mediana de 3; 60 gráficos com a figura reaproveitada em 1.779 contra 3.139 ms criando uma nova a cada vez (1,8 vez).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem plt.close o pyplot guarda todas as figuras e avisa depois de 20. Ao reaproveitar a figura, fixar os limites dos eixos ou chamar ax.relim e autoscale_view.
+
+#### 827. PostgreSQL de teste com synchronous_commit=off
+**Categoria:** desempenho · **Componente:** PostgreSQL (postgresql.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Na base de teste e de trabalho escolar, pôr synchronous_commit=off no postgresql.conf (ou com ALTER DATABASE só nessa base), deixando fsync ligado.
+
+**Ganho:** pgbench TPC-B escala 10 com 4 clientes: 7.923 contra 3.027 transações por segundo do padrão, 2,6 vezes mais; com 1 cliente 4.649 contra 2.205, 2,1 vezes; mediana de 3 rodadas de 12 s.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Numa queda de energia se perdem só os últimos commits (até uns 600 ms), sem corromper o banco, diferente de fsync=off. Não usar em base com dado que não pode sumir. No NVMe do PC alvo o fsync custa menos que no disco da nuvem, então o ganho tende a ser menor.
+
+#### 828. Conexão persistente no app que fala com o PostgreSQL
+**Categoria:** desempenho · **Componente:** apps e scripts com PostgreSQL · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e apps que consultam o PostgreSQL, abrir a conexão uma vez (ou usar um pool pequeno, como o psycopg_pool) em vez de conectar de novo a cada consulta.
+
+**Ganho:** pgbench só leitura com 1 cliente por socket: 45.738 consultas por segundo com conexão aberta contra 191 abrindo uma conexão por consulta, cerca de 240 vezes mais, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada conexão é um processo do PostgreSQL: 20 conexões paradas subiram o PSS do servidor de 30,2 para 58,2 MB, então o pool deve ser pequeno (2 a 5 conexões basta pra projeto de casa).
+
+#### 829. shared_buffers pequeno no PostgreSQL de estudo
+**Categoria:** memória · **Componente:** PostgreSQL (postgresql.conf) · **Esforço:** baixo · **Risco:** baixo
+
+No PostgreSQL que fica ligado no PC só pra estudo, baixar shared_buffers de 128MB para 16MB.
+
+**Ganho:** Depois de 8 s de pgbench o servidor ficou com 39,6 MB de PSS contra 95,9 MB com o padrão de 128MB (59% menos) e RSS de 80 contra 141 MB; parado, 23,1 contra 28,8 MB; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A vazão caiu um pouco (3.248 contra 3.724 transações por segundo, dentro do ruído desta máquina). Com base maior que alguns GB ou uso pesado, voltar ao padrão; o cache de páginas do kernel segura a maior parte da leitura.
+
+#### 830. JIT desligado no PostgreSQL de base pequena
+**Categoria:** desempenho · **Componente:** PostgreSQL (postgresql.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr jit=off no postgresql.conf das bases pequenas de estudo, onde a compilação do LLVM custa mais do que economiza.
+
+**Ganho:** Consulta de agregação em 1 milhão de linhas: 49,4 ms com jit=off contra 61,8 ms com JIT, 20% mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O JIT só compensa em consultas analíticas longas, de segundos, em tabelas grandes. Dá pra ligar só na sessão com SET jit=on quando precisar.
+
+#### 831. COPY no lugar de INSERT linha por linha no PostgreSQL
+**Categoria:** desempenho · **Componente:** scripts de carga em PostgreSQL · **Esforço:** baixo · **Risco:** baixo
+
+Pra carregar dados (CSV de sensor, planilha, dump de teste) no PostgreSQL, usar COPY (ou \copy no psql e cursor.copy no psycopg) em vez de um INSERT por linha.
+
+**Ganho:** 20 mil linhas: 43 ms com COPY contra 1.860 ms com INSERT em autocommit (43 vezes) e 308 ms com os INSERT numa transação só (7,2 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se não der pra usar COPY, ao menos pôr os INSERT numa transação (6 vezes mais rápido que autocommit aqui).
+
+#### 832. Tabela UNLOGGED pra dado de teste refazível
+**Categoria:** armazenamento · **Componente:** PostgreSQL · **Esforço:** baixo · **Risco:** médio
+
+Criar com CREATE UNLOGGED TABLE as tabelas de teste, de cache ou de importação temporária que dá pra recarregar.
+
+**Ganho:** COPY de 1 milhão de linhas: 287 ms em tabela UNLOGGED contra 374 ms na normal, 23% mais rápido, mediana de 3; a tabela não gera WAL.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Tabela UNLOGGED é esvaziada depois de queda ou desligamento sujo e não vai pra réplica. Nunca usar pra dado que só existe ali.
+
+#### 833. SQLite no lugar do PostgreSQL em app pequeno de um usuário
+**Categoria:** memória · **Componente:** apps e projetos escolares · **Esforço:** baixo · **Risco:** baixo
+
+Em app de um usuário só (controle de estoque da bancada, registro de sensor, projeto escolar), usar SQLite em arquivo em vez de manter um PostgreSQL rodando.
+
+**Ganho:** App em Python com 100 mil linhas: 20 mil leituras por chave em 74 ms no SQLite contra 417 ms no PostgreSQL por socket (5,6 vezes), 2 mil inserts em 3 contra 47 ms; e nenhum servidor parado na RAM, contra 28 MB de PSS (73 MB de RSS) do PostgreSQL; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com vários usuários escrevendo ao mesmo tempo, rede, ou recurso específico do PostgreSQL (tipos, extensões, PostGIS), continuar com o PostgreSQL. Usar WAL e synchronous=NORMAL no SQLite.
+
+#### 834. Consultas preparadas no app com PostgreSQL
+**Categoria:** desempenho · **Componente:** apps com PostgreSQL · **Esforço:** baixo · **Risco:** baixo
+
+Nos apps que repetem a mesma consulta, usar consultas preparadas (prepare=True no psycopg 3, ou o cache de preparadas do driver) em vez de mandar o texto da consulta toda vez.
+
+**Ganho:** pgbench só leitura com 4 clientes: 168.698 consultas por segundo com -M prepared contra 134.184 no protocolo simples (26% mais) e 111.868 no estendido sem preparar (51% mais), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho maior em consulta curta e repetida. Com pool em modo de transação (pgbouncer antigo) as preparadas podem dar erro; o psycopg 3 já prepara sozinho depois de 5 execuções iguais.
+
+#### 835. wal_compression=lz4 no PostgreSQL
+**Categoria:** armazenamento · **Componente:** PostgreSQL (postgresql.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr wal_compression=lz4 no postgresql.conf pra comprimir as imagens de página que vão pro WAL.
+
+**Ganho:** 12 mil transações do pgbench depois de um checkpoint: 18,1 MB de WAL contra 70,7 MB sem compressão (74% menos escrita) e vazão igual ou melhor (3.889 contra 3.699 transações por segundo), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** zstd gerou ainda menos (12,7 MB) mas a vazão caiu 20%, então lz4 é o melhor equilíbrio. O ganho é menos escrita no NVMe e backup de WAL menor.
+
+#### 836. pg_dump com compressão zstd
+**Categoria:** ferramentas · **Componente:** pg_dump · **Esforço:** baixo · **Risco:** baixo
+
+Fazer backup das bases com pg_dump -Fc -Z zstd em vez do -Fc padrão (gzip).
+
+**Ganho:** Base de 1 milhão de contas: 526 ms com zstd contra 900 ms com gzip, 42% mais rápido, mediana de 3, com arquivo quase do mesmo tamanho (6,3 contra 5,7 MB).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa do pg_restore 16 ou mais novo pra restaurar. lz4 foi parecido em tempo (575 ms) mas gerou 9,3 MB. Dump em diretório com -j4 não ganhou nada numa base pequena assim.
+
+#### 837. TOAST com lz4 nos textos grandes do PostgreSQL
+**Categoria:** desempenho · **Componente:** PostgreSQL (postgresql.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr default_toast_compression=lz4 no postgresql.conf (ou COMPRESSION lz4 na coluna) pra textos e JSON grandes, como relatórios e logs guardados no banco.
+
+**Ganho:** Inserir 30 mil textos de 6 KB: 128 ms com lz4 contra 832 ms com o pglz padrão, 6,5 vezes mais rápido, e tabela de 4,5 contra 6,4 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale só pra linha nova; as antigas ficam com pglz até serem reescritas. O texto do teste era bem repetitivo; com texto variado a diferença de tamanho muda.
+
+#### 838. Índice BRIN na coluna de tempo dos logs de sensor
+**Categoria:** armazenamento · **Componente:** PostgreSQL · **Esforço:** baixo · **Risco:** baixo
+
+Nas tabelas de leitura de sensor e de log que só crescem em ordem de tempo, criar o índice da coluna de tempo como BRIN em vez de B-tree.
+
+**Ganho:** 2 milhões de leituras: índice de 24 KB contra 43.896 KB do B-tree (cerca de 1.800 vezes menor) e criado em 208 contra 514 ms; a consulta de uma hora ficou em 2,09 contra 1,69 ms, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só funciona bem se as linhas entram na ordem do tempo. Pra busca de uma linha exata ou coluna fora de ordem, B-tree continua melhor.
+
+#### 839. Valkey guardando leituras em hashes pequenos
+**Categoria:** memória · **Componente:** Valkey/Redis · **Esforço:** médio · **Risco:** baixo
+
+Agrupar muitos valores pequenos (leituras de sensor, contadores) em hashes de até cerca de 100 campos, com chave tipo sensor:{id/100} e campo id%100, em vez de uma chave solta por valor.
+
+**Ganho:** 200 mil valores pequenos: used_memory de 2,5 MB em hashes contra 15,1 MB com chaves soltas (6 vezes menos) e RSS de 14,8 contra 29,6 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Funciona enquanto o hash cabe no listpack (hash-max-listpack-entries 128 e valores curtos). Não dá TTL por campo nas versões antigas.
+
+#### 840. maxmemory com allkeys-lru no Valkey de cache
+**Categoria:** memória · **Componente:** Valkey (valkey.conf) · **Esforço:** baixo · **Risco:** médio
+
+No Valkey usado só como cache, pôr maxmemory 64mb e maxmemory-policy allkeys-lru no valkey.conf.
+
+**Ganho:** Carregando 500 mil chaves de 200 B: RSS de 77,3 MB com o teto contra 165,9 MB sem teto (53% menos), mediana de 3; ficaram 210.665 chaves, as mais recentes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As chaves mais antigas somem sozinhas; não usar em Valkey que guarda dado que não pode sumir (fila, sessão). A carga ficou 20% mais lenta por causa da expulsão.
+
+#### 841. Pipeline ou MGET nos acessos em lote ao Valkey
+**Categoria:** desempenho · **Componente:** apps com Valkey/Redis · **Esforço:** baixo · **Risco:** baixo
+
+Quando o app lê ou grava muitas chaves de uma vez, mandar em pipeline (pipeline do cliente) ou com MGET/MSET em vez de um comando por ida e volta.
+
+**Ganho:** 30 mil GET de um cliente Python: 146 ms com pipeline e 133 ms com MGET de 100 contra 570 ms um por um (3,9 e 4,3 vezes), mediana de 5; no valkey-benchmark, 650.759 contra 112.740 GET por segundo com pipeline de 16.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pipeline não é transação; se precisar de atomicidade, usar MULTI ou script Lua.
+
+#### 842. Valkey de cache sem snapshot RDB
+**Categoria:** armazenamento · **Componente:** Valkey (valkey.conf) · **Esforço:** baixo · **Risco:** médio
+
+No Valkey usado só como cache, pôr save "" no valkey.conf pra não gravar dump.rdb periodicamente.
+
+**Ganho:** Com o save padrão (3600 1 300 100 60 10000), depois de 3 milhões de SET o Valkey gravou um dump.rdb de 108 MB a cada salvamento; com save vazio não gravou nada e a vazão ficou igual (6.578 contra 6.659 ms), medido 1 vez cada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ao reiniciar o cache volta vazio. Se o Valkey guarda dado de verdade, manter o RDB ou usar appendonly.
+
+#### 843. memcached no lugar do Valkey quando é só cache
+**Categoria:** memória · **Componente:** cache de chave e valor · **Esforço:** baixo · **Risco:** baixo
+
+Se o projeto usa o Valkey só como cache simples de chave e valor (sem listas, hashes, pub/sub ou persistência), usar memcached.
+
+**Ganho:** Parado: 5,1 MB de RSS contra 12,8 MB do Valkey; com 200 mil chaves de 100 B, 43,3 contra 52,2 MB (17% menos), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** memcached não persiste nem tem tipos de dados; o limite padrão de memória dele é 64 MB (-m). Pra fila, contador atômico complexo ou pub/sub, ficar no Valkey.
+
+#### 844. lighttpd pro site estático de casa
+**Categoria:** memória · **Componente:** servidor web local · **Esforço:** baixo · **Risco:** baixo
+
+Pra servir site estático, documentação ou painel de projeto na rede de casa, usar lighttpd em vez de Caddy ou nginx com vários workers.
+
+**Ganho:** index.html com wrk, intercalado: lighttpd fez 107.083 requisições por segundo com 3,0 MB de RSS (1,3 MB de PSS), contra 40.340 e 46,3 MB do Caddy e 68.525 e 10,5 MB do nginx com 1 worker; mediana de 5. O python http.server fez 622.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** nginx com 4 workers passa o lighttpd em vazão (170 mil por segundo) gastando 21 MB. Caddy só vale se precisar do HTTPS automático.
+
+#### 845. Arquivos estáticos pré-comprimidos (gzip_static ou precompressed)
+**Categoria:** desempenho · **Componente:** nginx e Caddy · **Esforço:** baixo · **Risco:** baixo
+
+Gerar .gz (e .br) dos JS, CSS e HTML no build e ligar gzip_static on no nginx, ou file_server { precompressed br gzip } no Caddy, em vez de comprimir a cada requisição.
+
+**Ganho:** JS de 300 KB: nginx com gzip_static 62.346 requisições por segundo contra 306 com gzip na hora; Caddy com precompressed 27.947 contra 569 e RSS de 44 contra 103 MB; mediana de 3. O .br (brotli 11) ficou 17% menor que o .gz (65.936 contra 79.068 bytes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa refazer os .gz e .br a cada build; arquivo velho é servido se esquecer. O nginx do Void precisa do módulo brotli à parte pra servir .br.
+
+#### 846. worker_processes 1 no nginx de uso pessoal
+**Categoria:** memória · **Componente:** nginx · **Esforço:** baixo · **Risco:** baixo
+
+No nginx que serve só a máquina ou a rede de casa, pôr worker_processes 1 (ou 2) em vez de auto, que abre um worker por núcleo lógico (12 no 4600G).
+
+**Ganho:** Com 4 workers o nginx ficou com 20,9 MB de RSS depois da carga contra 10,5 MB com 1 worker (50% menos), mediana de 5; e 1 worker ainda fez 68.525 requisições por segundo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 12 núcleos lógicos a economia no PC alvo deve ser maior que aqui. Pra servidor com muito acesso de verdade, voltar ao auto.
+
+#### 847. mosquitto como broker MQTT da bancada
+**Categoria:** memória · **Componente:** broker MQTT · **Esforço:** baixo · **Risco:** baixo
+
+Pros projetos de ESP32 e sensores, usar o mosquitto ligado só em 127.0.0.1 ou na rede de casa, em vez de broker escrito em Python ou Java.
+
+**Ganho:** mosquitto parado com 7,6 MB de RSS contra 38,5 MB do amqtt (5 vezes menos), e continuou assim com 20 clientes conectados; 20 mil mensagens QoS 0 em 1.303 contra 2.336 ms (1,8 vez mais rápido), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com QoS 1 o cliente Python virou o gargalo e o amqtt chegou na frente (353 contra 692 ms). Pôr senha e listener só na rede local se o ESP32 se conectar de fora da máquina.
+
+#### 848. QoS 0 nas leituras de sensor que se repetem
+**Categoria:** desempenho · **Componente:** projetos MQTT · **Esforço:** baixo · **Risco:** baixo
+
+Publicar leituras periódicas de sensor (temperatura, tensão) com QoS 0 e deixar QoS 1 só pra comandos e eventos que não podem se perder.
+
+**Ganho:** 5 mil mensagens no mosquitto: 421 ms com QoS 0 contra 1.797 ms com QoS 1 (4,3 vezes) e 2.496 ms com QoS 2 (5,9 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com QoS 0 uma leitura pode se perder se o Wi-Fi do ESP32 cair; pra sensor que manda de novo em segundos, tanto faz. Menos ida e volta também gasta menos bateria no ESP32.
+
+#### 849. Pacotes de IA só pra CPU: PyTorch sem CUDA e xgboost-cpu
+**Categoria:** armazenamento · **Componente:** pip (torch, xgboost) · **Esforço:** baixo · **Risco:** baixo
+
+Nos ambientes Python e na documentação do Nula, instalar o PyTorch pelo índice só CPU do próprio PyTorch e o xgboost-cpu no lugar do xgboost, porque o pip padrão no Linux puxa as bibliotecas CUDA da NVIDIA, que não rodam na RX 580.
+
+**Ganho:** pip install torch 2.15 resolve 2.862 MB de download, dos quais cerca de 2.337 MB são CUDA, cuDNN, NCCL e triton; o torch instalado ocupa 1.183 MB, com 496 MB só de libtorch_cuda. O xgboost baixa 252 MB (o nvidia-nccl-cu13 sozinho tem 197 MB) contra 5,5 MB do xgboost-cpu, 46 vezes menos. Tamanhos tirados do relatório do pip e do PyPI.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não deu pra medir a roda só CPU do PyTorch porque o servidor dela está bloqueado aqui. Também não adianta instalar o torch do PyPI com --no-deps: o import falha sem a libcudart. Pra usar a RX 580 com ROCm o caminho é outro índice e o suporte oficial ao gfx803 já acabou.
+
+#### 850. HistGradientBoosting no lugar do GradientBoosting
+**Categoria:** desempenho · **Componente:** scikit-learn · **Esforço:** baixo · **Risco:** baixo
+
+Trocar GradientBoostingClassifier e GradientBoostingRegressor por HistGradientBoostingClassifier e HistGradientBoostingRegressor nos trabalhos e scripts de aprendizado de máquina.
+
+**Ganho:** 20 mil linhas, 30 colunas, 200 árvores: GradientBoosting 25.714 ms contra HistGradientBoosting com 1 thread 1.122 ms, 23 vezes mais rápido, e o acerto ainda subiu de 90,5% para 95,5%, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com menos de uns mil exemplos a diferença some. O HistGradientBoosting aceita valores faltando direto e tem parada antecipada sozinha acima de 10 mil linhas, então o resultado pode mudar um pouco em relação ao antigo.
+
+#### 851. OMP_WAIT_POLICY=PASSIVE no treino de modelo com o PC ocupado
+**Categoria:** desempenho · **Componente:** libgomp (scikit-learn, LightGBM, XGBoost, faiss) · **Esforço:** baixo · **Risco:** baixo
+
+Exportar OMP_WAIT_POLICY=PASSIVE nos scripts de treino que rodam em segundo plano ou com jogo aberto, pra as threads do OpenMP dormirem em vez de girar esperando trabalho.
+
+**Ganho:** Treino do HistGradientBoosting com 4 threads e a máquina ocupada por outros processos (carga de 5 a 10 em 4 núcleos): 20.972 ms no padrão contra 2.161 ms com PASSIVE, 9,7 vezes mais rápido, mediana de 3 intercalada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com a máquina parada o PASSIVE ficou 15% mais lento (2.150 contra 1.873 ms), por isso é pra tarefa de fundo e PC disputado, não pro padrão global. Diferente do item do OpenBLAS com 1 thread: aqui as threads continuam, só param de girar à toa; com 1 thread o mesmo treino levou 1.864 ms.
+
+#### 852. ExtraTrees no lugar de RandomForest
+**Categoria:** desempenho · **Componente:** scikit-learn · **Esforço:** baixo · **Risco:** baixo
+
+Experimentar ExtraTreesClassifier e ExtraTreesRegressor antes do RandomForest nos trabalhos de classificação e regressão com tabela.
+
+**Ganho:** 50 mil linhas, 100 árvores, 1 thread: RandomForest 22.745 ms contra ExtraTrees 5.722 ms, 4,0 vezes mais rápido, com acerto de 95,67% contra 95,73%, mediana de 3; com 4 threads 12.603 contra 3.188 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em dados com muito ruído o ExtraTrees pode errar um pouco mais; vale conferir com validação cruzada. Se o problema pede GBDT, o HistGradientBoosting costuma acertar mais que os dois.
+
+#### 853. max_bin 63 no LightGBM pra treinar mais rápido
+**Categoria:** desempenho · **Componente:** LightGBM · **Esforço:** baixo · **Risco:** baixo
+
+Usar max_bin=63 no LightGBM quando o treino é longo (muitas árvores ou muitas linhas) e a última casa decimal do acerto não importa.
+
+**Ganho:** 100 mil linhas, 2.000 árvores, 1 thread: 12.686 ms com max_bin 63 contra 17.032 a 18.551 ms com o padrão 255, de 25% a 32% mais rápido, com acerto de 98,04% contra 98,12%, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Coluna com muitos valores distintos e importantes perde detalhe; aí volta pro 255. A parada antecipada que testei junto não disparou porque o modelo ainda melhorava, então não entra na conta.
+
+#### 854. HalvingRandomSearchCV no lugar do GridSearchCV
+**Categoria:** desempenho · **Componente:** scikit-learn · **Esforço:** baixo · **Risco:** baixo
+
+Ajustar hiperparâmetros com HalvingRandomSearchCV (com min_resources='exhaust') em vez de GridSearchCV, que testa toda combinação com todos os dados.
+
+**Ganho:** 36 combinações do HistGradientBoosting, validação em 3 partes, 20 mil linhas, 1 thread: GridSearchCV 97.713 ms contra Halving 50.482 ms, 1,9 vez mais rápido, e melhor nota de 96,65% contra 96,89%, uma execução de cada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o min_resources padrão o Halving levou só 5.789 ms (17 vezes menos), mas decide com poucas linhas no fim; achou parâmetros parecidos, só que é melhor conferir o vencedor com todos os dados.
+
+#### 855. LinearSVC no lugar de SVC com núcleo linear
+**Categoria:** desempenho · **Componente:** scikit-learn · **Esforço:** baixo · **Risco:** baixo
+
+Usar LinearSVC (ou LogisticRegression) sempre que o modelo for linear, em vez de SVC(kernel='linear').
+
+**Ganho:** 15 mil linhas, 50 colunas: SVC(kernel='linear') 40.432 ms contra LinearSVC 70 ms, 577 vezes mais rápido, acerto de 82,0% contra 81,2%.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se o problema não é linear, o SVC com núcleo rbf é que resolve: aqui 1.678 ms e 97,8% de acerto. O SVC cresce mais ou menos com o quadrado das linhas, então acima de umas 20 mil fica impraticável.
+
+#### 856. Modelo do scikit-learn convertido pra ONNX pra prever uma linha
+**Categoria:** desempenho · **Componente:** skl2onnx e onnxruntime · **Esforço:** médio · **Risco:** baixo
+
+Nos programas que fazem previsão de uma entrada por vez (serviço, botão de interface, laço de sensor), converter o modelo treinado com skl2onnx e rodar no onnxruntime em vez de chamar predict do scikit-learn.
+
+**Ganho:** Previsão de uma linha: HistGradientBoosting 2,117 ms no scikit-learn contra 0,009 ms no onnxruntime; RandomForest 30,478 contra 0,010 ms; regressão logística 0,088 contra 0,005 ms, mediana de 5; os rótulos bateram em 100% de 2.000 linhas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quase todo o tempo do scikit-learn numa linha é validação e despacho de threads. Nem todo estimador tem conversor; o ONNX do HistGradientBoosting também ficou menor (442 contra 757 KB).
+
+#### 857. Prever em lote, não uma linha por vez
+**Categoria:** desempenho · **Componente:** scikit-learn e onnxruntime · **Esforço:** baixo · **Risco:** baixo
+
+Quando há várias entradas pra classificar (arquivos, leituras guardadas), juntar tudo num array e chamar predict uma vez só.
+
+**Ganho:** HistGradientBoosting: 100 linhas uma por vez 195 ms contra 2,1 ms num lote só, 92 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Lote enorme ocupa RAM proporcional; pra milhões de linhas, fatiar em blocos de alguns milhares.
+
+#### 858. LightGBM: booster.predict direto pra uma linha
+**Categoria:** desempenho · **Componente:** LightGBM · **Esforço:** baixo · **Risco:** baixo
+
+Pra prever uma entrada por vez, guardar m.booster_ e chamar booster.predict(x, num_threads=1) em vez de LGBMClassifier.predict_proba.
+
+**Ganho:** Uma linha: predict_proba 0,718 ms com n_jobs padrão e 0,446 ms com n_jobs=1, contra 0,027 ms no booster.predict com 1 thread, 16 vezes mais rápido que o melhor caso da interface do scikit-learn, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em classificação binária o booster devolve só a probabilidade da classe positiva e não confere nomes de colunas; quem chama precisa mandar as colunas na ordem do treino.
+
+#### 859. RandomForest com n_jobs=1 na hora de prever
+**Categoria:** desempenho · **Componente:** scikit-learn · **Esforço:** baixo · **Risco:** baixo
+
+Depois de treinar com n_jobs=-1, chamar modelo.set_params(n_jobs=1) antes de usar o RandomForest pra prever poucas linhas.
+
+**Ganho:** RandomForest de 100 árvores, uma linha: 32,9 ms com n_jobs=-1 contra 5,2 ms com n_jobs=1, 6,4 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra lote grande (milhares de linhas) o n_jobs=-1 volta a compensar. Se der pra converter pra ONNX, fica ainda mais rápido (item do skl2onnx).
+
+#### 860. int8 dinâmico em MLP e camadas lineares no onnxruntime
+**Categoria:** desempenho · **Componente:** onnxruntime.quantization · **Esforço:** baixo · **Risco:** médio
+
+Passar os modelos com camadas lineares (MLP, cabeças de classificação) por quantize_dynamic com pesos int8 antes de distribuir ou rodar no Nula.
+
+**Ganho:** MLP 512-1024-1024-1024-10: uma entrada 0,507 contra 0,236 ms com 1 thread (2,1 vezes); lote de 64 2,833 contra 0,520 ms (5,4 vezes); arquivo de 10.292 contra 2.584 KB; mesma classe vencedora em 98% das entradas e erro médio de 2,7%, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Xeon daqui tem AVX-512 VNNI e o Zen 2 só AVX2, então no 4600G o ganho deve ser menor. Em rede convolucional o int8 dinâmico ficou 6 vezes mais lento (ver a lista do que não vale); lá precisa de quantização estática com calibração. Conferir o acerto no conjunto de teste antes de trocar.
+
+#### 861. onnxruntime pra rodar modelo pronto em ferramenta de linha de comando
+**Categoria:** memória · **Componente:** onnxruntime, JAX e OpenVINO · **Esforço:** baixo · **Risco:** baixo
+
+Nas ferramentas e scripts que só rodam um modelo já treinado, carregar o .onnx com onnxruntime em vez de importar JAX, PyTorch ou OpenVINO.
+
+**Ganho:** Ferramenta que carrega um MLP e roda uma vez: onnxruntime 265 ms e 85 MB contra JAX com jit 954 ms e 280 MB e OpenVINO 353 ms e 144 MB, mediana de 5; no disco 78 MB contra 347 MB do JAX e 185 MB do OpenVINO. Por chamada também ganhou: 0,507 contra 0,803 ms do JAX com jit numa entrada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Treinar continua sendo no framework de origem; o onnxruntime é pra rodar. O OpenVINO tentou mandar telemetria pra fora na primeira execução; se for usado, desligar com opt_in_out --opt_out.
+
+#### 862. Sessão do onnxruntime criada uma vez e reaproveitada
+**Categoria:** desempenho · **Componente:** onnxruntime · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que passam várias entradas pelo mesmo modelo, criar o InferenceSession uma vez fora do laço (ou guardar em variável global do serviço) em vez de abrir o modelo a cada arquivo.
+
+**Ganho:** 100 entradas no MLP: 2.276 ms criando a sessão a cada entrada contra 63 ms com uma sessão só, 36 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Criar a sessão desse MLP leva uns 36 ms; com modelo maior a diferença cresce. A sessão ocupa a RAM do modelo enquanto viver.
+
+#### 863. onnxruntime sem spin nas tarefas que rodam de vez em quando
+**Categoria:** energia · **Componente:** onnxruntime · **Esforço:** baixo · **Risco:** baixo
+
+Nos serviços e scripts que rodam modelo ONNX espaçado (classificação em segundo plano, reconhecimento periódico), criar a sessão com session.intra_op.allow_spinning=0 e session.inter_op.allow_spinning=0, pra as threads dormirem entre as chamadas.
+
+**Ganho:** CNN pequena com 4 threads, 200 chamadas espaçadas de 20 ms: 12,4 s de CPU com spin contra 0,38 s sem, 32 vezes menos CPU (de 299% para 9% de um núcleo), mediana de 3; cada chamada sobe de 0,47 para 0,93 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em laço apertado de alto volume (lote atrás de lote) o spin ajuda a latência e pode ficar ligado. Com jogo aberto, o spin rouba núcleos do jogo à toa.
+
+#### 864. Índice HNSW do faiss pra busca em vetores
+**Categoria:** desempenho · **Componente:** faiss-cpu · **Esforço:** médio · **Risco:** baixo
+
+Pra procurar parecidos em coleções de vetores (embeddings de notas, imagens, busca semântica local) a partir de umas 50 mil entradas, usar faiss.IndexHNSWFlat em vez de força bruta com numpy ou NearestNeighbors.
+
+**Ganho:** 100 mil vetores de 384 dimensões, 1.000 consultas, 1 thread: HNSW 161 ms contra 1.096 ms da força bruta com numpy (6,8 vezes) e 1.503 ms do NearestNeighbors do scikit-learn, achando 99,6% dos mesmos 10 vizinhos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Montar o índice levou 16,4 s e ele ocupa 172 MB contra 146 MB do índice exato. Com poucas mil entradas a força bruta já é instantânea e não vale a complicação.
+
+#### 865. Vetores em 8 bits (SQ8) quando a RAM aperta
+**Categoria:** memória · **Componente:** faiss-cpu · **Esforço:** baixo · **Risco:** médio
+
+Quando a coleção de vetores não cabe folgada na RAM junto com o resto (jogo, navegador), guardar o índice com faiss.IndexScalarQuantizer em 8 bits em vez de float32.
+
+**Ganho:** 100 mil vetores de 384 dimensões: índice de 37 MB contra 146 MB (4 vezes menos RAM), achando 96,1% dos 10 vizinhos certos; a busca ficou parecida, 2.938 contra 2.649 ms no índice exato, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde um pouco de precisão (cerca de 4% dos vizinhos trocados); pra busca semântica de anotações costuma ser aceitável, pra deduplicação exata não. Dá pra juntar com HNSW (IndexHNSWSQ), que não medi.
+
+#### 866. Modelo grande salvo com joblib e lz4
+**Categoria:** armazenamento · **Componente:** joblib · **Esforço:** baixo · **Risco:** baixo
+
+Salvar modelos grandes do scikit-learn (florestas, KNN) com joblib.dump(modelo, arquivo, compress=('lz4', 3)) em vez de pickle puro.
+
+**Ganho:** RandomForest de 100 árvores treinado em 50 mil linhas: 80,7 MB em pickle contra 13,5 MB com lz4, 6 vezes menor; carregar leva 149 ms contra 102 a 134 ms sem compressão; zlib 3 fica com 13,3 MB mas carrega em 377 ms e lzma com 8,0 MB leva 639 ms e 7 s pra gravar.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa do pacote lz4 instalado. Modelo pequeno (regressão, GBDT de poucas centenas de KB) não ganha nada que importe.
+
+#### 867. Sincronizar por tamanho e data, sem checksum no dia a dia
+**Categoria:** armazenamento · **Componente:** rsync e rclone · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts de espelho e backup, rodar rsync -a e rclone sync no modo padrão (tamanho e data) e deixar -c e --checksum pra uma conferência mensal ou pro rclone check.
+
+**Ganho:** Pasta de 288 MB em 2.000 arquivos sem mudança, com tudo no cache: rsync -a 44 ms contra rsync -ac 835 ms (19 vezes); rclone sync 107 ms contra --checksum 752 ms (7 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o cache frio o checksum ainda lê a pasta inteira do disco, então a diferença real é maior. Programa que muda o arquivo e devolve a data antiga engana a comparação; por isso a conferência periódica.
+
+#### 868. Reaproveitar a conexão nos scripts Python que falam HTTP
+**Categoria:** ferramentas · **Componente:** requests e httpx · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que fazem vários pedidos ao mesmo servidor, usar requests.Session (ou httpx.Client) em vez de chamar requests.get solto a cada vez.
+
+**Ganho:** 20 pedidos pequenos ao pypi.org: 1.332 ms com requests.get a cada vez contra 447 ms com uma Session, 3,0 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Aqui cada conexão nova passa por um proxy, o que encarece a conta; em casa o ganho é o aperto de mão TCP e TLS de cada pedido, menor em servidor perto e maior em servidor longe.
+
+#### 869. Baixar só se mudou: curl -z e wget -N
+**Categoria:** ferramentas · **Componente:** curl e wget · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que baixam sempre o mesmo arquivo (listas, imagens de referência, firmware), usar curl -R -z arquivo -o arquivo ou wget -N, pra receber resposta 304 quando nada mudou.
+
+**Ganho:** Arquivo de 100 MB num servidor local limitado a 100 Mbit/s: baixar de novo 8.054 ms contra 8 ms com curl -z e 5 ms com wget -N, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O servidor precisa mandar Last-Modified; quando só manda ETag, usar --etag-save e --etag-compare no curl. Sem o -R o curl grava a data local e a comparação ainda funciona, mas fica presa ao relógio da máquina.
+
+#### 870. Downloads em paralelo do curl com HTTP/2, sem forçar --http1.1
+**Categoria:** ferramentas · **Componente:** curl · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que usam curl -Z, deixar o HTTP/2 (padrão em HTTPS) e tirar --http1.1, pra os arquivos irem multiplexados numa conexão só.
+
+**Ganho:** 30 pacotes pequenos do PyPI (3,5 MB): curl -Z com HTTP/2 158 ms contra 624 ms com --http1.1, 3,9 vezes mais rápido, e 14,5 contra 34,5 MB de RAM; --parallel-immediate não salvou o HTTP/1.1 (572 ms), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido passando por um proxy, que encarece cada conexão a mais; em casa a diferença deve ser menor. A Steam é exceção conhecida (item da Steam sem HTTP/2).
+
+#### 871. Clone raso (--depth 1) pra só compilar ou testar um projeto
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+Quando o repositório é só pra compilar, testar ou ler o código atual (fonte de pacote, firmware, projeto de exemplo), clonar com git clone --depth 1; se depois precisar do histórico, git fetch --unshallow completa.
+
+**Ganho:** Repositório sintético com 25 mil commits (.git de 126 MB), clonado por file://: 550 ms e 3 MB de .git contra 8.296 ms e 125 MB no clone completo (15 vezes mais rápido, 98% menos disco) e contra 2.821 ms e 22 MB do clone sem blobs; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Clone raso não serve pra git log, blame ou bisect no histórico antigo, e alguns fluxos (rebase sobre a origem, push de branch nova para outro remoto) ficam limitados. Pra quem vai trabalhar no histórico, o clone sem blobs (item já na lista) é melhor.
+
+#### 872. Clonar repositório local pelo caminho, não por file://
+**Categoria:** armazenamento · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+Pra copiar um repositório que já está no disco (segunda cópia pra testar, backup de trabalho), usar git clone /caminho/repo destino, que cria hardlinks dos objetos, em vez de git clone file:///caminho/repo ou de copiar a pasta.
+
+**Ganho:** Repositório de 126 MB de .git: 259 ms e 1 MB de espaço extra pelo caminho contra 8.296 ms e 125 MB a mais por file:// (32 vezes mais rápido, quase sem gastar disco); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só funciona no mesmo sistema de arquivos (no Btrfs do PC alvo, dentro do mesmo subvolume); entre discos o git copia tudo. Como os objetos são compartilhados, isso não vale como backup contra disco com defeito.
+
+#### 873. sparse-checkout em modo cone nos repositórios enormes
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+Em repositórios com milhares de pastas onde você só mexe em algumas (void-packages, monorepo de firmware), clonar com git clone --sparse, escolher as pastas com git sparse-checkout set --cone pasta1 pasta2 e ligar git config index.sparse true.
+
+**Ganho:** Repositório com 15 mil arquivos em 151 pastas, ficando só 3 pastas: clone em 182 ms contra 1.353 ms (7,4 vezes), árvore de trabalho de 2 MB contra 92 MB, git status em 3,6 ms contra 18,0 ms (5 vezes) e git add de um arquivo em 43,7 contra 71,5 ms; mediana de 3 a 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com --filter=blob:none junto, o .git também cai (6 MB). Comandos que olham a árvore inteira (git grep sem --cached, build que lê pastas fora do cone) não veem os arquivos de fora; é só rodar sparse-checkout add quando precisar.
+
+#### 874. Fotos e vídeos marcados com -delta no .gitattributes
+**Categoria:** desempenho · **Componente:** git (.gitattributes) · **Esforço:** baixo · **Risco:** baixo
+
+Nos repositórios que guardam mídia já comprimida (fotos de relatório, renders, vídeos curtos, PDFs exportados), pôr no .gitattributes uma linha como *.jpg *.png *.mp4 *.pdf -delta, pra o git não procurar diferenças entre arquivos que não se parecem.
+
+**Ganho:** Repositório com 400 imagens comprimidas (117 MB) em 4 versões: primeiro git gc depois do add em 3,00 s contra 5,66 s (47% menos) e repack completo (o que o gc --aggressive e a manutenção pesada fazem) em 640 ms contra 3.371 ms (5,3 vezes), com o mesmo tamanho de 117 MB; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não muda o tamanho do repositório, porque arquivo comprimido quase não gera delta. Não pôr -delta em formato de texto ou em arquivo que muda pouco entre versões (SVG, .kicad_sch, planilha em CSV). Mídia grande demais continua melhor fora do git.
+
+#### 875. Arquivos gerados marcados com -diff no .gitattributes
+**Categoria:** desempenho · **Componente:** git (.gitattributes) · **Esforço:** baixo · **Risco:** baixo
+
+Marcar com -diff no .gitattributes os arquivos gerados ou exportados que mudam inteiros a cada salvamento (placa .kicad_pcb, gerbers, lockfiles enormes, SVG exportado), pra o git log -p e o git diff só dizerem que o binário mudou.
+
+**Ganho:** Arquivo gerado de 3,8 MB em 300 commits: git log -p dos últimos 100 commits em 10,8 ms e 18 MB de RAM contra 3.135 ms e 106 MB (290 vezes mais rápido), e git diff de 50 commits em 2,1 contra 50,8 ms; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O diff daquele tipo de arquivo some do log; pra ver um caso específico, git diff --text arquivo. Não afeta o tamanho do repositório nem o merge. Arquivo de texto escrito à mão não deve entrar nessa regra.
+
+#### 876. Submódulos clonados em paralelo e rasos
+**Categoria:** ferramentas · **Componente:** git (submódulos do ESP-IDF, Pico SDK e afins) · **Esforço:** baixo · **Risco:** baixo
+
+Ao clonar projetos com muitos submódulos (ESP-IDF, Pico SDK, firmwares de teclado), usar git clone --recurse-submodules -j 8 --shallow-submodules, ou git submodule update --init --depth 1 -j 8 num clone já feito; dá pra fixar com git config --global submodule.fetchJobs 8.
+
+**Ganho:** Projeto com 6 submódulos de 6 mil commits: 469 ms e 15 MB com -j 6 e rasos contra 11.488 ms e 187 MB no padrão sequencial (24 vezes mais rápido, 92% menos disco); só o -j 6 já deu 4.101 ms (2,8 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na internet o paralelismo ajuda ainda mais, porque cada submódulo espera a rede. Submódulo raso não deixa ver o histórico dele; pra mexer num submódulo, rode git fetch --unshallow só dentro dele.
+
+#### 877. status.aheadBehind=false nos repositórios muito atrás do upstream
+**Categoria:** ferramentas · **Componente:** git · **Esforço:** baixo · **Risco:** baixo
+
+Nos clones que ficam muito atrás ou à frente do upstream (fork do void-packages parado por meses, branch antiga), ligar git config status.aheadBehind false, pra o git status e o prompt do shell não contarem milhares de commits toda vez.
+
+**Ganho:** Branch 20 mil commits à frente do upstream: git status em 4,7 ms contra 91,0 ms (19 vezes); com commit-graph (item já na lista) o padrão cai pra 17,7 ms, ainda 3,8 vezes mais lento; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O status passa a dizer só que a branch divergiu, sem os números; git rev-list --count --left-right @{u}...HEAD mostra quando precisar. Em repositório em dia com o upstream não há ganho.
+
+#### 878. exiftool numa chamada só pra pasta inteira
+**Categoria:** ferramentas · **Componente:** exiftool (scripts de fotos) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que leem ou mudam metadados de fotos (renomear por data, achar fotos com GPS), passar a pasta ou a lista toda pra um único exiftool (exiftool -r -s3 -DateTimeOriginal pasta, ou -stay_open no PyExifTool) em vez de chamar o exiftool uma vez por arquivo.
+
+**Ganho:** 30 fotos 4000x3000: 148 ms numa chamada contra 2.222 ms com um exiftool por foto (15 vezes), porque cada chamada carrega o Perl e as tabelas de novo; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A saída em -json custa um pouco mais (202 ms) mas é mais fácil de ler em script. A opção -fast2 não mudou nada com arquivos locais (150 ms).
+
+#### 879. exiv2 pra ler EXIF em script quando não precisa do exiftool
+**Categoria:** ferramentas · **Componente:** exiv2 · **Esforço:** baixo · **Risco:** baixo
+
+Pra só ler data, câmera ou GPS de muitas fotos (organizar acervo, listar por data), usar exiv2 -q -K Exif.Photo.DateTimeOriginal *.jpg (ou -pa pra tudo) em vez do exiftool.
+
+**Ganho:** 30 fotos 4000x3000: 6,0 ms com exiv2 contra 148 ms com uma chamada de exiftool (25 vezes) e 66 ms com Pillow getexif em Python; RSS de 12 contra 17 MB; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O exiftool lê muito mais formatos e notas de fabricante (MakerNotes, vídeo, RAW novo) e grava com mais cuidado; o exiv2 é pra leitura rápida dos campos comuns em JPEG, HEIC e RAW populares.
+
+#### 880. exiftool com -overwrite_original quando a pasta já tem backup
+**Categoria:** armazenamento · **Componente:** exiftool · **Esforço:** baixo · **Risco:** médio
+
+Ao gravar metadados (autor, data corrigida, GPS) em fotos que já estão no backup ou num snapshot do Btrfs, usar exiftool -overwrite_original, pra ele não deixar uma cópia foto.jpg_original de cada arquivo.
+
+**Ganho:** 9 fotos (44 MB): a pasta ficou com 44 MB contra 88 MB no padrão (metade do disco), no mesmo tempo (0,28 contra 0,27 s); 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem a cópia _original não há como desfazer pelo exiftool; só usar quando houver snapshot ou backup. Em acervo grande, as cópias somem com espaço sem ninguém perceber.
+
+#### 881. Miniatura embutida no EXIF pra prévia rápida em script
+**Categoria:** desempenho · **Componente:** exiv2 e exiftool · **Esforço:** baixo · **Risco:** baixo
+
+Pra montar prévias rápidas de muitas fotos de câmera ou celular (folha de contato, escolha de fotos), extrair a miniatura que já vem dentro do JPEG com exiv2 -et -l destino *.jpg (ou exiftool -b -ThumbnailImage -w %f_th.jpg) em vez de redimensionar cada foto.
+
+**Ganho:** 30 fotos 4000x3000: 9,8 ms com exiv2 e 141 ms com exiftool contra 1.595 ms do vipsthumbnail, que já é o redimensionador mais rápido aqui (160 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A miniatura embutida costuma ter só 160x120 e pode estar desatualizada se a foto foi editada num programa que não a refaz. Fotos de print de tela e imagens da internet geralmente não têm; aí cair pro vipsthumbnail.
+
+#### 882. thumbnail do Pillow e leitura reduzida do OpenCV pra miniatura de JPEG
+**Categoria:** desempenho · **Componente:** Pillow e OpenCV · **Esforço:** baixo · **Risco:** baixo
+
+Ao gerar imagem pequena de foto JPEG em Python, usar im.thumbnail((w,h)) do Pillow (que usa draft e decodifica já reduzido) em vez de im.resize, e no OpenCV ler com cv2.IMREAD_REDUCED_COLOR_2, 4 ou 8 antes do resize.
+
+**Ganho:** 30 fotos 4000x3000 pra 341x256: Pillow thumbnail 2.057 ms e 21 MB contra resize 5.998 ms e 68 MB (2,9 vezes, 69% menos RAM); OpenCV reduzido 1.689 ms e 45 MB contra 4.191 ms e 112 MB (2,5 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra JPEG e quando a saída é bem menor que a foto (até metade do tamanho). Pra imagem de análise que precisa da resolução cheia, não use. O thumbnail do Pillow altera a imagem no lugar e mantém a proporção.
+
+#### 883. identify -ping pra ler tamanho de imagem nos scripts
+**Categoria:** desempenho · **Componente:** ImageMagick (identify) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que só precisam da largura e altura (separar fotos em pé e deitadas, conferir resolução), usar identify -ping -format '%wx%h' (ou vipsheader, ou Image.open do Pillow sem load) em vez de identify sem -ping.
+
+**Ganho:** 30 fotos 4000x3000: 11,7 ms e 12 MB com -ping contra 3.873 ms e 107 MB sem ele (330 vezes), porque com -format o identify decodifica a imagem inteira; vipsheader deu 43 ms; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com -ping alguns campos que dependem dos pixels (%k número de cores, médias) não saem certos; pra esses precisa decodificar.
+
+#### 884. Girar e cortar JPEG sem perda com jpegtran
+**Categoria:** desktop · **Componente:** libjpeg-turbo (jpegtran) · **Esforço:** baixo · **Risco:** baixo
+
+Pra endireitar ou cortar fotos JPEG, usar jpegtran -copy all -rotate 90 (ou -crop) com -perfect ou -trim, ou só corrigir a tag com exiftool -Orientation, em vez de girar no ImageMagick ou num editor que salva de novo.
+
+**Ganho:** 9 fotos 4000x3000: 1.381 ms e 71 MB contra 4.021 ms e 194 MB no convert (2,9 vezes), e ida e volta deu pixels idênticos, enquanto o convert em qualidade 92 perdeu (42,6 dB de PSNR); só trocar a tag de orientação levou 305 ms; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quando a largura ou a altura não é múltipla de 16 (ou 8), -perfect recusa e -trim corta até 15 pixels da borda; fotos de celular em 4032x3024 giram sem corte. A tag de orientação é ignorada por alguns programas antigos.
+
+#### 885. heif-convert pra passar HEIC do celular pra JPEG
+**Categoria:** memória · **Componente:** libheif (heif-convert) · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter as fotos HEIC que vêm do iPhone ou de celulares novos, usar heif-convert -q 90 foto.heic foto.jpg (do pacote libheif) em vez do convert do ImageMagick.
+
+**Ganho:** 8 fotos HEIC 4000x3000: 8.000 ms e 78 MB de RAM contra 10.092 ms e 199 MB no ImageMagick (21% menos tempo, 61% menos RAM); vips copy deu 8.345 ms e 142 MB; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quase todo o tempo é a decodificação HEVC do libde265, igual nos três; o ganho do heif-convert é não montar a imagem em 16 bits como o ImageMagick 6. Precisa do plugin libde265 do libheif instalado.
+
+#### 886. cwebp com -m 0 pra converter fotos em lote
+**Categoria:** desempenho · **Componente:** libwebp (cwebp) · **Esforço:** baixo · **Risco:** baixo
+
+Ao converter muitas fotos pra WebP (site, galeria, enviar pro grupo), usar cwebp -q 80 -m 0 em vez do padrão -m 4; deixar -m 6 só pra imagem que vai ser servida muitas vezes.
+
+**Ganho:** 9 fotos 1600x1200 em q80: 779 ms com -m 0 contra 1.930 ms no padrão (2,5 vezes), arquivos 3% maiores (1.314.794 contra 1.272.952 bytes) e SSIM igual (0,7956 contra 0,7948); -m 6 levou 3.191 ms pra 8% menos bytes; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O teste foi com fotos sintéticas com ruído; em foto limpa a diferença de tamanho entre os modos pode ser maior. Pra PNG de interface ou captura de tela sem perda, o item de WebP sem perda continua valendo.
+
+#### 887. vips pra redimensionar imagem gigante (panorama, scan, mapa)
+**Categoria:** memória · **Componente:** libvips · **Esforço:** baixo · **Risco:** baixo
+
+Pra reduzir ou converter imagens muito grandes (panorama, scan de A3 a 600 dpi, mapa, render enorme), usar vips resize entrada.jpg saida.jpg 0.5 (ou vipsthumbnail) em vez do convert do ImageMagick, principalmente com jogo ou navegador aberto.
+
+**Ganho:** Panorama 16000x10000: 993 ms e 177 MB de RAM contra 3.326 ms e 2.149 MB no convert (3,4 vezes mais rápido e 12 vezes menos RAM); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O libvips processa em faixas, sem carregar a imagem inteira; o ImageMagick Q16 guarda 8 bytes por pixel. Se precisar continuar no ImageMagick, o item de -limit memory evita travar o PC.
+
+#### 888. SVT-AV1 no preset 8 no lugar do libaom quando precisar de AV1
+**Categoria:** desempenho · **Componente:** ffmpeg (libsvtav1) · **Esforço:** baixo · **Risco:** baixo
+
+Quando for gerar AV1 no processador (clipe pra site ou pra mandar com arquivo pequeno), usar -c:v libsvtav1 -preset 8 -crf 35 em vez de -c:v libaom-av1, cujo padrão no ffmpeg é lentíssimo.
+
+**Ganho:** 6 s de 1080p: SVT-AV1 preset 8 em 9.382 ms, 3,26 MB e SSIM 0,9801 contra libaom cpu-used 6 em 24.483 ms, 2,56 MB e SSIM 0,9793 (2,6 vezes mais rápido; entre os dois pontos medidos do libaom, 2,56 MB com SSIM 0,9793 e 4,14 MB com 0,9813, a qualidade do SVT pediria uns 3,2 MB, quase o mesmo tamanho); o libaom com o padrão do ffmpeg passou de 10 minutos pra 2 s de vídeo; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SVT-AV1 usou 1.028 MB de RAM contra 490 MB do libaom; com jogo aberto, prefira preset 10 ou deixe pra depois. Pra gravar jogo e pra arquivar gravações, os itens de VA-API e o não do AV1 continuam valendo.
+
+#### 889. Vídeo de trabalho escolar exportado em 720p
+**Categoria:** armazenamento · **Componente:** ffmpeg, Kdenlive e Shotcut · **Esforço:** baixo · **Risco:** baixo
+
+Vídeos de apresentação, relatório e tutorial da escola que vão pro Classroom, WhatsApp ou YouTube podem ser exportados em 1280x720 (no ffmpeg, -vf scale=1280:720) em vez de 1080p.
+
+**Ganho:** 20 s de vídeo em x264 medium crf 23: 5.430 ms, 3,5 MB e 355 MB de RAM em 720p contra 9.998 ms, 13,7 MB e 614 MB em 1080p (46% menos tempo, 75% menos disco); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com texto pequeno na tela (código, esquema elétrico) o 1080p pode ser necessário pra ler. O WhatsApp já reduz o vídeo de qualquer jeito.
+
+#### 890. CRF numa passada no lugar de duas passadas com bitrate
+**Categoria:** desempenho · **Componente:** ffmpeg (x264) · **Esforço:** baixo · **Risco:** baixo
+
+Ao exportar vídeo pra guardar ou publicar, usar -crf (23 no x264) numa passada só, deixando as duas passadas com -b:v só pra quando o arquivo precisa caber num tamanho exato.
+
+**Ganho:** 20 s de 1080p em x264 medium: 10.114 ms com CRF 23 contra 14.630 ms em duas passadas no mesmo bitrate (31% menos tempo), com o mesmo tamanho (13,55 contra 13,62 MB) e SSIM um pouco melhor (0,9943 contra 0,9938); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com CRF o tamanho final varia com o conteúdo; se o site limita o arquivo (ex.: 25 MB), aí duas passadas acertam melhor.
+
+#### 891. Juntar clipes e trocar de contêiner sem recodificar
+**Categoria:** desempenho · **Componente:** ffmpeg (concat e remux) · **Esforço:** baixo · **Risco:** baixo
+
+Pra juntar trechos gravados com as mesmas configurações, usar ffmpeg -f concat -safe 0 -i lista.txt -c copy saida.mp4; pra passar MKV pra MP4 ou tirar só o áudio, usar -c copy ou -vn -c:a copy, sem recodificar.
+
+**Ganho:** Juntar 3 trechos de 1080p: 165 ms contra 9.406 ms recodificando em x264 medium (57 vezes); MKV pra MP4: 92 ms contra 9.493 ms; extrair o áudio: 65 ms contra 170 ms convertendo pra MP3; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os trechos precisam ter o mesmo codec, resolução e taxa de quadros; com gravações diferentes, só recodificando. Complementa o item de cortar clipes sem recodificar.
+
+#### 892. Extrair quadros de prévia só dos keyframes
+**Categoria:** desempenho · **Componente:** ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Pra tirar imagens de um vídeo (folha de contato, escolher capa, conferir gravação longa), usar ffmpeg -skip_frame nokey -i video.mp4 -fps_mode vfr q%03d.jpg em vez de -vf fps=1/2.
+
+**Ganho:** 20 s de 1080p: 314 ms contra 1.315 ms com o filtro fps (4,2 vezes), porque só os keyframes são decodificados; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O intervalo entre imagens fica o dos keyframes (uns 2 s em vídeo de celular, até 10 s em gravação de tela), não um valor exato. Pra um instante exato, use -ss antes do -i (item já na lista).
+
+#### 893. VP9 com -cpu-used 4 e -row-mt 1
+**Categoria:** desempenho · **Componente:** ffmpeg (libvpx-vp9) · **Esforço:** baixo · **Risco:** baixo
+
+Quando precisar de WebM em VP9 (site, Discord, navegador antigo sem AV1), passar -deadline good -cpu-used 4 -row-mt 1 junto do -crf.
+
+**Ganho:** 6 s de 1080p em crf 33: 9.244 ms contra 34.438 ms no padrão do ffmpeg (3,7 vezes), com arquivo 7% maior e SSIM quase igual (0,9805 contra 0,9811); sem -row-mt deu 12.485 ms; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra arquivo menor no mesmo tempo, o SVT-AV1 costuma compensar mais, se o destino aceitar AV1.
+
+#### 894. Proxies de edição no Kdenlive ou no Shotcut
+**Categoria:** desktop · **Componente:** Kdenlive e Shotcut · **Esforço:** baixo · **Risco:** baixo
+
+Ligar os proxies (Kdenlive: Configurar projeto, Proxy; Shotcut: Configurações, Proxy) pra editar em cópias de 540p só com quadros-chave, deixando o vídeo original só pra exportação final.
+
+**Ganho:** 20 s de 1080p: 20 buscas na linha do tempo em 1.184 ms contra 3.331 ms no original (2,8 vezes) e decodificação em uma thread 3,0 vezes mais rápida (1.242 contra 3.665 ms), com 64 contra 107 MB de RAM; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Gerar o proxy leva um tempo no começo (aqui 2.951 ms pra 20 s de vídeo, mediana de 3) e ocupa disco (7,8 MB aqui). Com a decodificação da RX 580 ligada e vídeo curto, pode nem ser preciso.
+
+#### 895. Reduzir a resolução antes dos filtros pesados no ffmpeg
+**Categoria:** desempenho · **Componente:** ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Quando o vídeo vai sair menor que o original, pôr o scale no começo da cadeia (-vf scale=1280:720,hqdn3d,unsharp) e não no fim, pra os filtros de ruído e nitidez trabalharem em menos pixels.
+
+**Ganho:** 6 s de 1080p pra 720p com hqdn3d e unsharp: 2.358 ms com a escala antes contra 3.640 ms com ela no fim (35% menos tempo), contando a codificação; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quanto mais pesado o filtro (nlmeans, estabilização), maior o ganho. Filtro que precisa do detalhe da resolução cheia (remoção de ruído muito fino, deinterlace) deve continuar antes da escala.
+
+#### 896. Mexer só no áudio do vídeo com -c:v copy
+**Categoria:** desempenho · **Componente:** ffmpeg · **Esforço:** baixo · **Risco:** baixo
+
+Pra aumentar o volume, normalizar ou trocar o áudio de um vídeo, copiar a imagem com -c:v copy e recodificar só o áudio (-af volume=2 -c:a aac), em vez de deixar o ffmpeg recodificar tudo.
+
+**Ganho:** 20 s de 1080p: 416 ms e 57 MB de RAM contra 9.920 ms e 614 MB recodificando o vídeo junto (24 vezes mais rápido) e sem perder qualidade na imagem; mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale quando a imagem não muda; se também vai cortar, juntar com o item de cortar sem recodificar.
+
+#### 897. Uma chamada do ffmpeg com várias saídas
+**Categoria:** desempenho · **Componente:** ffmpeg · **Esforço:** médio · **Risco:** baixo
+
+Quando o mesmo vídeo vai virar várias coisas (1080p, 720p, miniaturas), fazer tudo numa chamada só com -filter_complex split e vários -map, pra decodificar a fonte uma vez.
+
+**Ganho:** 6 s de 1080p virando 1080p, 720p e 6 miniaturas: 2.067 ms numa chamada contra 2.909 ms em três chamadas (29% menos tempo); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O pico de RAM sobe (538 contra 398 MB) porque os codificadores rodam juntos; com jogo aberto, melhor uma saída por vez. O ganho cresce com fonte cara de decodificar (HEVC, AV1, 4K).
+
+### Ganhos pequenos (898 em diante)
+
+#### 898. PostgreSQL ligado só na hora de usar
+**Categoria:** memória · **Componente:** serviço postgresql do runit · **Esforço:** baixo · **Risco:** baixo
+
+Não ativar o serviço do PostgreSQL no boot (sem link em /var/service) e subir com sv start ou pg_ctl só quando for estudar ou testar o projeto.
+
+**Ganho:** O PostgreSQL sobe até aceitar conexão em 337 ms e, parado sem uso, ocupa 29 MB de PSS e 69 MB de RSS, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se algum app do dia a dia depende do banco, deixar ligado. O ganho é RAM e menos processo acordando, não velocidade.
+
+#### 899. Socket Unix no lugar de TCP pro Valkey local
+**Categoria:** desempenho · **Componente:** Valkey (valkey.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Ligar unixsocket /run/valkey/valkey.sock com unixsocketperm 770 e apontar os apps locais pro socket, deixando o TCP só em 127.0.0.1.
+
+**Ganho:** valkey-benchmark com 20 clientes: 151.286 contra 112.740 GET por segundo (34% mais) e 143.954 contra 111.276 SET (29% mais), mediana de 3; num cliente Python um por um a diferença caiu pra 2% (559 contra 570 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho real só em cliente rápido (C, Go, Rust) ou com muita requisição; app em Python é limitado pelo próprio cliente. No PostgreSQL o socket ganhou só 9%.
+
+#### 900. access_log off no nginx de casa
+**Categoria:** desempenho · **Componente:** nginx · **Esforço:** baixo · **Risco:** baixo
+
+No nginx usado em desenvolvimento ou só na rede de casa, pôr access_log off (ou log só de erros).
+
+**Ganho:** index.html com 4 workers, intercalado: 170.345 contra 151.335 requisições por segundo com log, 13% mais, mediana de 5, e nenhuma linha gravada no disco.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem log não dá pra ver quem acessou; manter ligado se o servidor ficar exposto.
+
+## 901 a 1000: eletrônica e embarcados, Wine e emuladores, terminal e navegador, rede de casa, shell e disco
+
+#### 901. F() nos textos do Serial.print no Arduino
+**Categoria:** memória · **Componente:** sketches Arduino AVR (Uno, Nano) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr todo texto fixo dos Serial.print e Serial.println dentro de F("..."), e as tabelas fixas com PROGMEM, pra eles ficarem só na flash e não serem copiados pra RAM na partida.
+
+**Ganho:** Sketch com 16 mensagens de menu e erro: variáveis globais caíram de 834 para 188 bytes de RAM (77% menos, de 40% para 9% dos 2 KB do Uno), com 24 bytes a mais de flash; tamanho do arduino-builder, determinístico.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra texto constante; texto montado em tempo de execução continua na RAM. No ESP32 a constante já fica na flash e o F() não muda nada.
+
+#### 902. Escrever direto no registrador no laço apertado, não com digitalWrite
+**Categoria:** desempenho · **Componente:** firmware Arduino AVR · **Esforço:** baixo · **Risco:** baixo
+
+Nos laços que mexem em pino muitas vezes (multiplexar display de 7 segmentos, gerar pulso, ler teclado matricial), usar PORTB, PORTD e PIND direto, ou digitalWriteFast, no lugar de digitalWrite e digitalRead.
+
+**Ganho:** 40 mil escritas em pino no simavr a 16 MHz: 158.408 us com digitalWrite contra 13.828 us com PORTB (11,5 vezes mais rápido), e o sketch ficou com 1.904 contra 2.228 bytes de flash.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O código fica preso ao chip (o pino 13 é o bit 5 do PORTB no Uno, mas não no Mega), então deixar o mapeamento num #define. Fora do laço apertado o digitalWrite basta.
+
+#### 903. Serial.print em partes no lugar de String no Arduino
+**Categoria:** memória · **Componente:** sketches Arduino AVR · **Esforço:** baixo · **Risco:** baixo
+
+Mandar a linha pela serial em vários Serial.print (com F() nos textos) no lugar de montar um String com +=, e usar char[] com snprintf quando precisar da linha inteira.
+
+**Ganho:** Sketch que manda 200 linhas de leitura: 2.274 contra 3.958 bytes de flash (42% menos) e 192 contra 218 bytes de RAM global; o tempo foi o mesmo (336.920 contra 336.516 us), porque quem segura é a serial.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Além da flash, o String usa o heap, que fragmenta no Uno com 2 KB e pode travar o sketch depois de horas ligado; no teste curto o heap voltou ao normal, então esse efeito não foi medido aqui.
+
+#### 904. Ponto fixo no lugar de float com printf no firmware
+**Categoria:** memória · **Componente:** firmware AVR e Cortex-M (avr-libc, newlib-nano) · **Esforço:** médio · **Risco:** baixo
+
+Fazer as contas de sensor em inteiro com escala (centésimos de grau, milivolts) e imprimir com %d.%02d, sem float e sem a biblioteca de printf com ponto flutuante.
+
+**Ganho:** Firmware de teste no ATmega328P: 2.958 contra 4.910 bytes de flash (40% menos). No Cortex-M0+ com newlib-nano: 5.676 contra 30.400 bytes com _printf_float (5,4 vezes menor). Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho é de flash, não de velocidade: formatar mil temperaturas levou 3,19 milhões de ciclos em ponto fixo contra 2,42 milhões com float, por causa das divisões de 32 bits. Trocar só printf_flt por dtostrf quase não muda (4.882 contra 4.910 bytes).
+
+#### 905. analogRead mais rápido com prescaler 16 quando 8 bits bastam
+**Categoria:** desempenho · **Componente:** firmware Arduino AVR (ADC) · **Esforço:** baixo · **Risco:** médio
+
+No setup, baixar o prescaler do ADC de 128 para 16 (ADCSRA = (ADCSRA & ~7) | 4) quando o projeto precisa de muitas leituras por segundo e não da precisão total de 10 bits.
+
+**Ganho:** Mil leituras no simavr a 16 MHz: 14.852 us com prescaler 16 contra 106.000 us com o padrão (7,1 vezes mais rápido, de cerca de 106 para 15 us por leitura).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O datasheet do ATmega328P pede clock do ADC entre 50 e 200 kHz pra precisão total; a 1 MHz se perde uns 2 bits. O simavr imita o tempo da conversão, não o ruído, então a perda de precisão não foi medida aqui. Prescaler 32 ou 64 é meio-termo.
+
+#### 906. Serial a 115200 baud, não 9600, no sketch que imprime muito
+**Categoria:** desempenho · **Componente:** firmware Arduino e monitor serial · **Esforço:** baixo · **Risco:** baixo
+
+Abrir a serial com Serial.begin(115200) (e o monitor na mesma velocidade) em vez dos 9600 dos exemplos, porque o Serial.print fica esperando o buffer de 64 bytes esvaziar.
+
+**Ganho:** 200 linhas de leitura no simavr a 16 MHz: 336.920 us a 115200 contra 4.116.620 us a 9600 (12,2 vezes menos tempo travado no print).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com fio longo ou conversor USB serial ruim, 115200 pode dar erro; 57600 já ganha 6 vezes. No ESP32 dá pra subir mais (921600).
+
+#### 907. newlib-nano no firmware de STM32 e RP2040
+**Categoria:** compilador · **Componente:** arm-none-eabi-gcc (STM32, RP2040, Cortex-M) · **Esforço:** baixo · **Risco:** baixo
+
+Ligar o firmware Cortex-M com --specs=nano.specs (newlib-nano) junto de -Os e gc-sections, e só acrescentar -u _printf_float se precisar mesmo imprimir float.
+
+**Ganho:** Firmware de teste com snprintf no Cortex-M0+: 5.676 contra 35.580 bytes de flash com a newlib cheia (6,3 vezes menor) e 596 contra 2.536 bytes de RAM estática. Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SDK do RP2040 e o STM32CubeIDE já costumam ligar o nano; vale conferir nos projetos com Makefile próprio. O malloc do nano é mais simples, o que não pesa em firmware pequeno.
+
+#### 908. Pré-compilar os módulos MicroPython com mpy-cross
+**Categoria:** memória · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** baixo · **Risco:** baixo
+
+Mandar pra placa os módulos grandes já compilados em .mpy (mpy-cross da mesma versão do firmware), deixando em .py só o main.py pequeno.
+
+**Ganho:** Módulo de 35,3 KB: import em 338 us contra 5.835 us do .py (17 vezes) e precisou de 86 KB de heap contra 264 KB pra carregar (3,1 vezes menos); arquivo de 18,6 KB. Port unix, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RAM que o módulo ocupa depois de carregado é a mesma; o ganho é não compilar na placa, onde o pico de RAM do compilador dá MemoryError. O .mpy tem que bater com a versão do firmware. Na placa o tempo absoluto é bem maior que no PC.
+
+#### 909. @micropython.viper nos laços de bit e byte
+**Categoria:** desempenho · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** médio · **Risco:** baixo
+
+Marcar com @micropython.viper (ou @micropython.native, que muda menos o código) as funções de laço apertado como CRC, checksum, conversão de buffer e leitura de bits.
+
+**Ganho:** CRC8 de 4 KB no port unix: 166 us com viper contra 2.078 us em Python normal (12,5 vezes); com native 1.062 us (2 vezes). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O viper usa tipos de máquina (estoura como em C) e pede ptr8 e int(); não aceita tudo do Python. Gera código maior na RAM, então usar só nas funções quentes.
+
+#### 910. Buffer pré-alocado no MicroPython, sem concatenar bytes
+**Categoria:** desempenho · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** baixo · **Risco:** baixo
+
+Montar quadros de comunicação e leituras de sensor num bytearray criado uma vez (e usar readinto e memoryview), em vez de concatenar bytes a cada volta.
+
+**Ganho:** Montar 3 mil quadros de 32 bytes: 4.995 us com bytearray pré-alocado contra 23.766 us concatenando (4,8 vezes); com heap de 16 KB, 4.236 contra 25.191 us (5,9 vezes). Port unix, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na placa, com pouco heap, a concatenação ainda dispara o coletor de lixo no meio do laço e causa pausas; o bytearray evita isso.
+
+#### 911. Taxa de amostragem certa no analisador lógico
+**Categoria:** ferramentas · **Componente:** sigrok-cli e PulseView com analisador fx2lafw · **Esforço:** baixo · **Risco:** baixo
+
+Capturar a umas 8 a 10 vezes a velocidade do sinal (1 MHz pra UART de 115200, 2 a 4 MHz pra I2C de 400 kHz), não no máximo de 24 MHz, e no sigrok-cli pedir só a anotação que interessa (-A uart=rx-data).
+
+**Ganho:** 24 mil bytes de UART a 115200: decodificar levou 1.450 ms a 1 MHz contra 1.911 ms a 24 MHz (24% menos), o arquivo .sr ficou com 38 contra 224 KB (5,9 vezes) e são 24 vezes menos amostras na memória. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra medir tempo de borda ou glitch, aí sim amostrar alto. Pedir só rx-data tirou mais 13% (1.342 contra 1.537 ms). Captura gerada por script, sem ruído; captura real comprime menos e a diferença de arquivo cresce.
+
+#### 912. Ondas em FST no lugar de VCD
+**Categoria:** armazenamento · **Componente:** Icarus Verilog (vvp) e GTKWave · **Esforço:** baixo · **Risco:** baixo
+
+Rodar a simulação com vvp -fst (ou converter com vcd2fst) e abrir o .fst no GTKWave.
+
+**Ganho:** 16 LFSRs por 200 mil ciclos: arquivo de 8,1 contra 79,0 MB (9,8 vezes menor), simulação 7% mais rápida (3.060 contra 3.274 ms) e o GTKWave abriu em 0,23 contra 1,07 s (4,7 vezes) com 108 contra 122 MB. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O escritor de FST do vvp usou 97 contra 12 MB de RAM durante a simulação. Alguns scripts de correção automática leem só VCD; nesse caso converter com fst2vcd na hora.
+
+#### 913. $dumpvars só do nível que interessa
+**Categoria:** desempenho · **Componente:** Icarus Verilog (testbench) · **Esforço:** baixo · **Risco:** baixo
+
+No testbench, chamar $dumpvars com profundidade e módulo (por exemplo $dumpvars(1, tb.dut)) em vez de $dumpvars(0, tb), e ligar o dump completo só quando for depurar.
+
+**Ganho:** 16 LFSRs por 200 mil ciclos: 2.018 contra 3.274 ms (38% menos) e onda de 14,4 contra 79,0 MB (5,5 vezes menor). Sem dump nenhum, 1.444 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se o erro estiver num submódulo, aumentar o nível só dele. Junta bem com o FST.
+
+#### 914. GHDL com backend LLVM pra simulação VHDL longa
+**Categoria:** desempenho · **Componente:** GHDL (VHDL) · **Esforço:** médio · **Risco:** baixo
+
+Instalar o GHDL com backend LLVM (ou GCC) e compilar com ghdl -a -O2 e ghdl -e -O2 pras simulações longas, deixando o mcode pra teste rápido.
+
+**Ganho:** Banco de 16 LFSRs por 500 mil ciclos: 2.232 ms com LLVM -O2 contra 4.943 ms com mcode (2,2 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compilar custa 123 ms e 65 MB contra 4 ms do mcode, então em simulação de poucos segundos o mcode empata. No Ubuntu o ghdl-llvm procurou libLLVM-18.so.18.1 com nome errado; conferir o pacote do Void antes de pôr na lista.
+
+#### 915. ngspice gravando o resultado em binário
+**Categoria:** desempenho · **Componente:** ngspice (modo batch) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts do ngspice, deixar set filetype=binary (o padrão) e não trocar pra ascii, e ler o .raw com um leitor binário (PyLTSpice, spicelib ou o próprio ngspice).
+
+**Ganho:** Escada RC de 200 estágios, 2 ms de transiente: 715 contra 1.449 ms com saída ASCII (2 vezes) e arquivo de 32,9 contra 94,7 MB (2,9 vezes menor). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** ASCII só pra abrir num editor de texto, e aí com .save de poucos nós.
+
+#### 916. .save só dos nós que vai olhar no ngspice
+**Categoria:** memória · **Componente:** ngspice (netlist) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr na netlist um .save com os nós e correntes que vão pro gráfico, em vez de deixar o ngspice guardar todos os vetores.
+
+**Ganho:** Escada RC de 200 estágios: RAM de 13,9 contra 107,8 MB (7,8 vezes menos), 462 contra 715 ms (35% menos) e arquivo de 0,49 contra 32,9 MB. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Nó que não está no .save não pode ser plotado depois sem rodar de novo. Em circuito pequeno o ganho some.
+
+#### 917. Não forçar passo máximo minúsculo no .tran
+**Categoria:** desempenho · **Componente:** ngspice (netlist) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o ngspice escolher o passo (só .tran tstep tstop) e pôr passo máximo só quando a forma de onda sair serrilhada, e mesmo assim na ordem de 1/100 do menor tempo de subida.
+
+**Ganho:** Escada RC de 200 estágios, 2 ms: 715 ms e 108 MB com passo livre contra 6.686 ms, 945 MB de RAM e 325 MB de arquivo com passo máximo de 0,01 us (9,4 vezes mais lento). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra PWM rápido ou chaveamento pode precisar de passo máximo; usar o maior que ainda dá curva certa e conferir com um passo menor uma vez.
+
+#### 918. Ler a serial em bloco no pyserial, nunca byte a byte nem com readline
+**Categoria:** desempenho · **Componente:** scripts Python com pyserial (plotter, logger) · **Esforço:** baixo · **Risco:** baixo
+
+Ler com ser.read(ser.in_waiting or 1) ou ser.read(4096) e separar as linhas com split(b"\n") no próprio script, em vez de ser.read(1) ou ser.readline() num laço.
+
+**Ganho:** 2 MB por uma porta serial virtual, CPU do leitor: 22 ms em bloco (12 ms com read(4096)) contra 8.890 ms byte a byte e 11.738 ms com readline, umas 400 vezes menos. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O readline do pyserial lê um byte por vez por dentro. A 115200 baud o laço byte a byte gasta uns 5% de um núcleo; a 921600, perto de 40%, e começa a perder dado.
+
+#### 919. numpy.frombuffer pra decodificar quadros binários do sensor
+**Categoria:** desempenho · **Componente:** scripts Python de aquisição · **Esforço:** baixo · **Risco:** baixo
+
+Quando o microcontrolador manda quadros binários de tamanho fixo, juntar os bytes e decodificar tudo de uma vez com numpy.frombuffer e um dtype estruturado, em vez de struct.unpack quadro a quadro.
+
+**Ganho:** 200 mil quadros de 11 bytes: 0,1 ms com frombuffer contra 31,7 ms com unpack_from em laço (cerca de 300 vezes) e 12,5 ms com struct.iter_unpack. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa sincronizar no cabeçalho antes (achar o primeiro 0xA5) e o dtype tem que bater com a ordem de bytes do micro (little-endian no AVR, ESP32 e ARM).
+
+#### 920. oaconvolve pra filtro FIR com muitos coeficientes
+**Categoria:** desempenho · **Componente:** scripts Python de sinais (scipy.signal) · **Esforço:** baixo · **Risco:** baixo
+
+Pra aplicar FIR de mais de uns 150 coeficientes num sinal longo, usar scipy.signal.oaconvolve (ou fftconvolve) em vez de lfilter ou np.convolve.
+
+**Ganho:** FIR de 1.025 coeficientes em 2 milhões de amostras: 63 ms com oaconvolve contra 159 ms com lfilter (2,5 vezes) e 181 ms com np.convolve, erro máximo de 1,2e-15. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 31 coeficientes o lfilter vence (33 contra 48 ms) e com 127 empata (45 contra 42 ms). IIR (Butterworth etc.) continua no lfilter ou sosfilt.
+
+#### 921. resample_poly no lugar de resample pra mudar taxa de amostragem
+**Categoria:** desempenho · **Componente:** scripts Python de sinais (scipy.signal) · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter taxa de amostragem (48 kHz para 44,1 kHz, ou reduzir dado de sensor), usar scipy.signal.resample_poly(x, up, down) em vez de signal.resample, que faz pela FFT.
+
+**Ganho:** 1 milhão de amostras de 48 para 44,1 kHz: 13 contra 32 ms (2,5 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O resample pela FFT supõe sinal periódico e borra as pontas; o resample_poly já filtra o aliasing. Com tamanho de sinal primo o resample fica muito mais lento.
+
+#### 922. Gráfico ao vivo da serial com blit no matplotlib
+**Categoria:** desempenho · **Componente:** plotter serial em Python (matplotlib) · **Esforço:** médio · **Risco:** baixo
+
+No plotter da serial feito em matplotlib, usar FuncAnimation(..., blit=True) ou o par copy_from_bbox e blit, com eixos de escala fixa, em vez de redesenhar a figura inteira a cada leitura.
+
+**Ganho:** 4 canais de 500 pontos: 0,98 ms por quadro com blit contra 18,10 ms redesenhando tudo (18 vezes, de 55 para mais de 1.000 quadros por segundo). Mediana de 3 rodadas de 100 quadros.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido no backend Agg, sem janela; na tela o ganho é menor porque entra o compositor. Se a escala do eixo muda sozinha, tem que redesenhar o fundo de vez em quando.
+
+#### 923. wineserver -p nos scripts que chamam o wine várias vezes
+**Categoria:** jogos · **Componente:** Wine (wineserver) · **Esforço:** baixo · **Risco:** baixo
+
+Em scripts que chamam o wine várias vezes seguidas (configurar prefixo, winetricks, instaladores, launcher do Nula), iniciar antes um wineserver -p no prefixo e encerrar no fim com wineserver -k.
+
+**Ganho:** Comando curto (wine cmd /c exit): 171 ms com wineserver -p contra 1.883 ms com o servidor frio (11 vezes) e contra 258 ms quando o servidor padrão ainda está nos 3 s de folga; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o servidor de pé ficam vivos services.exe, explorer.exe, winedevice e outros, uns 150 MB de RSS somados aqui; por isso fechar com wineserver -k ao acabar. Pra só abrir um jogo, não muda nada.
+
+#### 924. Prefixo novo copiado de um modelo pronto, sem wineboot
+**Categoria:** jogos · **Componente:** Wine (prefixo) · **Esforço:** baixo · **Risco:** baixo
+
+Manter um prefixo modelo recém-criado e já configurado (DLLs, registro, fontes) e criar o de cada jogo com cp -a modelo destino, que no Btrfs vira reflink, em vez de deixar o Wine rodar wineboot -i do zero.
+
+**Ganho:** Prefixo de 690 MB: cópia em 226 ms contra 9.571 ms do wineboot -i com cache quente (42 vezes) e 25 s na primeira vez; mediana de 5 e de 3. O prefixo copiado abriu o cmd normalmente.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Depois de atualizar o Wine, o modelo também precisa de wineboot -u. Aqui a cópia foi em ext4 e saiu da cache; no Btrfs o reflink ainda evita os 690 MB a mais de disco. O modelo guardado em tar.zst ocupou 200 MB e voltou em 1.099 ms.
+
+#### 925. Registro do prefixo configurado com um .reg só
+**Categoria:** jogos · **Componente:** Wine (regedit) · **Esforço:** baixo · **Risco:** baixo
+
+Pra aplicar vários ajustes de registro num prefixo (renderer, versão do Windows, chaves do jogo), juntar tudo num arquivo .reg e rodar wine regedit /S arquivo.reg uma vez, em vez de uma chamada wine reg add por valor.
+
+**Ganho:** 20 valores: 1.691 ms com um regedit /S partindo do servidor frio (264 ms com wineserver -p) contra 6.900 ms com 20 chamadas wine reg add (4,1 vezes; 26 vezes com o servidor persistente); mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O .reg precisa do cabeçalho REGEDIT4 ou Windows Registry Editor Version 5.00 e das chaves completas. Conferir depois com wine reg query.
+
+#### 926. Um prefixo por grupo de jogos parecidos, não um por jogo
+**Categoria:** armazenamento · **Componente:** Wine (Lutris, Heroic, scripts) · **Esforço:** baixo · **Risco:** médio
+
+Fora da Steam, colocar no mesmo prefixo jogos que pedem a mesma configuração (por exemplo, jogos DX9 antigos sem .NET, ou os jogos de um mesmo launcher) e criar prefixo próprio só pra jogo que precisa de DLL, .NET ou registro diferente.
+
+**Ganho:** Cada prefixo novo do Wine 9 de 64 bits ocupou 690 MB e 843 arquivos; com ele aberto, os processos de sistema do Wine somaram uns 150 MB de RSS. Dez jogos em dez prefixos dão cerca de 6,9 GB, contra 690 MB num prefixo só.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Um prefixo quebrado por um instalador afeta o grupo todo; fazer snapshot do Btrfs antes de instalar coisa nova. Launcher e jogo no mesmo prefixo também evitam dois conjuntos de processos do Wine abertos. A Steam não deixa juntar prefixos; ali vale o item da deduplicação.
+
+#### 927. Deduplicar os prefixos do Proton com bees ou duperemove
+**Categoria:** armazenamento · **Componente:** Btrfs (bees ou duperemove) · **Esforço:** médio · **Risco:** baixo
+
+Rodar duperemove -dr de vez em quando (ou deixar o bees ligado) em steamapps/compatdata e nas pastas de prefixos do Lutris e do Heroic, pra que os arquivos iguais dos prefixos dividam os mesmos blocos no Btrfs.
+
+**Ganho:** Dois prefixos criados separadamente: 719 de 721 MB idênticos byte a byte (99,6%); deduplicados, cada prefixo a mais custaria uns 2 MB em vez de cerca de 690 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A deduplicação em si não foi medida aqui (máquina em ext4); o número é o potencial. O duperemove gasta CPU e disco enquanto roda, então agendar com o PC parado. Prefixos do Proton têm a parte de 32 bits e são maiores que estes. Diferente do item de copiar com cp: aqui os prefixos já nasceram separados.
+
+#### 928. Prefixos atualizados em lote logo depois de atualizar o Wine
+**Categoria:** jogos · **Componente:** Wine (wineboot -u) + hook do xbps · **Esforço:** médio · **Risco:** baixo
+
+Num hook do xbps (ou no nula-gamer), quando o pacote wine mudar, rodar wineboot -u em cada prefixo em segundo plano e com nice, pra essa atualização não acontecer na hora de abrir o jogo.
+
+**Ganho:** Primeira abertura com o prefixo desatualizado: 6.777 ms contra 2.938 ms com ele em dia (3,8 s a mais por prefixo, 2,3 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois números incluem os 3 s em que o wineserver fica vivo depois do comando. Vale pro Wine do sistema (Lutris, Heroic, scripts); o Proton da Steam cuida do próprio prefixo. Rodar um prefixo por vez pra não pesar o disco.
+
+#### 929. Só uma ou duas versões do Wine e do Proton instaladas
+**Categoria:** armazenamento · **Componente:** runners do Wine e Proton · **Esforço:** baixo · **Risco:** baixo
+
+Nos gerenciadores (Lutris, Heroic, protonup-rs), manter o Wine do sistema e um Proton-GE em uso e apagar as versões antigas que nenhum jogo usa mais.
+
+**Ganho:** O Wine 9 só de 64 bits ocupa 650 MB instalado aqui (639 MB de bibliotecas mais 11 MB de dados); cada versão esquecida custa isso, e versões diferentes não se deduplicam porque os arquivos mudam.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com a parte de 32 bits o tamanho cresce (não medido). Antes de apagar, conferir quais jogos apontam pra versão no gerenciador.
+
+#### 930. Jogos de CD e DVD em CHD (chdman)
+**Categoria:** armazenamento · **Componente:** chdman (mame-tools) · **Esforço:** baixo · **Risco:** baixo
+
+Converter as imagens de jogos de CD (PS1, Saturn, Sega CD, PC Engine CD, Dreamcast) com chdman createcd e as de DVD (PS2, PSP) com chdman createdvd; DuckStation, PCSX2, Flycast e os núcleos do RetroArch leem o .chd direto.
+
+**Ganho:** CD sintético de 345 MB: 144 MB em CHD contra 148 MB em zip -9 e 345 MB solto (58% menos), jogando sem extrair; faixa de áudio sintética de 52,9 MB: 28,0 MB em CHD (FLAC) contra 47,6 MB em zip -9 e 42,1 MB em 7z; DVD sintético de 232 MB: 82,2 MB com createdvd contra 87,2 MB com createcd.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O 7z -mx9 compactou mais o CD (115 MB), mas emulador não lê 7z direto. As imagens foram montadas aqui com DLLs, dado aleatório, texto e zeros; jogo real com muito vídeo FMV comprime menos. DVD de PS2 vai sempre com createdvd.
+
+#### 931. CHD com zstd pra carregar mais rápido
+**Categoria:** jogos · **Componente:** chdman 0.255 ou mais novo · **Esforço:** baixo · **Risco:** médio
+
+Ao criar os CHD, usar chdman createcd -c cdzs,cdfl pros CDs e chdman createdvd -c zstd pros DVDs, trocando o LZMA padrão por zstd, que descompacta bem mais rápido.
+
+**Ganho:** Extrair o CD de 345 MB: 1,9 s contra 5,2 s do CHD padrão (2,8 vezes) com arquivo 2,6% maior (147,9 contra 144,2 MB); DVD de 232 MB: 1,17 s contra 3,6 s (3,1 vezes) com 84,3 contra 82,2 MB; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O emulador precisa de libchdr com zstd (versões recentes de DuckStation, PCSX2 e dos núcleos do RetroArch); testar um jogo antes de converter a coleção. A diferença aparece no carregamento e nas leituras do disco, não no FPS. Criar com zstd também foi mais rápido no DVD (11 contra 17 s).
+
+#### 932. Versões parecidas de um jogo num 7z sólido pra guardar
+**Categoria:** armazenamento · **Componente:** 7-Zip · **Esforço:** baixo · **Risco:** baixo
+
+Pra arquivar ROMs com várias versões (regiões, revisões, traduções, hacks) ou pacotes de dados parecidos, juntar as variantes de cada jogo num 7z -mx9 sólido, em vez de um zip por arquivo.
+
+**Ganho:** freedoom1.wad e freedoom2.wad (57,6 MB com muito conteúdo em comum): 10,7 MB no 7z sólido contra 21,2 MB em dois zip -9 (49% menos), 14,9 MB em dois 7z separados e 12,6 MB em tar.zst -19 --long.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** É pra guardar. Tirar uma variante do 7z sólido levou 0,64 s contra 0,19 s do unzip, e o RetroArch abre 7z mais devagar; pra jogar, deixar as ROMs soltas ou em zip.
+
+#### 933. DOSBox com cycles fixo ou auto, nunca max
+**Categoria:** energia · **Componente:** DOSBox (dosbox.conf) · **Esforço:** baixo · **Risco:** baixo
+
+No dosbox.conf de cada jogo, usar cycles=auto ou cycles=fixed N com o valor que o jogo precisa, e não cycles=max; pra jogo de modo protegido que pede max, pôr um teto, como cycles=max limit 50000.
+
+**Ganho:** DOSBox 0.74 parado no prompt por 10 s: 1,57 s de CPU com cycles=auto e 1,63 s com fixed 3000 contra 8,21 s com max (82% de um núcleo, 5 vezes mais); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Jogo de 486 ou Pentium precisa de mais ciclos; o certo é achar o fixed que ele pede, não deixar no max. dosbox-staging e DOSBox-X têm opções parecidas.
+
+#### 934. DOSBox com core=dynamic nos jogos que pedem muitos ciclos
+**Categoria:** desempenho · **Componente:** DOSBox (dosbox.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Nos jogos configurados com muitos ciclos (dezenas de milhares), usar core=dynamic, o recompilador, em vez de core=normal, o interpretador.
+
+**Ganho:** Com cycles=fixed 50000, no prompt por 10 s: 2,08 s de CPU com core=dynamic contra 3,96 s com core=normal (47% menos); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O padrão core=auto já troca pra dynamic no modo protegido; o ganho é pra quem fixou core=normal ou pra jogo de modo real com muitos ciclos. Alguns jogos que modificam o próprio código pedem normal. O dynamic usou uns 18 MB a mais de RAM.
+
+#### 935. Escala e filtros de imagem na GPU, não por software nos emuladores
+**Categoria:** energia · **Componente:** DOSBox e RetroArch · **Esforço:** baixo · **Risco:** baixo
+
+No DOSBox, usar scaler=none com saída OpenGL (ou o glshader do dosbox-staging) e no RetroArch usar shader em vez de video_filter, deixando o aumento e o efeito por conta da GPU.
+
+**Ganho:** DOSBox com programa de teste que redesenha a tela 320x200 a cada quadro: 2,03 s de CPU em 10 s com scaler=none contra 5,57 s com normal3x e 6,55 s com hq3x (3,2 vezes); RetroArch em tempo real por 15 s: snes9x 3,79 s sem filtro contra 4,92 s com o filtro 2xBR (30% a mais) e gambatte 1,73 contra 2,36 s com Dot_Matrix_3x; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num Xvfb sem GPU com saída por superfície, então parte da diferença é copiar uma janela maior. Na RX 580 um shader equivalente quase não pesa na CPU. Combina com o item de escala inteira.
+
+#### 936. SNES no snes9x, bsnes só quando o jogo pede
+**Categoria:** energia · **Componente:** RetroArch (núcleo de SNES) · **Esforço:** baixo · **Risco:** baixo
+
+Usar o núcleo snes9x (ou o bsnes-mercury performance) como padrão do SNES no RetroArch e deixar o bsnes accuracy só pros poucos jogos que dão problema, com override por jogo.
+
+**Ganho:** Em tempo real por 15 s: snes9x com 3,94 s de CPU (26% de um núcleo) e 163 MB contra 11,83 s (79%) e 237 MB do bsnes-mercury accuracy, 3 vezes menos CPU; sem limite de quadros, 3.000 quadros em 3,9 s contra 26,2 s (6,6 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** ROM de teste mínima feita aqui (laço com vídeo ligado); jogo real com chip extra pesa mais. O 4600G roda qualquer um a 60 quadros, então o ganho é energia, calor e folga pra run-ahead. O bsnes-mercury performance ficou perto do snes9x (4,30 s).
+
+#### 937. Stockfish compilado com ARCH=x86-64-avx2
+**Categoria:** jogos · **Componente:** Stockfish · **Esforço:** baixo · **Risco:** baixo
+
+Compilar o Stockfish com make profile-build ARCH=x86-64-avx2 (ou mudar o ARCH no template do pacote), em vez de usar o binário genérico x86-64.
+
+**Ganho:** bench 16 1 13: 1.551.199 nós por segundo contra 1.206.889 do pacote do Ubuntu, compilado pra x86-64 genérico (29% mais rápido); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O 4600G (Zen 2) tem AVX2, mas executa pdep e pext devagar, então usar x86-64-avx2 e não x86-64-bmi2. Pra quem só joga contra a engine o ganho em força é pequeno; vale pra análise.
+
+#### 938. Stockfish com Threads igual aos núcleos livres
+**Categoria:** jogos · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Na GUI de xadrez (Cute Chess, En Croissant, Arena, Nibbler), subir a opção Threads do Stockfish pro número de núcleos livres, porque o padrão UCI é 1 thread, e deixar o THP em madvise pra ele usar páginas grandes na tabela.
+
+**Ganho:** bench 64 MB, profundidade 16: 7.376.624 nós por segundo com 4 threads contra 1.779.263 com 1 (4,1 vezes) e 3.816.769 com 2; com Hash de 1 GB, THP em madvise deu cerca de 7,2 milhões contra 6,4 milhões em never (12%); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No 4600G (6 núcleos e 12 threads) começar com 6; as threads de SMT rendem pouco. Mais threads também quer dizer mais CPU e calor enquanto a engine pensa.
+
+#### 939. Ponder desligado quando joga contra o Stockfish
+**Categoria:** energia · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Quando for você jogando contra a engine, desligar a opção Ponder na GUI; com ela ligada a engine continua calculando enquanto você pensa no lance.
+
+**Ganho:** Stockfish com 4 threads: 37,9 s de CPU nos 10 s de espera pelo lance do jogador com ponder contra 0,0 s sem ponder; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ponder deixa a engine um pouco mais forte no mesmo tempo de relógio, o que não faz falta em treino casual. Em partida de engine contra engine a escolha é outra.
+
+#### 940. MultiPV 1 na análise do dia a dia
+**Categoria:** jogos · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Deixar MultiPV em 1 quando só quer o melhor lance e subir pra 3 ou mais só quando quiser comparar alternativas numa posição.
+
+**Ganho:** Posição de meio-jogo, 4 threads, até profundidade 22: 1.262 ms com MultiPV 1 contra 1.949 ms com 3 (1,5 vezes) e 3.548 ms com 5 (2,8 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com MultiPV maior a engine gasta o tempo dividido entre as linhas; na mesma janela de tempo, chega menos fundo na principal. Busca com várias threads varia um pouco de uma rodada pra outra.
+
+#### 941. Histórico do bash compartilhado sem reler o arquivo a cada prompt
+**Categoria:** desempenho · **Componente:** bash (PROMPT_COMMAND) · **Esforço:** baixo · **Risco:** baixo
+
+No bashrc padrão do Nula, usar só 'shopt -s histappend' e PROMPT_COMMAND='history -a', sem o truque 'history -a; history -c; history -r' que apaga e relê o arquivo inteiro a cada prompt; quem quiser puxar o histórico dos outros terminais roda 'history -n' na hora.
+
+**Ganho:** Com 10 mil linhas no histórico, 200 prompts levaram 344,3 ms com o truque de reler (1,7 ms por prompt) contra 8,2 ms só com history -a; com 50 mil linhas foram 1.628 ms (8,1 ms por prompt) contra 15,2 ms, mais de 100 vezes; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo cresce com o tamanho do arquivo, então combina com o item do histórico em poucos milhares de linhas. Quem precisa de histórico igual em todos os terminais na hora pode usar o atuin, que já está na lista.
+
+#### 942. Prompt do git sem estado sujo e sem não rastreados nos repositórios grandes
+**Categoria:** desempenho · **Componente:** prompt do bash (__git_ps1) e do zsh (vcs_info) · **Esforço:** baixo · **Risco:** baixo
+
+No prompt padrão do Nula mostrar só o ramo do git; deixar GIT_PS1_SHOWDIRTYSTATE e GIT_PS1_SHOWUNTRACKEDFILES desligados no bash e check-for-changes desligado no vcs_info do zsh, ou desligar por repositório grande com 'git config bash.showDirtyState false' e 'bash.showUntrackedFiles false'.
+
+**Ganho:** Num repositório de 30 mil arquivos: __git_ps1 com estado sujo, não rastreados, stash e upstream gastou 51,9 ms por prompt contra 28,4 ms só com estado sujo e 5,6 ms só com o ramo (9,3 vezes menos); no zsh o vcs_info com check-for-changes gastou 72,3 ms por prompt contra 8,4 ms só com o ramo; 20 prompts, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em repositório pequeno a diferença some. Quem gosta do asterisco de modificado pode manter ligado e desligar só nos repositórios grandes pelo git config. Restringir o vcs_info a 'enable git' ganhou só 1 ms por prompt.
+
+#### 943. Prompt com os escapes do próprio shell, sem $(comando)
+**Categoria:** desempenho · **Componente:** bash e zsh (PS1/PROMPT) · **Esforço:** baixo · **Risco:** baixo
+
+Escrever o prompt com os escapes do shell (\A, \u, \h, \W no bash; %T, %n, %m, %1~ no zsh) e ler o ramo do git do arquivo .git/HEAD numa função, no lugar de $(date), $(whoami), $(hostname), $(basename $PWD) e 'git branch | grep | cut' a cada prompt.
+
+**Ganho:** Num repositório pequeno, expandir o prompt 100 vezes levou 966,0 ms com as substituições de comando (9,7 ms por prompt) contra 75,6 ms com escapes e a função (0,76 ms por prompt), 12,8 vezes menos; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada $(...) cria um processo, e um pipeline cria vários. Ler .git/HEAD não acha o ramo em worktrees nem em submódulos; aí vale o __git_ps1 só com o ramo, do item anterior.
+
+#### 944. Completions e init das ferramentas guardados em arquivo, sem eval no bashrc
+**Categoria:** desempenho · **Componente:** bashrc e zshrc padrão (pip, npm, uv, gh, zoxide, direnv) · **Esforço:** baixo · **Risco:** baixo
+
+Gerar uma vez a saída de 'pip completion', 'npm completion', 'uv generate-shell-completion', 'gh completion', 'zoxide init' e 'direnv hook' em arquivos (as completions em ~/.local/share/bash-completion/completions, que o bash-completion carrega só quando pede) e regenerar só quando a ferramenta atualizar, no lugar de eval "$(ferramenta ...)" no bashrc.
+
+**Ganho:** Abrir o bash interativo com os seis eval levou 489,4 ms e 58,4 MB de pico contra 27,6 ms lendo as mesmas saídas de arquivo (17,7 vezes menos) e 4,3 ms com rc vazio; sozinhos, pip completion custou 253,8 ms, npm 84,8 ms e uv 38,1 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O arquivo fica velho quando a ferramenta muda de versão; um gatilho do xbps ou um 'make' nos dotfiles resolve. zoxide e direnv sozinhos custam 3 a 5 ms, o grosso vem das ferramentas em Python e Node.
+
+#### 945. macchina no lugar do neofetch ao abrir o terminal
+**Categoria:** desempenho · **Componente:** resumo do sistema no início do shell · **Esforço:** baixo · **Risco:** baixo
+
+Se o usuário quer o resumo do sistema toda vez que abre o terminal, sugerir o macchina (Rust) no lugar do neofetch (script bash parado desde 2020); melhor ainda, rodar só quando pedir.
+
+**Ganho:** neofetch levou 268,0 ms e 32,9 MB contra 29,4 ms e 15,5 MB do macchina 6.4, 9,1 vezes mais rápido; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O fastfetch (C) deve ficar perto do macchina, mas não estava no apt desta máquina pra medir. O mesmo vale pra 'fortune | cowsay' no bashrc: tudo que roda a cada terminal novo soma na abertura.
+
+#### 946. fish: funções em arquivo ou abbr no lugar de alias no config.fish
+**Categoria:** desempenho · **Componente:** fish (config.fish) · **Esforço:** baixo · **Risco:** baixo
+
+Nos dotfiles padrão do fish, trocar as linhas 'alias x=...' do config.fish por abreviações (abbr -a) ou por funções em ~/.config/fish/functions/, que o fish só carrega quando usa.
+
+**Ganho:** Com 60 atalhos, abrir o fish 3.7 levou 34,0 ms com alias contra 9,4 ms com funções em arquivo e 8,1 ms com abbr, 3,6 a 4,2 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No fish o alias vira uma função definida na hora, a cada shell novo. Medido no fish 3.7; o fish 4 da lista também roda o config.fish a cada abertura, então a ideia vale do mesmo jeito.
+
+#### 947. fish: fish_add_path uma vez só, como variável universal
+**Categoria:** desempenho · **Componente:** fish (config.fish) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar 'fish_add_path -U pasta' uma vez no terminal (ou no instalador dos dotfiles) e tirar as chamadas de fish_add_path do config.fish.
+
+**Ganho:** Com 8 pastas no PATH, abrir o fish 3.7 levou 21,6 ms com fish_add_path no config.fish contra 8,6 ms com as pastas gravadas uma vez como universais (2,5 vezes menos); config vazio deu 9,3 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A variável universal fica em ~/.config/fish/fish_variables; pra tirar uma pasta depois é preciso mexer nela (set -e fish_user_paths[n]).
+
+#### 948. Sem command-not-found em Python no shell
+**Categoria:** desempenho · **Componente:** bash e zsh (command_not_found_handle) · **Esforço:** baixo · **Risco:** baixo
+
+Não ligar no Nula um command-not-found que roda Python a cada comando digitado errado; pra achar o pacote de um comando, usar xlocate (xtools) só quando precisar.
+
+**Ganho:** Um comando digitado errado levou 67,0 ms e 21,1 MB com o command-not-found do Ubuntu (Python + banco SQLite) contra 2,5 ms sem o handler, 27 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Também conta em script com comando faltando dentro de laço. O do Ubuntu nem rodou com o Python 3.13 padrão desta máquina (falta apt_pkg) e foi medido com o 3.12, o que mostra como esse tipo de gancho quebra fácil.
+
+#### 949. Python da .venv direto, sem poetry run nem pipenv run
+**Categoria:** desempenho · **Componente:** projetos Python com Poetry ou Pipenv · **Esforço:** baixo · **Risco:** baixo
+
+Nos atalhos, scripts e tarefas do editor, chamar .venv/bin/python (ou ativar a venv uma vez no terminal) no lugar de 'poetry run' e 'pipenv run' a cada execução.
+
+**Ganho:** Rodar um script de uma linha levou 395,5 ms e 67,1 MB com poetry run, 318,1 ms com pipenv run, 43,7 ms com uv run e 13,2 ms chamando .venv/bin/python direto, 30 vezes menos que o poetry; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O poetry run e o pipenv run carregam o programa todo (e resolvem o projeto) só pra achar o Python. Com 'poetry config virtualenvs.in-project true' a .venv fica na pasta do projeto e o caminho é sempre o mesmo.
+
+#### 950. yq em Go no lugar do yq em Python
+**Categoria:** ferramentas · **Componente:** yq (YAML no terminal e em script) · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar e sugerir o yq em Go (mikefarah) no lugar do yq do PyPI, que é um invólucro em Python em volta do jq.
+
+**Ganho:** Ler um campo de um YAML pequeno levou 6,5 ms contra 64,2 ms (9,9 vezes menos) e num YAML de 190 KB com 2 mil serviços 40,6 ms contra 149,5 ms (3,7 vezes); mediana de 7 e de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois aceitam quase a mesma sintaxe de consulta, mas não toda: o do PyPI usa a linguagem do jq inteira e o em Go tem a dele, parecida. Conferir os scripts que já usam yq antes de trocar.
+
+#### 951. ls -U sem cor nas pastas com dezenas de milhares de arquivos
+**Categoria:** desempenho · **Componente:** coreutils ls · **Esforço:** baixo · **Risco:** baixo
+
+Pra listar pasta enorme (cache, fotos, saída de simulação), usar 'ls -U --color=never' (ou 'command ls -U'), que não ordena e não precisa olhar o tipo de cada arquivo pra pintar.
+
+**Ganho:** Numa pasta com 100 mil arquivos, ls com cores do dircolors levou 325,2 ms e 26,5 MB contra 76,4 ms sem cor e 41,1 ms e 12,2 MB com -U sem cor, 7,9 vezes menos; ls -l deu 349,4 ms; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Nas pastas do dia a dia, com centenas de arquivos, a diferença não aparece; vale como atalho (por exemplo 'alias lsu="ls -U --color=never"'), não como padrão.
+
+#### 952. fzf alimentado pelo fd, respeitando o .gitignore
+**Categoria:** ferramentas · **Componente:** fzf (FZF_DEFAULT_COMMAND e FZF_CTRL_T_COMMAND) · **Esforço:** baixo · **Risco:** baixo
+
+Na configuração padrão do fzf no Nula, pôr FZF_DEFAULT_COMMAND='fd --type f' e FZF_CTRL_T_COMMAND igual, pra a busca de arquivos pular o que o .gitignore manda ignorar.
+
+**Ganho:** Num projeto com 2 mil arquivos de código e 60 mil numa pasta de build ignorada, listar e filtrar levou 80,2 ms com find (62 mil candidatos) contra 24,0 ms com fd (2 mil candidatos), 3,3 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O fzf 0.48 ou mais novo já tem varredura própria que pula .git e node_modules, mas não lê o .gitignore, então target/, build/ e .venv continuam entrando. Medido com o fzf 0.44 desta máquina. O fd já está no Nula pelo item de busca paralela.
+
+#### 953. entr pra recompilar ao salvar, não laço com sleep
+**Categoria:** energia · **Componente:** entr (ou inotifywait) · **Esforço:** baixo · **Risco:** baixo
+
+Pra recompilar ou rodar testes ao salvar, usar 'ls src/*.c | entr -p make' no lugar de 'while true; do make; sleep 1; done'.
+
+**Ganho:** Num projeto C com 300 arquivos já compilado, 30 s de laço com make e sleep 1 gastaram 0,36 s de CPU (0,29 user e 0,07 sys) contra 0,00 s do entr parado esperando mudança.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O laço também acorda o processador toda hora e o custo cresce com o projeto; o entr usa inotify e só age quando um arquivo muda. Pra Rust o bacon da lista já faz isso.
+
+#### 954. pay-respects no lugar do thefuck
+**Categoria:** ferramentas · **Componente:** corretor de comando errado no shell · **Esforço:** baixo · **Risco:** baixo
+
+Se o usuário quer o corretor de comando digitado errado, empacotar o pay-respects (Rust) no lugar do thefuck.
+
+**Ganho:** Gerar o alias no bashrc levou 2,5 ms com o pay-respects 0.9 contra 114,9 ms do thefuck, que ainda por cima falhou no Python 3.13 (usa o módulo imp, removido no 3.12); mediana de 7 e de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O thefuck está parado e quebrado em Python novo; o pay-respects aceita as mesmas regras básicas e tem modo de sugestão por IA opcional, que deve ficar desligado.
+
+#### 955. Hook de .env em shell puro no lugar do direnv quando só carrega variáveis
+**Categoria:** desempenho · **Componente:** bash e zsh (direnv) · **Esforço:** baixo · **Risco:** médio
+
+Quem usa o direnv só pra carregar um .env por pasta pode trocar por uma função pequena no PROMPT_COMMAND (ou chpwd no zsh) que lê o .env quando muda de pasta.
+
+**Ganho:** Em 100 prompts numa pasta com .envrc, o hook do direnv 2.32 levou 392,4 ms (3,9 ms por prompt, um processo novo a cada prompt) contra 4,4 ms da função própria; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O direnv faz mais: descarrega as variáveis ao sair, pede 'direnv allow' antes de rodar arquivo novo (segurança) e tem layout python e nix. A função não descarrega e lê o .env sem perguntar, então só em pastas suas.
+
+#### 956. less como MANPAGER, não o Neovim
+**Categoria:** desempenho · **Componente:** man (MANPAGER) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o MANPAGER padrão no less e usar o Neovim só pra quem pedir.
+
+**Ganho:** Abrir a página de manual do bash levou 34,2 ms com less contra 196,0 ms com MANPAGER='nvim +Man!', 5,7 vezes menos; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com plugins no Neovim a diferença cresce. Quem gosta de navegar nos links do manual dentro do editor perde isso.
+
+#### 957. handlr no lugar do xdg-open
+**Categoria:** ferramentas · **Componente:** abrir arquivos e links pelo tipo · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar o handlr (handlr-regex, Rust) e fazer o xdg-open do Nula chamar ele, já que no niri não há ambiente desktop pro xdg-open escolher o caminho rápido.
+
+**Ganho:** Abrir um PDF pelo tipo, com um aplicativo falso pra medir só a escolha, levou 44,2 ms com o xdg-open contra 10,0 ms com o handlr, 4,4 vezes menos; só consultar o padrão de PDF foi 18,0 contra 6,6 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Navegador, terminal e gerenciador de arquivos chamam o xdg-open a cada link e download. O handlr lê o mesmo mimeapps.list, então a configuração não muda.
+
+#### 958. Log grande no less, não no editor
+**Categoria:** memória · **Componente:** less contra vim, nvim e nano · **Esforço:** baixo · **Risco:** baixo
+
+Pra olhar log ou CSV grande, abrir no less (ou em 'less +F' pra acompanhar), e deixar o editor só pra quando for editar.
+
+**Ganho:** Um log de 76 MB apareceu em 4,6 ms com 9,7 MB no less contra 196,1 ms e 97,2 MB no vim, 178,8 ms e 96,9 MB no nvim e 396,9 ms e 186,9 MB no nano; mediana de 5 e de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O editor carrega o arquivo inteiro na memória; o less lê só o pedaço da tela. Com arquivo de GB a diferença vira travamento.
+
+#### 959. htop ou btop no lugar do glances
+**Categoria:** memória · **Componente:** monitor de processos no terminal · **Esforço:** baixo · **Risco:** baixo
+
+Sugerir o htop ou o btop como monitor no terminal e não instalar o glances por padrão.
+
+**Ganho:** Em 30 s abertos, o glances 3.4 gastou 0,60 a 0,69 s de CPU e 39 MB contra 0,14 s e 8,7 MB do htop e 0,05 s e 8,8 MB do btop (12 vezes menos CPU que o glances); 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O glances é Python e lê muita coisa por ciclo; vale quando precisa do modo servidor web dele. No Python 3.13 desta máquina ele nem abriu (falta ujson) e foi medido com o 3.12.
+
+#### 960. Cache do navegador em memória ou no tmpfs
+**Categoria:** armazenamento · **Componente:** Chromium, Brave e apps QtWebEngine (--disk-cache-dir) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr o cache HTTP do Chromium e do Brave no /tmp em tmpfs com --disk-cache-dir=/tmp/chromium-cache-$USER (no arquivo de flags do Nula), e no Firefox browser.cache.disk.parent_directory no /tmp ou browser.cache.disk.enable=false.
+
+**Ganho:** Carregando 10 abas em 10 sites locais com perfil limpo, o processo principal escreveu 16,5 MB com cache em disco contra 0,4 MB com cache em memória (41 vezes menos escrita), com PSS igual dentro do ruído (1.313 a 1.338 MB) e carga sem piora; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde o cache no desligar, então a primeira visita do dia baixa tudo de novo; com internet lenta pode não compensar. O resto do perfil (histórico, cookies) escreveu só 0,4 MB, por isso mover o perfil inteiro pra RAM não ganha muito além disso. Firefox não pôde ser medido aqui.
+
+#### 961. JavaScript só nos sites que precisam
+**Categoria:** memória · **Componente:** navegador (NoScript ou uBlock Origin em modo médio) · **Esforço:** médio · **Risco:** médio
+
+Sugerir no guia do Nula bloquear JavaScript por padrão nos sites de leitura (NoScript, ou a opção de bloquear scripts do uBlock Origin) e liberar por site quando precisar.
+
+**Ganho:** 10 abas em 10 sites com JavaScript desligado ocuparam 1.010 a 1.073 MB de PSS contra 1.313 a 1.328 MB com JS (22% menos) e carregaram em 1.091 a 1.391 ms contra 2.442 a 4.517 ms; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Uma das três páginas de teste é pesada em JS de propósito; em sites de texto a economia é menor e em web apps nem dá pra desligar. Dá trabalho liberar site a site no começo.
+
+#### 962. Fontes baixadas pelos sites bloqueadas no navegador
+**Categoria:** memória · **Componente:** navegador (uBlock Origin 'no remote fonts' ou browser.display.use_document_fonts=0) · **Esforço:** baixo · **Risco:** médio
+
+Sugerir bloquear as fontes da web (opção do uBlock Origin ou, no Firefox, browser.display.use_document_fonts=0) e usar as fontes do sistema.
+
+**Ganho:** 10 abas de texto com 4 fontes da web ocuparam 589 a 635 MB de PSS e carregaram em 693 a 777 ms contra 503 a 505 MB e 426 a 514 ms com a fonte do sistema (15% menos memória, uns 9 MB por aba); 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sites que usam fonte de ícones (Material Icons, Font Awesome) mostram quadradinhos no lugar dos ícones; libera por site quando precisar. Sem rede aqui, a economia de download não foi medida.
+
+#### 963. Apostila em PDF no mupdf, não numa aba do navegador
+**Categoria:** memória · **Componente:** leitor de PDF padrão (mupdf, zathura) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o mupdf (ou o zathura) como leitor padrão de PDF no mimeapps.list do Nula, pra apostila baixada abrir fora do navegador.
+
+**Ganho:** Uma apostila de 80 páginas somou uns 62 MB e 2 processos como aba do Chromium (383 a 427 MB contra 294 a 322 MB da mesma janela vazia) contra 11,9 MB no mupdf e 52 a 74 MB no zathura com poppler; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o navegador fechado a diferença é bem maior, já que só o motor Chromium vazio ocupou uns 320 MB. O leitor do navegador lida melhor com formulário PDF.
+
+#### 964. Documentação offline no w3m, não numa aba
+**Categoria:** memória · **Componente:** w3m para HTML local (cppreference, docs do Python) · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o w3m no Nula e sugerir ler documentação offline em HTML (cppreference, docs do Python, páginas do projeto) no terminal.
+
+**Ganho:** Uma página HTML de 636 KB abriu em 31,9 ms com 10,9 MB no w3m contra uma janela Chromium (QtWebEngine) de 381 a 394 MB, dos quais uns 67 MB eram só a página; mediana de 5 e 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O w3m não roda JavaScript e mostra tabelas e imagens de forma simples; pra documentação com busca em JS (ou o Zeal, que também é Chromium) o ganho some.
+
+#### 965. App web como aba do navegador aberto, não como app Electron à parte
+**Categoria:** memória · **Componente:** web apps (WhatsApp Web, Notion, Discord no navegador) · **Esforço:** baixo · **Risco:** baixo
+
+Sugerir abrir os apps web do dia a dia como aba ou app instalado (PWA) do navegador que já está aberto, no lugar de um app Electron separado que traz outro Chromium inteiro.
+
+**Ganho:** Um segundo motor Chromium (QtWebEngine) só com about:blank ocupou 294 a 322 MB de PSS, enquanto a mesma página como aba numa instância aberta somou 62 a 67 MB, uns 5 vezes menos; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com o QtWebEngine no papel do Electron, que é o mesmo motor. Some a vantagem se o navegador nem fica aberto. App nativo ou Tauri da lista continua melhor que os dois.
+
+#### 966. dhcpcd com noarp e nodelay no PC de cabo
+**Categoria:** sistema · **Componente:** dhcpcd (dhcpcd.conf) · **Esforço:** baixo · **Risco:** baixo
+
+No dhcpcd.conf do PC de mesa ligado no cabo, acrescentar as linhas noarp e nodelay, pra ele não esperar a sondagem ARP do endereço oferecido nem o atraso aleatório antes do primeiro pedido.
+
+**Ganho:** Do zero até ter IPv4, contra um dnsmasq em outro namespace: 5.956 ms com o padrão contra 40 ms com noarp e nodelay, mediana de 7; com o lease anterior guardado, 6.436 ms no padrão contra 1.384 ms só com noarp, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O noarp tira a checagem de IP duplicado, então um aparelho com IP fixo mal posto dentro da faixa do roteador passa sem aviso. Com o serviço em segundo plano o boot não espera o dhcpcd, mas a rede fica pronta uns 6 s antes, o que ajuda quem monta compartilhamento ou acerta a hora logo no início.
+
+#### 967. udhcpc do BusyBox no lugar do dhcpcd no PC só com cabo e IPv4
+**Categoria:** memória · **Componente:** cliente DHCP · **Esforço:** médio · **Risco:** médio
+
+No PC que só usa cabo e não precisa de IPv6, trocar o serviço do dhcpcd pelo udhcpc do BusyBox com um script curto que aplica endereço, rota padrão e DNS.
+
+**Ganho:** Parado depois de pegar o endereço: 0,6 MB de PSS (2,2 MB de RSS) num processo contra 2,9 MB de PSS (15,0 MB de RSS) nos cinco processos do dhcpcd com privsep, cerca de 80% menos; e 126 ms do zero até ter IPv4, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não faz SLAAC nem DHCPv6 e não tem os hooks prontos do dhcpcd: o script precisa escrever resolv.conf e rota. O ganho absoluto é de uns 2 MB, então só vale numa instalação enxuta; no Wi-Fi o DHCP do próprio iwd já dispensa os dois.
+
+#### 968. resolv.conf com timeout:1 attempts:2
+**Categoria:** sistema · **Componente:** resolvedor da glibc (resolv.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o resolv.conf tiver mais de um DNS (o do roteador e um de reserva), pôr options timeout:1 attempts:2, no Void pelo resolvconf.conf com resolv_conf_options, pra que um servidor fora do ar não segure cada consulta por vários segundos.
+
+**Ganho:** Com o primeiro DNS mudo e o segundo respondendo, getent hosts levou 15.083 ms com o padrão contra 3.072 ms com timeout:1 attempts:2 (4,9 vezes menos) e 2.049 ms somando rotate, mediana de 3; com só o servidor vivo a consulta levou 68 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Enquanto o primeiro DNS responde, nada muda. O rotate espalha as consultas entre os servidores, o que só é bom se todos forem equivalentes. Programas com resolvedor próprio (Firefox com DNS por HTTPS, binários em Go) não leem essas opções.
+
+#### 969. initcwnd e initrwnd maiores na rota da rede de casa
+**Categoria:** desempenho · **Componente:** rota da LAN (ip route) · **Esforço:** baixo · **Risco:** baixo
+
+Na rota da rede local (a que o dhcpcd cria pra 192.168.x.0/24), acrescentar initcwnd 40 initrwnd 40 com ip route change, por exemplo num hook do dhcpcd, pra que respostas pequenas entre os aparelhos de casa saiam em menos idas e voltas.
+
+**Ganho:** Enlace emulado de 100 Mbit/s e 20 ms de RTT, download por HTTP com conexão nova: 64 KB em 74,0 contra 105,3 ms (30% menos), 256 KB em 109,7 contra 147,8 ms e 1 MB em 176,7 contra 213,6 ms, mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só na rota da rede de casa, nunca na rota padrão da internet. Ganha quem lê muitos arquivos pequenos de outro PC, do celular ou do ESP32 por HTTP; em arquivo grande a diferença fica nos primeiros milissegundos. Com o lado de lá sendo celular ou ESP32, só o initrwnd do PC vale pro que ele recebe.
+
+#### 970. quickack na rota da LAN quando o PC é servidor de aparelhos com Nagle
+**Categoria:** desempenho · **Componente:** rota da LAN (ip route) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o PC é o servidor (painel, coletor de dados, servidor de jogo da bancada) e quem conecta é um aparelho que deixa o Nagle ligado, pôr quickack 1 na rota da rede local do PC com ip route change.
+
+**Ganho:** Cliente com Nagle fazendo escreve, escreve, lê contra servidor em outro namespace: 43,99 ms por pedido com a rota padrão contra 0,033 ms com quickack 1 na rota do servidor, mediana de 200 pedidos, 3 rodadas iguais.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O PC passa a mandar um ACK por segmento na rede local, o que não pesa no cabo nem no Wi-Fi de casa. Só na rota da LAN. Se der pra mexer no programa do aparelho, desligar o Nagle lá (item do TCP_NODELAY) resolve na origem; a pilha lwIP do ESP32 costuma vir com Nagle ligado.
+
+#### 971. tcp_mtu_probing=1 contra buraco negro de MTU
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** baixo
+
+Pôr net.ipv4.tcp_mtu_probing=1 no sysctl, pra que o TCP ache sozinho um tamanho de pacote menor quando o caminho descarta pacote grande sem avisar (PPPoE da fibra, VPN, roteador que bloqueia ICMP).
+
+**Ganho:** Enlace emulado que descarta calado pacote maior que 1.400 bytes: enviar 10 MB não terminou em 60 s com o padrão 0 nas 3 rodadas, contra 4.058 ms com tcp_mtu_probing=1, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com caminho saudável nada muda, porque a sondagem só entra depois de perdas seguidas. O certo é o roteador fazer o ajuste de MSS; isso é a rede de segurança do PC, que ajuda no envio (backup, upload). Pro download quem precisa da opção é o servidor do outro lado.
+
+#### 972. tcp_syn_retries=3 pra não travar 2 minutos em servidor que não responde
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** médio
+
+Baixar net.ipv4.tcp_syn_retries de 6 pra 3, pra que um programa tentando conectar em algo que não responde (internet caída com o Wi-Fi ligado, VPN fora, aparelho atrás de outro roteador) desista em segundos e não em mais de 2 minutos.
+
+**Ganho:** Conexão a um endereço cujo SYN some no caminho: o Python desistiu em 134,8 s com o padrão contra 19,4 s com 3, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na própria rede local o ARP já falha em cerca de 3 s, então isso vale pra destino roteado. Em link muito ruim (celular como modem com sinal fraco) a conexão pode desistir cedo demais; nesse caso 4 é um meio-termo. Programas com timeout próprio não mudam.
+
+#### 973. tcp_retries2=8 pra largar conexão com aparelho que sumiu
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** médio
+
+Baixar net.ipv4.tcp_retries2 de 15 pra 8, pra que conexão aberta com aparelho que sumiu (PC desligado no meio da cópia, ESP32 que reiniciou, celular que saiu da Wi-Fi) dê erro em menos de 2 minutos em vez de ficar pendurada.
+
+**Ganho:** Conexão com envio pendente pra um par que passou a descartar tudo: erro em 107,5 s com 8 contra 938,8 s (mais de 15 minutos) com o padrão 15, 8,7 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RFC 1122 pede pelo menos 100 s, e 8 fica logo acima disso. Só conta quando há dado esperando confirmação; conexão parada sem dado só cai por keepalive. Em Wi-Fi que some por um minuto e volta, a conexão que antes sobrevivia agora cai.
+
+#### 974. rmem_max e rmem_default em 4 MB pro streaming de jogo por UDP
+**Categoria:** jogos · **Componente:** sysctl de rede (UDP) · **Esforço:** baixo · **Risco:** baixo
+
+No PC que recebe streaming por UDP na rede de casa (Moonlight, Steam Link, câmera IP), subir net.core.rmem_max e net.core.rmem_default pra 4194304.
+
+**Ganho:** UDP a 900 Mbit/s com pacotes de 1.400 bytes entre namespaces: perda mediana de 0,19% com o buffer padrão contra 0% com buffer de 4 MB nas 5 rodadas de 5 s (cerca de 400 mil pacotes cada).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O rmem_max só vale pro programa que pede buffer grande; o rmem_default vale pra todo socket e só ocupa RAM quando há fila. Na taxa comum de streaming (20 a 150 Mbit/s) a perda é menor, mas aparece nas rajadas de cada quadro. Não testei o Moonlight em si.
+
+#### 975. Pasta com milhares de arquivos pela rede: rsync ou tar, não Samba
+**Categoria:** desempenho · **Componente:** cópia entre PCs · **Esforço:** baixo · **Risco:** baixo
+
+Pra copiar pasta com milhares de arquivos pequenos entre PCs pela Wi-Fi (projeto, fotos, saves), usar rsync (por rsync:// ou SSH) ou tar num fluxo só em vez de arrastar pelo compartilhamento Samba.
+
+**Ganho:** 2.008 arquivos (16 MB) num enlace emulado de 100 Mbit/s e cerca de 7 ms de RTT: rsync daemon em 1.587 ms e tar por socat em 1.796 ms, contra 57.639 ms do smbclient mget (cerca de 36 vezes mais lento) e 59.006 ms do smbclient em modo tar, mediana de 3; pelo veth sem atraso o mesmo mget levou 689 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo do Samba é a ida e volta por arquivo. O Explorer do Windows e o cifs do kernel juntam alguns pedidos, então a diferença real tende a ser menor que no smbclient, mas continua crescendo com o número de arquivos. Em arquivo grande único não houve diferença (359 Mbit/s no Samba contra 353 no rsync e 365 no HTTP a 400 Mbit/s).
+
+#### 976. case sensitive = yes no Samba em pasta com dezenas de milhares de arquivos
+**Categoria:** desempenho · **Componente:** Samba (smb.conf) · **Esforço:** baixo · **Risco:** médio
+
+No compartilhamento Samba com pasta enorme (fotos, dataset, saves de emulador), pôr case sensitive = yes, preserve case = yes e short preserve case = yes só nesse compartilhamento.
+
+**Ganho:** Criar 300 arquivos novos numa pasta com 30.000 pelo smbclient: 170 ms contra 2.352 ms do padrão, 13,8 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com isso Foto.jpg e foto.jpg viram arquivos diferentes, e programa do Windows que mude a caixa do nome pode não achar o arquivo; usar em pasta acessada por Linux, celular ou programa que mantém o nome. Pôr também store dos attributes = no somou só 4%.
+
+#### 977. rsync -P pra arquivo grande pela Wi-Fi que cai
+**Categoria:** ferramentas · **Componente:** rsync · **Esforço:** baixo · **Risco:** baixo
+
+Pra mandar arquivo grande pela Wi-Fi (vídeo pro outro PC, imagem de jogo, backup do celular pelo Termux), usar rsync -P (--partial --progress), que guarda o pedaço já recebido se a conexão cair.
+
+**Ganho:** 256 MB num enlace emulado de 100 Mbit/s cortado aos 10 s: terminar depois levou 12.871 ms com --partial contra 22.821 ms sem (44% menos), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem --partial o rsync apaga o arquivo incompleto e recomeça do zero. O pedaço fica no destino com o nome final até terminar; --partial-dir separa. Pra download por HTTP o equivalente é curl -C - ou wget -c.
+
+#### 978. lftp mirror -P 8 pra baixar pasta de servidor HTTP
+**Categoria:** ferramentas · **Componente:** lftp · **Esforço:** baixo · **Risco:** baixo
+
+Pra baixar uma pasta inteira de um servidor HTTP simples (app de servidor de arquivos no celular, python -m http.server, miniserve), usar lftp -c 'mirror -P 8 URL destino' em vez de wget -r.
+
+**Ganho:** 2.008 arquivos (16 MB) por um enlace emulado de 100 Mbit/s e cerca de 7 ms de RTT: 9.216 ms com lftp mirror -P 8 contra 29.583 ms do wget -r, 3,2 vezes mais rápido, mediana de 3; com -P 1 o lftp levou 57.787 ms, então o ganho vem do paralelismo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de servidor que liste a pasta em HTML. Se o servidor oferecer a pasta inteira num arquivo só (tar ou zip), isso é ainda mais rápido. Pra um arquivo grande único não ajuda.
+
+#### 979. zip -0 pra mandar fotos e vídeos num arquivo só
+**Categoria:** ferramentas · **Componente:** zip / 7z · **Esforço:** baixo · **Risco:** baixo
+
+Pra juntar fotos e vídeos num arquivo só antes de mandar pro celular ou outro PC, usar zip -0 -r (ou 7z a -tzip -mx=0), porque JPG, MP4 e HEIC já vêm comprimidos.
+
+**Ganho:** 64 arquivos incompressíveis de 3 MB (192 MB): 547 ms com zip -0 contra 4.592 ms com o zip padrão, 8,4 vezes mais rápido, e 212 ms com 7z -mx=0; o tamanho ficou igual (201.337.250 contra 201.367.970 bytes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra texto, código e documento a compressão compensa. Os dados do teste foram aleatórios, que se comportam como foto e vídeo já comprimidos.
+
+#### 980. Limite de banda no envio grande pela Wi-Fi quando não há BBR
+**Categoria:** desempenho · **Componente:** rsync e envios longos · **Esforço:** baixo · **Risco:** baixo
+
+Num envio grande que roda pela Wi-Fi enquanto alguém joga ou faz chamada (backup, cópia pro outro PC), limitar a banda a uns 80% do enlace, por exemplo com rsync --bwlimit, quando o PC não estiver usando BBR.
+
+**Ganho:** Com fila de 300 ms no roteador emulado (100 Mbit/s, 7 ms de RTT ocioso), o RTT medido por UDP a cada 50 ms ficou em 228,1 ms com envio cubic sem limite contra 13,2 ms limitado a 80 Mbit/s, mediana de 3 rodadas de 8 s; com BBR sem limite ficou em 16,3 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O envio fica uns 20% mais lento. Com o BBR do item próprio o PC já não enche a fila, então isso serve pra quem fica no cubic ou pra programa que manda com outro controle. Não resolve a fila do download, que é do roteador.
+
+#### 981. TCP_NODELAY nos scripts que conversam com ESP32 e Arduino
+**Categoria:** desempenho · **Componente:** scripts Python e C com socket · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que falam com ESP32, Arduino com Ethernet ou outro serviço por socket TCP no esquema pedido e resposta, ligar TCP_NODELAY no socket ou mandar cada pedido num send só.
+
+**Ganho:** Pedido em dois send (cabeçalho de 4 bytes e corpo de 100) seguido de leitura, no loopback: 44,0 ms por pedido com Nagle contra 0,04 ms com TCP_NODELAY, 23 contra 22.239 pedidos por segundo, mediana de 200 pedidos, repetido 2 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O atraso vem do Nagle somado ao ACK atrasado do outro lado. Em envio contínuo de dado grande não muda nada. Juntar cabeçalho e corpo num send resolve sem a opção.
+
+#### 982. Telemetria do ESP32 por UDP, não um POST HTTP por leitura
+**Categoria:** desempenho · **Componente:** projetos ESP32 (rede) · **Esforço:** baixo · **Risco:** baixo
+
+Pra mandar leitura de sensor do ESP32 pro PC várias vezes por segundo, usar UDP (ou MQTT com conexão aberta) em vez de abrir um POST HTTP novo a cada leitura.
+
+**Ganho:** 300 leituras por um enlace emulado de 7 ms de RTT: 4.069 ms com um POST novo por leitura (74 por segundo) contra 30 ms em UDP, cerca de 135 vezes mais rápido, com as 300 chegando, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** UDP não reenvia: em Wi-Fi ruim alguma leitura se perde, o que pra telemetria contínua costuma não importar; se cada leitura conta, MQTT com QoS 1. O lado que mandou aqui foi Python no PC fazendo o papel do ESP32.
+
+#### 983. Nome dos aparelhos de casa no /etc/hosts nos scripts, não .local
+**Categoria:** desempenho · **Componente:** resolução de nomes (nss-mdns) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e programas que falam com ESP32, impressora ou outro PC de casa o tempo todo, usar IP fixo com nome no /etc/hosts (ou no DNS do roteador) em vez de nome.local pelo avahi.
+
+**Ganho:** Com avahi e nss-mdns: getent de um nome .local que existe levou 28,7 ms contra 15,3 ms pelo /etc/hosts (n=7), e de um .local desligado 5.035 ms até falhar (n=3), medianas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os 15 ms de base são o custo de abrir o getent nesta máquina. O ganho maior é com o aparelho desligado: o script falha na hora em vez de esperar 5 s a cada tentativa. O mDNS cru, sem nss, respondeu em 0,15 ms; quem atrasa é o caminho pelo avahi.
+
+#### 984. dnsmasq com no-ping quando o PC dá IP pra ESP32 e celular
+**Categoria:** sistema · **Componente:** dnsmasq (servidor DHCP) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o PC ou um Raspberry é o servidor DHCP da bancada (hotspot pro ESP32, rede do console, celular), pôr no-ping no dnsmasq.conf.
+
+**Ganho:** Aparelho novo pedindo IP: 3.089 ms com o dnsmasq padrão, que faz ping no endereço antes de oferecer, contra 92 ms com --no-ping, 33 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem o ping, um aparelho com IP fixo dentro da faixa pode ganhar endereço repetido; manter os IPs fixos fora da faixa do DHCP. Testei também dhcp-authoritative e não deu diferença (116 contra 109 ms) com esse cliente.
+
+#### 985. Bloqueio de anúncio da casa no dnsmasq, não no unbound
+**Categoria:** memória · **Componente:** DNS da rede de casa · **Esforço:** baixo · **Risco:** baixo
+
+Se for bloquear anúncio e rastreador no DNS da casa toda (no PC ou num Raspberry), carregar a lista no dnsmasq em linhas address=/dominio/, não no unbound com local-zone.
+
+**Ganho:** 200 mil domínios: dnsmasq com 15,4 MB de PSS e respondendo 130 ms depois de ligar, contra 90,1 MB e 372 ms do unbound (5,8 vezes menos RAM); com a mesma lista em addn-hosts o dnsmasq ficou em 20,2 MB e 294 ms, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A lista foi sintética, com nomes aleatórios do tamanho de uma lista real. Não medi a vazão de consultas nem o RPZ do unbound, que pode ser mais leve que local-zone.
+
+#### 986. wsdd2 no lugar do wsdd pro Windows achar o Samba
+**Categoria:** memória · **Componente:** descoberta WS-Discovery · **Esforço:** médio · **Risco:** baixo
+
+Se precisar que o Windows ache o Samba do PC na aba Rede, usar o wsdd2 (em C) no lugar do wsdd em Python.
+
+**Ganho:** Parado anunciando na rede: 0,3 MB de PSS (2,2 MB de RSS) contra 22,0 MB de PSS (30,3 MB de RSS) do wsdd, cerca de 70 vezes menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O wsdd2 pode não estar no repositório do Void e teria que ser empacotado. Só medi a memória, não a descoberta pelo Windows. Quem acessa pelo endereço IP não precisa de nenhum dos dois.
+
+#### 987. ModemManager fora do PC sem modem
+**Categoria:** memória · **Componente:** ModemManager · **Esforço:** baixo · **Risco:** baixo
+
+Não instalar o ModemManager, ou deixar o serviço desligado, no PC sem modem 3G/4G, mesmo usando NetworkManager; ligar só se usar modem USB.
+
+**Ganho:** Parado com D-Bus próprio: 9,5 MB de PSS contra 1,9 MB do D-Bus sozinho, ou seja cerca de 7,6 MB de PSS só do ModemManager, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ModemManager também costuma sondar portas seriais novas, o que pode atrapalhar upload pro Arduino e ESP32. A ancoragem USB do celular aparece como placa de rede comum e não precisa dele.
+
+#### 988. ConnMan no lugar do NetworkManager no notebook
+**Categoria:** memória · **Componente:** gerenciador de rede · **Esforço:** médio · **Risco:** médio
+
+No notebook que precisa de gerenciador com troca de redes Wi-Fi, considerar o ConnMan (com iwd) no lugar do NetworkManager.
+
+**Ganho:** Parado, descontando o D-Bus: cerca de 2,8 MB de PSS do connmand contra 13,0 MB do NetworkManager, 4,6 vezes menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem Wi-Fi real e sem udev, nenhum dos dois configurou a placa virtual, então o tempo de subir não foi medido. O NetworkManager tem mais integração (VPN, hotspot, applets dos desktops). No PC de mesa no cabo o item do dhcpcd sozinho continua mais leve.
+
+#### 989. tcpdump ou dumpcap pra capturar, Wireshark só pra abrir o arquivo
+**Categoria:** ferramentas · **Componente:** captura de rede · **Esforço:** baixo · **Risco:** baixo
+
+Pra capturar tráfego (depurar ESP32, jogo ou celular), gravar com tcpdump -w ou dumpcap -w e abrir o arquivo depois no Wireshark, em vez de deixar o tshark capturando ao vivo.
+
+**Ganho:** 20 s de captura com 50 Mbit/s de UDP: pico de 12,6 MB de RSS no tcpdump e no dumpcap contra 145,0 MB no tshark -w e 151,9 MB no tshark mostrando na tela, cerca de 11 vezes, e CPU de 0,02 s contra 1,04 s, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O tshark carrega os dissectores e guarda estado dos pacotes, então cresce com a duração. Pra olhar poucos pacotes ao vivo tanto faz.
+
+#### 990. Conta com vírgula no script numa chamada só de awk, não bc por linha
+**Categoria:** ferramentas · **Componente:** awk contra bc · **Esforço:** baixo · **Risco:** baixo
+
+Quando um script precisa fazer conta de ponto flutuante em muitos valores (leituras de sensor, notas, medidas), passar o arquivo inteiro pro awk numa chamada só em vez de abrir um bc pra cada linha.
+
+**Ganho:** 2.000 valores, uma conta em cada: 3.093 ms com bc por linha contra 4,5 ms com uma chamada de awk (cerca de 690 vezes), mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O bc continua bom pra conta solta no terminal (item 598); o custo aqui é abrir um processo por linha.
+
+#### 991. mapfile pra carregar arquivo num array do bash
+**Categoria:** ferramentas · **Componente:** bash · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que precisam das linhas de um arquivo num array, usar mapfile -t (ou readarray) em vez de um laço while read com L+=.
+
+**Ganho:** Arquivo de 2 milhões de linhas: 189 ms com mapfile contra 6.184 ms com while read (33 vezes), com a mesma RAM, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra processar linha por linha sem guardar, o awk continua melhor (item 470).
+
+#### 992. sed e awk saindo cedo com q e exit quando já acharam
+**Categoria:** ferramentas · **Componente:** sed, awk · **Esforço:** baixo · **Risco:** baixo
+
+Quando o script só quer uma linha (a décima, o primeiro casamento), mandar o sed parar com {p;q} e o awk com exit, em vez de deixar ler o arquivo até o fim.
+
+**Ganho:** Arquivo de 2 milhões de linhas: linha 10 em 3,0 ms com sed -n '10{p;q}' contra 43 ms sem o q (14 vezes); casamento perto do começo em 2,9 ms com exit no awk contra 146 ms sem (50 vezes), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho cresce com o tamanho do arquivo e some se o que se procura está no fim.
+
+#### 993. tail -n 1 pra pegar a última linha de log grande
+**Categoria:** ferramentas · **Componente:** coreutils tail · **Esforço:** baixo · **Risco:** baixo
+
+Pra ler a última linha (ou as últimas) de um log ou CSV grande, usar tail, que pula pro fim do arquivo, em vez de sed -n '$p' ou awk 'END{print}', que leem tudo.
+
+**Ganho:** Arquivo de 2 milhões de linhas: 2,5 ms com tail -n 1 contra 51 ms com sed (20 vezes) e 105 ms com awk END (42 vezes), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra arquivo comum; lendo de um pipe o tail também precisa ler tudo.
+
+#### 994. ls -U em pasta com muitos arquivos
+**Categoria:** ferramentas · **Componente:** coreutils ls · **Esforço:** baixo · **Risco:** baixo
+
+Em scripts e na hora de olhar pastas enormes (cache, capturas, frames exportados), usar ls -U (sem ordenar) quando a ordem não importa.
+
+**Ganho:** Pasta com 100 mil arquivos: 25,6 ms e 12 MB com ls -U contra 64,5 ms e 26 MB com o ls padrão (2,5 vezes, metade da RAM); com -l, 250 contra 320 ms, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra script, melhor ainda é find -maxdepth 1 ou um glob do shell; o -U ajuda quem já usa ls.
+
+#### 995. fallocate ou truncate pra criar arquivo grande, não dd com zeros
+**Categoria:** armazenamento · **Componente:** util-linux fallocate, coreutils truncate · **Esforço:** baixo · **Risco:** baixo
+
+Pra criar imagem de disco de VM, arquivo de swap ou arquivo de teste, usar fallocate -l (espaço reservado) ou truncate -s (arquivo esparso) em vez de dd if=/dev/zero.
+
+**Ganho:** Arquivo de 512 MB: 339 ms com dd e 512 MB escritos no SSD contra 7,2 ms com fallocate (47 vezes, nada escrito) e 5,0 ms com truncate, que ocupa 0 KB até ser usado, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Btrfs, swapfile precisa de NOCOW e não pode ser esparso: use btrfs filesystem mkswapfile. Medido em ext4.
+
+### Ganhos pequenos (996 em diante)
+
+#### 996. Firmware AVR feito à mão com -flto, -mcall-prologues e --relax
+**Categoria:** compilador · **Componente:** Makefile de projeto AVR em C (avr-gcc) · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos AVR em C com Makefile próprio (fora do Arduino, que já usa LTO), compilar e ligar com -Os -flto -mcall-prologues -Wl,--relax.
+
+**Ganho:** Projeto de teste em 4 arquivos: 4.686 contra 5.328 bytes de flash só com -Os (12% menos); só o -flto deu 4.910 (8% menos). Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Num arquivo só o -flto não muda nada (4.910 igual). O -mcall-prologues deixa cada chamada de função uns ciclos mais lenta; tirar dele se o laço for crítico.
+
+#### 997. printf_min no AVR quando só imprime inteiro e texto
+**Categoria:** memória · **Componente:** firmware AVR em C (avr-libc) · **Esforço:** baixo · **Risco:** médio
+
+Ligar com -Wl,-u,vfprintf -lprintf_min quando o firmware só imprime inteiros e textos sem formatação de largura.
+
+**Ganho:** Firmware de teste com ponto fixo: 2.580 contra 2.958 bytes de flash (13% menos), tamanho determinístico.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A versão mínima não entende largura nem preenchimento: %02X e %02d saem sem o zero à esquerda, então conferir a saída. Se precisar disso, manter o printf normal.
+
+#### 998. yosys com -abc9 na síntese pro iCE40
+**Categoria:** ferramentas · **Componente:** yosys + nextpnr (FPGA iCE40) · **Esforço:** baixo · **Risco:** baixo
+
+Sintetizar com synth_ice40 -abc9 em vez do fluxo abc padrão.
+
+**Ganho:** FIR de 8 taps com ALU de 16 bits no HX8K: 46,6 contra 44,4 MHz de frequência máxima (5% mais, mediana de 3 sementes do nextpnr), 1.466 contra 1.486 LUTs, síntese em 1.184 contra 1.255 ms com 29 contra 37 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho pequeno e o yosys 0.33 ainda chama o -abc9 de experimental; conferir a simulação pós-síntese no primeiro uso.
+
+#### 999. advzip nas ROMs que precisam continuar em zip
+**Categoria:** armazenamento · **Componente:** advancecomp (advzip) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o emulador ou o conjunto exige zip (MAME, FBNeo, coleções que o frontend lê em zip), recompactar uma vez com advzip -z -4, que usa zopfli e continua gerando zip comum.
+
+**Ganho:** freedoom1.wad: 9,44 MB contra 10,28 MB do zip -9 (8% menos); três arquivos de jogo, 57,7 MB em zip -9, caíram pra 55,4 MB (4%); descompactar ficou igual (0,18 contra 0,19 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compactar é lento (216 s pros três, um núcleo só), então é coisa de rodar uma vez, de noite. Arquivo que já vem comprimido quase não muda. O CRC dos arquivos de dentro continua o mesmo, mas o zip em si muda de hash.
+
+#### 1000. ROMs de cartucho soltas em pasta com zstd do Btrfs
+**Categoria:** armazenamento · **Componente:** Btrfs (compressão por pasta) · **Esforço:** baixo · **Risco:** baixo
+
+Pra ROMs e WADs que o emulador abre direto, deixar os arquivos soltos numa pasta com compressão do Btrfs (btrfs property set pasta compression zstd:3) em vez de dentro de zip ou 7z.
+
+**Ganho:** Compressão estimada em blocos de 128 KiB nos WADs do Freedoom: 11,1 MB com zstd:3 contra 10,2 MB do zip -9 (só 9% maior); e o RetroArch abriu uma ROM de 32 MB solta em 155 ms contra 350 ms em zip e 574 ms em 7z; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença na abertura é de décimos de segundo. Não serve pra quem mantém coleção verificada em zip. A compressão foi estimada por bloco, como o Btrfs faz, não num Btrfs de verdade.
+
 ## O que não vale a pena
 
 - **x86-64-v3 sozinho:** medido: 0,94x a 0,99x, sem ganho
@@ -7772,6 +11084,144 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 - **biblatex com backend=bibtex pra acelerar:** Medido aqui: ciclo de 5.801 ms contra 8.521 ms com biber, ainda 8 vezes mais lento que natbib com bibtex (683 ms); o peso está no próprio biblatex.
 - **cwebp com -mt:** Medido aqui: foto de 12 MP em WebP q80: 661 contra 618 ms (7%), menos do que o ruído entre fotos diferentes.
 - **Escala fast_bilinear no ffmpeg pra prévia:** Medido aqui: reduzir vídeo 720p pra 320 px com x264 ultrafast: 433 contra 397 ms (8%), com imagem pior; o custo está no codificador.
+- **perf no lugar do gprof pra programa curto de treino:** Medido aqui: o gprof (-pg) custou 1% (3.055 contra 3.033 ms em 3 milhões) e o perfil com relatório saiu em 191,7 ms; o perf levou 1.266,3 ms (531,4 com --no-bpf-event). O perf não pede recompilar e vê bibliotecas, mas não ganha em tempo.
+- **gcovr no lugar de lcov e genhtml:** Medido aqui: relatório HTML de cobertura do yaml-cpp em 3.688,7 ms no gcovr contra 3.719,7 ms no lcov com genhtml; -j4 no gcovr também deu 3.694,6 ms. Sem diferença de tempo.
+- **-pipe no g++ pra compilar mais rápido:** Medido aqui: programa de treino em -O0 -g, 385,1 ms com -pipe contra 381,4 ms sem (n=7). O /tmp em RAM já tira o custo dos arquivos temporários.
+- **Debug comprimido nos objetos (-gz=zstd) nas builds de C++:** Medido aqui: yaml-cpp -O0 -g, pasta de build 81 contra 120 MB, mas build limpo 22.984 contra 18.261 ms (26% mais lento) e link 512,5 contra 441,2 ms. O -g1 economiza mais disco e ainda acelera.
+- **valgrind com --undef-value-errors=no pra ir mais rápido:** Medido aqui: 11.739,1 contra 12.686,5 ms (7%), e deixa de achar uso de memória não iniciada. O ASan é 23 vezes mais rápido.
+- **UBSan com -fsanitize-undefined-trap-on-error:** Medido aqui: 198,4 contra 244,8 ms em -O2 e binário de 227 contra 388 KB, mas o programa morre com SIGILL sem dizer arquivo, linha nem qual erro. Pra treino, a mensagem vale mais que os 19%.
+- **ASAN_OPTIONS=detect_leaks=0 pra o ASan rodar mais rápido:** Medido aqui: 521,9 contra 501,1 ms, dentro do ruído; a checagem de vazamento só roda no fim do programa.
+- **<cstdio> no lugar de <iostream> pra compilar mais rápido:** Medido aqui: hello world compila em 52,9 contra 303,1 ms, mas é 0,25 s por arquivo e muda o jeito de escrever C++ que a escola ensina; o cabeçalho pré-compilado e a libfmt resolvem melhor.
+- **pytest com -p no:cacheprovider:** Medido aqui: suíte do click 5.583 contra 5.664 ms (1,4%), dentro do ruído, e perde o --lf e o --ff.
+- **pytest com --import-mode=importlib:** Medido aqui: suíte do click ficou mais lenta (6.120 contra 5.664 ms) e quebrou testes que importam pelos caminhos relativos.
+- **pytest com --assert=plain:** Medido aqui: suíte do click 5.353 contra 5.664 ms (5,5%) e as mensagens de falha ficam bem piores.
+- **pytest-xdist com --dist loadfile em suíte de testes pequenos:** Medido aqui: suíte do packaging foi de 35,4 s com o padrão pra 149 s com loadfile, porque um arquivo concentra quase todos os testes.
+- **pytest-testmon pra rodar só os testes afetados:** Medido aqui: no click ele rodou todos os 2.434 testes de novo mesmo sem mudança e ficou em 12,7 s contra 6,5 s da suíte normal, com RSS de 258 contra 151 MB.
+- **COVERAGE_CORE=sysmon em suíte dominada pelo pytest:** Medido aqui: click 8.730 contra 8.631 ms e attrs 16,6 contra 16,6 s; o custo está no pytest, não no rastreio.
+- **mypy com --sqlite-cache:** Medido aqui: rich com cache quente 217 contra 204 ms, sem diferença.
+- **pyright ou basedpyright na linha de comando no lugar do mypy:** Medido aqui: rich sem cache, pyright 10.088 ms e 545 MB, basedpyright 8.288 ms e 585 MB contra mypy 5.374 ms e 283 MB.
+- **basedpyright com --threads 4 na linha de comando:** Medido aqui: rich 8.329 contra 8.288 ms, sem ganho de tempo.
+- **basedpyright em typeCheckingMode standard ou off pra gastar menos RAM no editor:** Medido aqui: 457 a 465 MB nos três modos e diagnóstico no mesmo tempo; o modo só muda quantos avisos aparecem.
+- **pyinstrument ou scalene no lugar do py-spy:** Medido aqui: laço de 2 s foi pra 6.214 ms com pyinstrument e 3.113 ms com scalene só CPU, contra 2.155 ms com py-spy.
+- **PIP_DISABLE_PIP_VERSION_CHECK pra acelerar o pip:** Medido aqui: pip list 360 contra 367 ms e pip show 316 contra 314 ms; o pip só checa a versão uma vez por semana.
+- **sphinx-build com -j auto:** Medido aqui: documentação de API do rich do zero 7.257 contra 7.449 ms (2,5%); o incremental sem mudança já fica em 621 ms.
+- **pdoc no lugar do Sphinx autodoc:** Medido aqui: 57 módulos do rich em 5.547 ms com pdoc contra 7.449 ms do Sphinx do zero, mas o Sphinx incremental fica em 621 ms e o pdoc refaz tudo sempre.
+- **Vitest no lugar do Jest só pela velocidade:** Medido aqui: com a configuração padrão o Vitest 5 levou 8.059 ms na suíte de 1.600 testes contra 1.866 ms do Jest com ts-jest e cache. Só passa à frente com isolate: false (928 ms), que já é item próprio.
+- **node --watch no lugar do nodemon:** Medido aqui: o vigia do node --watch usou 44 MB contra 61 MB do nodemon, mas reiniciou o servidor em 242 ms contra 60 ms depois de salvar, mediana de 7. Economia pequena de RAM e reinício 4 vezes mais lento.
+- **npm ci com --prefer-offline:** Medido aqui: com o cache do npm cheio e lockfile, 8.184 contra 8.223 ms, mediana de 3. O npm ci já usa o cache quando o lockfile tem integridade.
+- **build.reportCompressedSize: false no Vite:** Medido aqui: 886 contra 785 ms com a opção ligada, mediana de 7, ou seja, ruído. Com um pacote só, calcular o tamanho em gzip custa quase nada.
+- **@vitejs/plugin-react-swc no lugar do plugin-react no Vite 8:** Medido aqui: 937 ms contra 737 a 889 ms do plugin padrão, mediana de 5. No Vite 8 o plugin padrão já transforma com Oxc, então o SWC não ganha nada.
+- **build.target esnext no Vite:** Medido aqui: 721 contra 662 ms, mediana de 5. O alvo padrão já é de navegador atual e quase não há o que rebaixar.
+- **tsc --incremental no TypeScript 7:** Medido aqui: 571 ms com o .tsbuildinfo quente contra 532 ms sem, e 0,47 s com um arquivo mudado. O compilador nativo já é rápido o bastante pra checagem completa; ficou só pro TypeScript 5.
+- **Sourcemap mais barato no build de dev do webpack:** Medido aqui: com swc-loader, source-map 3.249 ms, eval-cheap-module-source-map 3.059 ms e eval 2.999 ms, mediana de 3; no Rspack, 499 contra 471 ms. Diferença de até 8%.
+- **vite build --watch no lugar de rodar o build de novo:** Medido aqui: a reconstrução levou 540 ms (526 a 609, n=5) contra 662 a 889 ms do build completo, e o processo fica com 251 MB parado. Menos de 300 ms de ganho, porque o Vite 8 já é rápido no build inteiro.
+- **Maven offline (-o) pra acelerar o build:** Medido aqui: clean package 20.605 contra 20.696 ms; com versões fixas o Maven já não vai à rede.
+- **Gradle --offline no build do dia a dia:** Medido aqui: build sem mudança 928 contra 932 ms; com dependências fixas e já baixadas não há consulta à rede.
+- **configuration-cache.parallel do Gradle:** Medido aqui: 773 contra 753 ms com o configuration cache comum; sem ganho em projeto de 14 módulos.
+- **Gradle só no módulo mexido (:modulo:build):** Medido aqui: 1.510 contra 1.735 ms do build inteiro; o Gradle já pula o que está em dia, diferente do Maven.
+- **go build -p 2 pra gastar menos RAM com jogo aberto:** Medido aqui: kopia do zero 53.765 contra 43.948 ms (22% mais lento) pra baixar o pico de 486 para 367 MB; com 16 GB não compensa.
+- **GOGC=200 no go build:** Medido aqui: kopia do zero 48.167 contra 43.948 ms e pico de 529 contra 486 MB; ficou pior.
+- **go test -vet=off pra acelerar os testes:** Medido aqui: 27.442 contra 27.823 ms; o resultado do vet já fica no cache.
+- **directoryFilters no gopls pra tirar a pasta de testes:** Medido aqui: 340 e 246 MB contra 272 e 281 MB; dentro do ruído.
+- **GOGC=50 no gopls:** Medido aqui: 237 a 242 MB contra 272 a 281 MB parado, mas hover de 1.050 contra 910 ms; 35 MB não pagam.
+- **target-dir separado pro rust-analyzer:** Medido aqui: cargo build com o check do r-a rodando junto 860 contra 954 ms (10%) e 138 MB a mais de disco; o cargo 1.97 já não reconstrói tudo quando o RUSTFLAGS do terminal é outro (80 contra 79 ms).
+- **Desligar o cachePriming do rust-analyzer pra gastar menos RAM:** Medido aqui: parado fica em 689 a 745 contra 829 a 848 MB, mas a primeira busca de referências leva 2.373 a 2.413 contra 579 a 597 ms e a RAM termina maior (1.024 a 1.080 contra 912 a 929 MB).
+- **codegen-units 16 no perfil dev:** Medido aqui no ripgrep: build limpo igual (8.976 contra 8.975 ms) e rebuild mais lento (707 contra 632 ms); o rg de debug ficou igual (29 contra 30 ms).
+- **opt-level 1 no perfil dev inteiro:** Medido aqui no ripgrep: o rg de debug ficou 2,7 vezes mais rápido (11 contra 30 ms), mas o build limpo foi de 8.975 para 25.203 ms e o rebuild de 632 para 863 ms; o item existente de dependências otimizadas no perfil dev cobre o caso sem pesar no seu código.
+- **engine="pyarrow" no pd.read_csv:** Medido aqui com pandas 3.1: 1.267 ms e 544 MB contra 961 ms e 453 MB do motor C padrão no CSV de 2 milhões de linhas, mediana de 3; com dtype_backend="pyarrow" ficou em 1.195 ms. O motor C do pandas 3 já é rápido e o pyarrow ainda paga a própria importação.
+- **scipy.fft no lugar do np.fft:** Medido aqui: rfft de 4 milhões de amostras em 151 ms no scipy.fft contra 107 ms no np.fft, e 113 ms com workers=-1, mediana de 3. O ganho de verdade está em usar rfft e next_fast_len, que já é item.
+- **Feather como formato intermediário dos DataFrames:** Medido aqui: ler o Feather de 2 milhões de linhas levou 135 ms contra 77 ms do Parquet, e o arquivo ficou com 69,3 contra 22,2 MB, mediana de 5. Parquet ganha nos dois.
+- **pickle como cache de DataFrame:** Medido aqui: grava rápido (119 contra 388 ms do Parquet), mas lê em 87 contra 77 ms e ocupa 166,0 contra 22,2 MB, além de não ser seguro abrir pickle de terceiros e quebrar entre versões do pandas.
+- **saveRDS como cache de tabela no R:** Medido aqui: saveRDS de 2 milhões de linhas levou 4.946 ms e o readRDS 532 ms, contra 422 ms do fwrite e 176 ms do fread. Só ganha em tamanho (23,8 MB), e para isso Parquet também serve.
+- **Usar Figure e FigureCanvasAgg sem pyplot pra abrir mais rápido:** Medido aqui: importar o pyplot com backend Agg levou 547 ms contra 535 ms importando só Figure e FigureCanvasAgg, mediana de 7. Diferença dentro do ruído.
+- **Pré-gerar o cache de fontes do matplotlib:** Medido aqui: com o cache vazio o primeiro gráfico levou 1.397 contra 565 ms, mas isso só acontece uma vez por versão do matplotlib; não justifica mexer no empacotamento.
+- **Tirar bbox_inches="tight" do savefig:** Medido aqui: 79,9 contra 68,6 ms por gráfico simples, mediana de 7. A diferença de 16% some no meio do script e o corte das margens vale mais no relatório; layout constrained foi o mais lento (108 ms).
+- **groupby com sort=False no pandas:** Medido aqui: 49,6 contra 51,8 ms em 2 milhões de linhas com 50 grupos, mediana de 5. Ganho de 4%, nada a fazer.
+- **np.random.default_rng no lugar das funções antigas do np.random por velocidade:** Medido aqui: 10 milhões de normais em 113 contra 143 ms, mediana de 3. Ganho pequeno; vale usar default_rng por qualidade do gerador, não por tempo.
+- **format= explícito no pd.to_datetime:** Medido aqui: 360 contra 443 ms em 2 milhões de datas ISO, mediana de 3. O pandas 3 já deduz o formato pela primeira linha; o ganho de 19% não justifica item próprio.
+- **solve_ivp no lugar do odeint pra simular circuito:** Medido aqui no RLC com 2.000 pontos: solve_ivp RK45 levou 6,4 ms e LSODA 4,9 ms contra 1,2 ms do odeint, mediana de 3 a 5. A interface nova é mais cômoda, mas mais lenta; não vale trocar por desempenho.
+- **fsync=off no PostgreSQL de teste:** Medido aqui: 8.207 contra 7.923 transações por segundo do synchronous_commit=off com 4 clientes (4%); ganha 26% só com 1 cliente e corrompe o banco numa queda de energia.
+- **Socket Unix no lugar de TCP pro PostgreSQL:** Medido aqui: 45.738 contra 41.904 consultas por segundo com 1 cliente (9%), dentro do ruído desta máquina.
+- **work_mem maior pra ordenar no PostgreSQL:** Medido aqui: ordenar 1 milhão de linhas levou 1.460 ms com 128MB contra 691 ms com o padrão de 4MB; o padrão saiu mais rápido aqui.
+- **maintenance_work_mem maior pra criar índice:** Medido aqui: 1.511 ms com 512MB contra 1.361 ms com 64MB num índice de 1 milhão de linhas; sem ganho.
+- **wal_level=minimal pra carga em lote:** Medido aqui: COPY de 1 milhão de linhas em 321 contra 374 ms (14%), e desliga réplica e backup contínuo; UNLOGGED faz mais com menos efeito colateral.
+- **pg_dump em diretório com -j4:** Medido aqui: 644 ms contra 526 ms do -Fc com zstd numa base de 1 milhão de linhas; paralelo só compensa em base com várias tabelas grandes.
+- **Valkey no lugar do Redis pra ganhar RAM:** Medido aqui: 12,8 contra 12,7 MB parado e 52,2 contra 52,1 MB com 200 mil chaves; mesma RAM e mesmo tempo de carga.
+- **activedefrag ou MEMORY PURGE no Valkey depois de apagar muito:** Medido aqui: activedefrag não liga no pacote, que usa o jemalloc do sistema; MEMORY PURGE baixou o RSS de 112,1 para 110,1 MB depois de apagar 80% das chaves.
+- **Caddy pra servir estático em casa:** Medido aqui: 40.340 requisições por segundo com 46 MB de RSS contra 107.083 e 3 MB do lighttpd; só vale pelo HTTPS automático.
+- **GOMEMLIMIT ou GOGC=50 no Caddy:** Medido aqui: GOMEMLIMIT=24MiB não baixou o RSS (48,3 contra 47,6 MB) e derrubou a vazão com gzip de 756 para 467 por segundo; GOGC=50 baixou só 12% (41,9 MB).
+- **dufs pra servir arquivo na rede de casa:** Medido aqui: 766 requisições por segundo no index.html, quase o mesmo que o python http.server (622) e muito abaixo do lighttpd; serve pela interface de upload, não pela velocidade.
+- **sendfile e open_file_cache no nginx de casa:** Medido aqui: arquivo de 20 MB a 188 com sendfile contra 234 sem e 217 com open_file_cache por segundo; tudo dentro do ruído desta máquina, sem ganho claro.
+- **LightGBM no lugar do XGBoost (ou o contrário):** Medido aqui: 100 mil linhas, 200 árvores: com 4 threads LightGBM 1.759 ms contra XGBoost 1.564 ms; com 1 thread 2.962 contra 2.873 ms; acerto de 97,0% e 97,7%. Diferença abaixo de 15% e trocando de lado; vale usar o que o projeto já usa.
+- **int8 dinâmico em rede convolucional:** Medido aqui: a CNN pequena passada por quantize_dynamic ficou 6 vezes mais lenta, 5,203 contra 0,827 ms com 1 thread e 33,7 contra 3,5 ms em lote de 16, porque as convoluções viram ConvInteger. Só vale em MLP e camadas lineares.
+- **OpenVINO no lugar do onnxruntime pra modelo pequeno:** Medido aqui: CNN 0,489 contra 0,288 ms, MLP em lote de 64 1,758 contra 1,182 ms, partida 353 contra 265 ms e 144 contra 85 MB, e 185 MB no disco; ainda tenta mandar telemetria na primeira execução.
+- **Salvar o modelo ONNX já otimizado pra abrir mais rápido:** Medido aqui: criar a sessão do MLP 36,0 contra 37,3 ms, da CNN 3,9 contra 2,7 ms e do int8 11,6 contra 7,8 ms. Poucos milissegundos, e o arquivo salvo fica preso ao processador onde foi gerado.
+- **Uma thread só no onnxruntime pra toda previsão de uma entrada:** Medido aqui: no MLP 1 thread deu 0,507 contra 0,620 ms com 4, mas na CNN 1 thread deu 0,827 contra 0,288 ms com 4. Depende do modelo; o que vale sempre é desligar o spin nas tarefas espaçadas.
+- **assume_finite no scikit-learn pra acelerar previsão:** Medido aqui: 2.000 previsões de uma linha numa regressão logística, 159 contra 154 ms (3%). O custo está no resto da validação; converter pra ONNX resolve de verdade.
+- **PCA com svd_solver randomized forçado:** Medido aqui: matriz de 20 mil por 1.000, 50 componentes: randomized 666 ms, padrão auto 397 ms e full 2.136 ms. O padrão já escolhe bem e forçar randomized piorou.
+- **JAX com jit pra rodar modelo pronto:** Medido aqui: MLP com uma entrada 0,803 ms no JAX com jit contra 0,507 ms no onnxruntime, e em lote de 64 3,256 contra 1,182 ms; a partida leva 954 contra 265 ms. O jit ajudou contra o JAX sem jit numa entrada (1,870 ms), mas não chega no onnxruntime.
+- **fsmonitor do git com watchman no git status:** Medido aqui: o fsmonitor embutido não existe no Linux no git 2.43 (fsmonitor--daemon not supported on this platform), e pelo gancho do watchman 4.9 o git status em 15 mil arquivos levou 38,1 ms contra 11,1 ms só com untrackedCache (mediana de 9); ficou mais lento.
+- **diff.algorithm=histogram como padrão do git:** Medido aqui: diff de 220 mil linhas em 466 contra 459 ms do myers (mediana de 5) e log -p de 3.000 commits em 924 contra 1.017 ms (9%); no arquivo com funções reordenadas foi 79 contra 138 ms, mas o diff saiu com 329.631 linhas contra 107.430 do myers. Ganho de tempo só em caso raro e com saída pior.
+- **exiftool com -fast2 pra ler pasta de fotos:** Medido aqui: 150 contra 148 ms em 30 fotos locais (mediana de 5); só ajuda em leitura por rede ou de arquivo muito grande.
+- **jpegtran -optimize -progressive nas fotos do acervo:** Medido aqui: 30 fotos de câmera ficaram 11% menores (153,8 para 136,9 MB) sem perda, mas cada foto passou a levar 243 ms pra decodificar contra 87,5 ms (mediana de 5), e o JPEG XL sem perda (item já na lista) dá mais redução e volta ao JPEG idêntico. O mozjpeg sem perda deu 12,3% levando 36,7 s.
+- **cjxl com esforço menor (-e 3 ou -e 5) pra JPEG XL com perda:** Medido aqui: em 9 fotos, -e 5 levou 1.633 contra 1.951 ms do padrão -e 7 (16%) e -e 3 levou 942 ms, mas com arquivo 10% maior e SSIM pior (0,7815 contra 0,7932); mediana de 3. Pouco ganho ou perda de qualidade.
+- **x264 veryfast no lugar do medium pra exportar vídeo:** Medido aqui: 20 s de 1080p em crf 23 levaram 5,6 contra 10,8 s, com 11,7 contra 13,6 MB, mas SSIM 0,9929 contra 0,9943 (1 rodada); mais rápido porque perde detalhe, sem ganho limpo. Pra gravar, o item de x264 superfast continua valendo.
+- **x265 no lugar do x264 pra exportar no processador:** Medido aqui: 6 s de 1080p, x265 medium crf 28 deu 2,87 MB em 5,7 s contra 4,08 MB em 3,2 s do x264 medium crf 23, mas com SSIM 0,9906 contra 0,9943 (1 rodada); arquivo menor por qualidade menor e 1,8 vezes mais tempo.
+- **ffmpeg com -threads acima do número de núcleos:** Medido aqui: x264 medium em 6 s de 1080p levou 3.061 ms com -threads 8 contra 3.201 ms no automático (4%, mediana de 3) e usou 657 contra 609 MB de RAM.
+- **Copiar o áudio (-c:a copy) ao recodificar o vídeo pra ganhar tempo:** Medido aqui: 4.747 contra 4.745 ms com AAC (mediana de 3); o áudio custa quase nada perto do vídeo. Continua certo por não perder qualidade, mas não acelera.
+- **Índice de bitmap no repositório local de origem pra clonar mais rápido:** Medido aqui: clone por file:// de 25 mil commits em 6.792 contra 7.743 ms (12%, mediana de 3); o pico de RAM do servidor caiu de 278 para 130 MB, mas o tempo do cliente quase não muda. Servidor git de casa (Gitea, Forgejo) já faz isso sozinho.
+- **git worktree no lugar de um segundo clone local:** Medido aqui: worktree add em 1.427 ms contra 1.400 ms do clone pelo caminho (mediana de 5), e o clone pelo caminho já compartilha os objetos por hardlink; sem ganho de tempo nem de disco que justifique, fica só a conveniência.
+- **core.splitIndex nos repositórios grandes:** Medido aqui: add, commit e reset em 15 mil arquivos levaram 179 contra 188 ms (5%, mediana de 7).
+- **pack.compression=1 pra acelerar o gc:** Medido aqui: repack completo de 25 mil commits em 7.171 contra 7.721 ms (7%, mediana de 3), com pack de 42 contra 41 MB.
+- **Ignorar pasta de build no .gitignore pra acelerar o git status:** Medido aqui: com 20 mil arquivos soltos em build/, git status levou 11,9 ms e com a pasta ignorada 17,0 ms (mediana de 7); o git não desce na pasta não rastreada no modo normal. Ignorar continua certo pra não poluir o status, mas não acelera.
+- **dtostrf no lugar do printf com float no AVR:** Medido aqui: 4.882 contra 4.910 bytes de flash (0,6%), porque a conversão de float continua ligada; o ganho de verdade vem de tirar o float (ponto fixo).
+- **LTO num firmware AVR de um arquivo só:** Medido aqui: 4.910 bytes com e sem -flto; só ajuda com vários arquivos, e o Arduino já liga sozinho.
+- **-O2 no lugar de -Os no firmware AVR:** Medido aqui: 5.008 contra 4.910 bytes (2% maior) sem ganho de tempo que valha num firmware que espera a serial.
+- **--max-allocs-per-node alto no sdcc:** Medido aqui no STM8: 830 contra 854 bytes (2,8% menor) com compilação 5,4 vezes mais lenta (1,41 contra 0,26 s); --opt-code-size deu só 848 bytes.
+- **.options interp no ngspice:** Medido aqui: 662 contra 715 ms e 32,5 contra 32,9 MB; quando o passo já é parecido com o tstep não muda nada, o que ajuda é o .save.
+- **const() nas constantes do MicroPython:** Medido aqui no port unix: 6.642 contra 7.320 us (9%); bom hábito, mas ganho pequeno perto de viper e .mpy.
+- **--ieee-asserts=disable no GHDL:** Medido aqui: 2.136 contra 2.232 ms (4%), dentro do ruído; o ganho é trocar mcode por LLVM.
+- **octave-cli no lugar de octave --no-gui:** Medido aqui: 68 contra 77 ms na partida e mesma RAM (42 MB); já coberto pelo item do -W e --norc.
+- **WINEDEBUG=-all pra abrir jogo mais rápido:** Medido aqui: wine cmd /c exit levou 181 ms com o log padrão contra 183 ms com -all (mediana de 7). Num reg query recursivo de 1.266 ms caiu pra 1.115 ms (12%). Só ajuda programa que enche o log de fixme; não muda a abertura.
+- **mscoree e mshtml desligados ao criar o prefixo:** Medido aqui: wineboot -i em 9.571 ms e 690 MB sem override contra 10.073 ms e 690 MB com; sem wine-mono e wine-gecko instalados o Wine já pula os dois. Com o mono instalado mudaria, mas aí quebra jogo que precisa de .NET.
+- **winemenubuilder desligado pra criar prefixo mais rápido:** Medido aqui: 8.624 contra 9.571 ms (10%, dentro da variação de 3 rodadas) e o mesmo tamanho. Serve pra não encher o menu de atalhos, não pra velocidade.
+- **gambatte no lugar do mGBA pro Game Boy:** Medido aqui: em tempo real, 1,73 contra 1,87 s de CPU em 15 s (7%) e a mesma RAM. Sem limite de quadros o gambatte foi 23% mais rápido, mas a 60 quadros a diferença some.
+- **mgba-sdl sozinho no lugar do RetroArch pra gastar menos RAM:** Medido aqui: 151 MB de RSS nos dois. E o mgba-sdl, com o áudio dummy da máquina sem som, girou a 339% de CPU contra 18% do RetroArch.
+- **Cache de informações dos núcleos do RetroArch:** Medido aqui: abertura em 129 ms com core_info_cache_enable contra 133 ms sem (3%), com 250 arquivos .info.
+- **video_threaded no RetroArch pra aliviar a CPU:** Medido aqui: 3,77 contra 3,73 s de CPU em 15 s com snes9x em tempo real; igual.
+- **Reamostrador do RetroArch na qualidade máxima:** Medido aqui: 4,44 s de CPU em 15 s na qualidade 5 contra 3,79 s no padrão e 3,73 s na mínima. A máxima custa 17% e a mínima não ganha nada sobre o padrão; a regra de não subir já está no item do reamostrador do PipeWire.
+- **Desligar os dispositivos de som que o jogo DOS não usa:** Medido aqui: DOSBox com programa animado, 1,90 contra 1,93 s de CPU em 10 s (2%) sem Sound Blaster, speaker, Tandy e Disney.
+- **Hash maior no Stockfish pra analisar mais rápido:** Medido aqui: bench com 4 threads até profundidade 18 levou 6.541 ms com 16 MB, 7.001 ms com 64 MB e 6.746 ms com 256 MB. Em busca curta não muda; em análise longa de uma posição só pode ajudar, mas isso não foi medido.
+- **gamemode junto com o nula-gamer:** Medido aqui: o gamemoded parado usa 2,6 MB de RSS e o gamemoderun soma uns 19 ms na abertura. É barato, mas repete o que o nula-gamer já faz.
+- **Hunk de 2048 bytes no CHD de DVD:** Medido aqui: 80,8 contra 82,2 MB (1,7% menor) e extrair ficou 10% mais lento (4,0 contra 3,6 s).
+- **Chromium com --renderer-process-limit pra poupar RAM:** Medido aqui: 10 abas em 10 sites, limite de 4 processos deu 1.226 a 1.267 MB contra 1.313 a 1.328 MB (6% menos), juntando sites diferentes no mesmo processo; não paga a perda de isolamento.
+- **Chromium em modo de aparelho fraco (--enable-low-end-device-mode):** Medido aqui: 14% menos PSS (1.118 a 1.135 contra 1.313 a 1.328 MB), mas o teste de JavaScript ficou 46% mais lento (4.687 contra 3.211 ms); com 16 GB não compensa.
+- **Chromium com V8 em lite mode (--js-flags=--lite-mode):** Medido aqui: 9% menos PSS (1.197 a 1.210 MB) e JavaScript 65% mais lento (5.284 contra 3.211 ms); junto com o modo de aparelho fraco não ganhou mais nada.
+- **WebKitGTK (Epiphany, luakit) como navegador leve:** Medido aqui: as mesmas 10 abas no WebKitGTK 2.52 ocuparam 2.153 a 2.185 MB contra 1.834 a 1.895 MB do motor Chromium no mesmo Xvfb, uns 16% a mais.
+- **Back-forward cache desligado no Chromium:** Medido aqui: uma aba navegando por 5 páginas ficou em 431 a 452 MB com o padrão e 434 a 455 MB com --disable-features=BackForwardCache; sem diferença.
+- **--single-process nos apps com QtWebEngine:** Medido aqui: janela com uma página caiu de 408 a 410 MB pra 378 a 401 MB (uns 4%), num modo que o Chromium não suporta e que derruba tudo junto se a página travar.
+- **escape-time 0 no tmux:** Medido aqui: o ESC chega em 501 ms com escape-time 500 contra 10,7 ms com 10 e 6,9 ms com 0, mas o tmux 3.5 do Void já usa 10 ms como padrão.
+- **most no lugar do less:** Medido aqui: abrir log de 90 MB deu 4,3 ms no most contra 5,1 ms no less e 9,7 contra 9,6 MB (empate).
+- **ss no lugar de netstat e lsof:** Medido aqui: com 3 mil sockets, ss -tlnp 18,0 ms, netstat 24,2 ms e lsof 42,1 ms; poucos milissegundos num comando que se roda de vez em quando.
+- **hist_ignore_dups no lugar de hist_ignore_all_dups no zsh:** Medido aqui: 50 mil linhas e 300 comandos novos deram 30,3 ms com all_dups contra 33,3 ms; a opção não custa nada.
+- **vcs_info só com git no zsh:** Medido aqui: 3,2 contra 2,2 ms por prompt fora de repositório (50 prompts em 158,6 contra 112,0 ms); 1 ms não vale um item próprio.
+- **Opções do fzf pra filtrar mais rápido (--algo=v1, --no-sort, --exact):** Medido aqui: filtrar 1 milhão de caminhos deu 202 a 214 ms com qualquer opção contra 207 ms do padrão.
+- **status.showUntrackedFiles=no no repositório de dotfiles:** Medido aqui: git status com 40 mil arquivos fora do repositório levou 8,6 contra 3,9 ms; o git já não desce nas pastas não rastreadas, o ganho real é só tirar a lista da tela.
+- **Samba sem impressoras (load printers = no, disable spoolss):** Medido aqui: sem CUPS instalado o smbd ficou igual, 17,5 MB de PSS e pronto em 70 contra 75 ms.
+- **use sendfile = yes no Samba:** Medido aqui: get de 256 MB pelo veth em 293 e 297 ms contra 283 e 333 ms do padrão, dentro do ruído; num gigabit o cabo limita antes da CPU.
+- **min receivefile size no Samba:** Medido aqui: put de 256 MB em 278 e 316 ms contra 295 e 332 ms do padrão, cerca de 5%.
+- **Samba com store dos attributes = no:** Medido aqui: criar 300 arquivos numa pasta de 30.000 em 138 contra 143 e 147 ms só com case sensitive, cerca de 4%.
+- **Trocar Samba por HTTP ou rsync pra arquivo grande:** Medido aqui: 256 MB a 400 Mbit/s e 7 ms de RTT em 359 Mbit/s no smbclient, 353 no rsync e 365 no curl; sem diferença.
+- **python -m http.server com --protocol HTTP/1.1:** Medido aqui: wget -r da pasta de 2.008 arquivos em 30.323 contra 29.189 ms em HTTP/1.0, sem ganho.
+- **tar com zstd -1 pela Wi-Fi pra pasta de fotos:** Medido aqui: 1.715 contra 1.796 ms do tar puro com dados incompressíveis a 100 Mbit/s, cerca de 5%.
+- **Avahi desligado pra poupar RAM:** Medido aqui: avahi-daemon sem D-Bus com 1,0 MB de PSS e 3,7 MB de RSS; pouco pra valer perder a descoberta de impressora e de aparelhos.
+- **rpcbind desligado:** Medido aqui: 1,2 MB de PSS e 4,0 MB de RSS parado; ganho pequeno demais.
+- **arp-scan no lugar do nmap -sn pra achar aparelho:** Medido aqui: 1.857 contra 1.893 ms numa /24 com as opções padrão; só com -r 1 caiu pra 1.092 ms, com menos repetição e risco de não ver aparelho dormindo.
+- **ss no lugar do netstat:** Medido aqui: com 10 mil sockets, ss -tan em 23,2 contra 27,8 ms e com -p 66,4 contra 68,7 ms; diferença pequena no uso de casa.
+- **tcp_rmem máximo de 32 MB pra download de longe:** Medido aqui: 400 Mbit/s com 80 ms de RTT deram 376 contra 365 Mbit/s do padrão de 6 MB, cerca de 3%.
+- **Jumbo frame (MTU 9000) no cabo entre os PCs:** Medido aqui: no veth 15,2 contra 14,0 Gbit/s (9%), com a CPU saturada nos dois; num gigabit real o cabo limita bem antes.
+- **Desligar o conntrack pro tráfego da rede de casa:** Medido aqui: com firewall nft e conntrack no receptor, 15,0 contra 14,4 Gbit/s sem firewall, dentro do ruído.
+- **dhcp-authoritative no dnsmasq:** Medido aqui: aparelho pedindo IP de outra rede pegou endereço em 109 contra 116 ms do padrão com o udhcpc, sem diferença.
 
 ## Como medi
 
@@ -7787,5 +11237,8 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 - 404 em diante: VMs com qemu-img e fio em imagens qcow2, ffmpeg com x264, VP8 e VP9, kopia, restic, borg e rustic em 906 MB de /usr, Btrfs e dd em loop sobre a RAM (mostra custo de CPU, não o limite do NVMe), SQLite com 2 a 5 milhões de linhas; mediana de 3 a 30 rodadas.
 - 506 em diante: scrcpy decodificando H.264, H.265 e AV1 em software, PrusaSlicer e Cura fatiando peças reais, kicad-cli, uutils contra GNU num CSV de 127 MB com a saída num pipe (o GNU e o uutils pulam trabalho quando a saída é /dev/null); itens de kernel e Mesa vêm das fontes, medidos em outro hardware.
 - 601 em diante: Blender, Inkscape, darktable, RawTherapee, GIMP, Krita e Godot em linha de comando; LilyPond, MuseScore, FluidSynth, SoX e ffmpeg; Tesseract, ocrmypdf, PyMuPDF, biber, aspell e hunspell; sway sem tela pra lançadores, papel de parede, grim e área de transferência; ngspice, Go, Java e ffmpeg. Itens de jogo (NTSYNC, lsfg-vk, cache do Mesa) vêm das fontes.
+- 701 em diante: GCC, clang, clangd, sanitizers, heaptrack, perf; mypy, pytest, coverage, memray, uv; Vite, Rspack, esbuild, tsc, pnpm; Gradle, Maven, jlink, go test, golangci-lint, cargo. Projetos de verdade (yaml-cpp, rich, apps React de teste) medidos aqui.
+- 801 em diante: pandas, numpy, scipy, R, Octave e Miller com dados sintéticos; PostgreSQL, Valkey, nginx, lighttpd, Caddy e mosquitto só em localhost; scikit-learn, LightGBM, onnxruntime e faiss na CPU; git com repositórios gerados, exiv2, ImageMagick, vips, SVT-AV1 e ffmpeg com fotos e vídeo de teste. A máquina estava carregada por outras medições em parte do tempo, então os números são medianas intercaladas.
+- 901 em diante: simavr, MicroPython, sigrok, ghdl, yosys e pyserial numa pty; Wine 64 bits, chdman, DOSBox, RetroArch e Stockfish; bash, zsh, fish e o motor Chromium pelo QtWebEngine (Firefox e Chromium não instalaram aqui); rede entre namespaces com um emulador de Wi-Fi feito pra isso, porque o kernel da nuvem não tem netem. Wi-Fi de verdade, adb com aparelho e PlatformIO ficaram sem medida.
 - 586 em diante (escola): relatório de 22 páginas compilado em Typst, pdflatex e lualatex, Verilog no Icarus e no Verilator, SymPy contra SymEngine, OpenBLAS com 1 e 4 threads, matplotlib, gnuplot, Octave e Jupyter, todos com mediana de 3 a 5 e a RAM de pico.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.

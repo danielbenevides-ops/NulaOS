@@ -16,3 +16,10 @@ chrt
 uuidparse
 mcookie
 cal
+kill
+hexdump
+hd
+rename
+uuidgen
+logger
+lsmem

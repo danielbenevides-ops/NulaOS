@@ -8,16 +8,22 @@ mod chrt;
 mod column;
 mod comum;
 mod findmnt;
+mod hexdump;
 mod flock;
 mod look;
 mod mcookie;
 mod md5;
 mod ionice;
+mod kill;
 mod numeros;
+mod rename;
 mod renice;
 mod taskset;
+mod uuidgen;
 mod uuidparse;
 mod libmount;
+mod logger;
+mod lsmem;
 mod scols;
 mod getopt_cmd;
 mod gnu_getopt;
@@ -140,8 +146,37 @@ pub extern "C" fn main(_argc: libc::c_int, _argv: *const *const libc::c_char) ->
             }
             cal::main(args)
         }
+        // o Void não tem o kill do util-linux: não há C pra onde repassar
+        b"kill" => kill::main(args),
+        // hd é o mesmo programa (formato canônico); o C é sempre o hexdump
+        b"hexdump" | b"hd" => hexdump::main(args),
+        b"lsmem" => {
+            if comum::traduziria() {
+                comum::repassa_c("lsmem", &args);
+            }
+            lsmem::main(args)
+        }
+        b"logger" => {
+            if comum::traduziria() {
+                comum::repassa_c("logger", &args);
+            }
+            logger::main(args)
+        }
+        b"uuidgen" => {
+            if comum::traduziria() {
+                comum::repassa_c("uuidgen", &args);
+            }
+            uuidgen::main(args)
+        }
+        // o Ubuntu instala como rename.ul
+        b"rename" | b"rename.ul" => {
+            if comum::traduziria() {
+                comum::repassa_c("rename", &args);
+            }
+            rename::main(args)
+        }
         _ => {
-            comum::eprint_bytes(b"nula-utillinux: ferramentas: getopt rev namei whereis findmnt column setsid flock look taskset ionice renice chrt uuidparse mcookie cal\n");
+            comum::eprint_bytes(b"nula-utillinux: ferramentas: getopt rev namei whereis findmnt column setsid flock look taskset ionice renice chrt uuidparse mcookie cal kill hexdump hd rename uuidgen logger lsmem\n");
             1
         }
     };

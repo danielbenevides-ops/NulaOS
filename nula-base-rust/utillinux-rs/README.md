@@ -29,12 +29,18 @@ testes daqui, o Rust roda com `NULA_UL_COMPAT=2.39` pra fazer como o 2.39 e pode
 | uuidparse | 990/990 contra o 2.39 e 844/844 contra o 2.41 | 1,08 → 0,91 ms; 21,9 → 12,5 ms (6000 da entrada) | 2284 → 1572 KB | sim |
 | mcookie | 834/834 (stderr e código; o stdout é aleatório, só o formato) + MD5 20/20 | 0,99 → 0,80 ms; 31,1 → 30,3 ms (20 MB) | 2112 → 1236 KB | sim |
 | cal | 2954/2954 + 6554/6554 (2 sementes; metade contra o 2.39, metade contra o 2.41) | 1,02 → 0,95 ms; 1,06 → 0,87 ms (`-y`); 5,1 → 2,3 ms (2000 meses) | 2320 → 1468 KB | sim |
+| kill | 6262/6262 (2.41 e 2.39, só dentro de `unshare -p`) | 0,93–1,19 → 0,74–0,84 ms | 1916–2044 → 1068–1184 KB | sim |
+| hexdump, hd | 7286 + 11685 + 11684, todos iguais (3 sementes) | 1,02 → 0,87 ms (100 B); 30,4 → 20,4 ms (`-C` 300 KB); 29,1 → 16,0 ms (`-c`) | ~2260 → 1332–1396 KB | sim |
+| rename | 3484 + 7084, todos iguais (compara também a pasta depois) | 0,88–1,04 → 0,72–0,89 ms | ~2050 → 1148–1256 KB | sim |
+| uuidgen | 8530 + 12530, todos iguais | 0,90 → 0,76 ms; 2,61 → 0,95 ms (`-C 1000`) | 1940–2072 → 1264–1324 KB | sim |
+| logger | 5881 + 8681, todos iguais (só sockets Unix de teste) | 1,08 → 0,86 ms; 39,8 → 38,7 ms (2000 linhas) | 2080–2396 → 1276–1596 KB | sim |
+| lsmem | 3996 + 8796, todos iguais (/sys de verdade e árvores falsas) | 2,46 → 2,32 ms; 29,4 → 25,9 ms (2000 blocos, `-a`) | 2244 → 1436 KB | sim |
 
 Números completos em `medicoes/medicoes.txt`. "Ativada" quer dizer que o pacote põe o link
 `/usr/lib/nula/utillinux/bin/FERRAMENTA` (lista em `pacote/FERRAMENTAS`). Só é ativada a
 ferramenta que ficou igual ao C e não ficou pior em tempo nem em RAM.
 
-Binário: cerca de 1,6 MB (1.571.208 bytes), estático (static-pie com a glibc), só com a crate `libc`. O C de cada
+Binário: cerca de 1,8 MB (1.770.856 bytes na 0.2.0_1; era 1.571.208 na 0.1.0_2), estático (static-pie com a glibc), só com a crate `libc`. O C de cada
 ferramenta é pequeno, mas usa as bibliotecas do util-linux (libmount, libsmartcols, libblkid).
 
 Revisão 0.1.0_2 (13/12): compilado com o perfil enxuto (`../perfil/nula-enxuto.sh`: std recompilada
@@ -45,6 +51,14 @@ a RAM caía mais, mas os casos pesados ficavam até 27% mais lentos (findmnt -s 
 Testes de novo: 29210/29226 iguais (só o `-V` difere). Junto veio um conserto: com o stderr cheio
 ou fechado (`2>/dev/full`, `2>&-`) o C sai com erro no fim (close_stdout olha o stderr) e o Rust não
 saía; agora sai igual (getopt 3, os outros 1). Detalhes em `medicoes/medicoes.txt`, seção 13/12.
+
+Versão 0.2.0_1 (leva 11, 13/12): entram kill, hexdump/hd, rename, uuidgen, logger e lsmem. Nesta
+leva as referências 2.41.4 foram compiladas aqui (o arquivo da ferramenta do v2.41.4 na árvore
+2.39.3) e cada ferramenta foi comparada com o 2.41.4 e com o 2.39.3. Os C de referência são
+estáticos nas libs do util-linux (começam mais rápido que o C dinâmico do Void), então a medida de
+tempo favorece o C. Detalhes em `PROGRESSO-leva11.md` e `medicoes/medicoes.txt` (seção Leva 11).
+lscpu ficou de fora (grande demais pra ficar igual byte a byte nesta leva); wall, more e blkid
+também (opcionais).
 
 ## Como ligar
 
@@ -71,6 +85,15 @@ imprimir qualquer coisa. Com `NULA_UTILLINUX_DEBUG=1` ele avisa no stderr quando
 - taskset: faixa de CPUs que faz o C entrar em laço infinito (o C também trava; o Rust só repassa).
 - mcookie: `-m` que não seja um número decimal simples (sufixos como `1K`, zero à esquerda...).
 - chrt (2.41): o caso em que o 2.41 chama execvp sem comando (o C do 2.41 cai).
+- kill: nada (o Void não tem o kill do util-linux; `-h` e `-V` são do Rust).
+- hexdump/hd: `-L/--color` e `_L`, `TERMINAL_COLORS_DEBUG`, locale de LC_CTYPE/LC_NUMERIC que não
+  seja C/POSIX/C.*, formatos em que o C lê fora da string ou tem comportamento indefinido, `%s` sem
+  precisão segura, largura/precisão > 65536, contagens negativas, bloco > 16 MiB.
+- rename: `-i` com stdin num terminal ou com locale de mensagens que não seja C/POSIX/C.*.
+- uuidgen: `-t` e `-6` (relógio da libuuid, uuidd, MAC), e o getrandom falhar.
+- logger: `-n/--server` (rede), `-S 0` ou maior que 256 MiB, usuário fora do /etc/passwd sem `-t`.
+- lsmem: terminal no stdout, `LIBSMARTCOLS_*`/`ULPATH_DEBUG`, `--sysroot` enorme, nenhum bloco
+  memoryN ou block_size_bytes vazio/ilegível (mensagens com errno que sobrou).
 - cal: terminal no stdout (cores e largura do terminal), `--color` que não seja `auto`/`never`,
   locale de datas que não seja C/POSIX/C.UTF-8, `-c` que não seja número simples até 1000, `-n`
   acima de 10000, um argumento só que não é número nem nome de mês (datas como `now` ou
@@ -93,6 +116,13 @@ imprimir qualquer coisa. Com `NULA_UTILLINUX_DEBUG=1` ele avisa no stderr quando
 - cal: `--week` sem ano mostra o mês da semana pedida (o 2.39 mostrava o mês atual);
   `--week==N` aceito; o resto da diferença é de cores (vai pro C).
 - look, taskset, ionice, renice, mcookie, setsid, flock: só o texto do `-h` mudou (vai pro C).
+- kill: `-l 0xMÁSCARA`, `--list=0x...`, `-d/--show-process-state`.
+- hexdump: `-X/--one-byte-hex` e o laço de exibição com resto (`rem`).
+- rename: o nome vem do ul_basename (corta as barras do fim: "dir//" vira "dir").
+- uuidgen: `-C/--count`, `-6`, `-7` e opções mutuamente exclusivas.
+- logger: aviso do `-f` com mensagem ("; file is ignored"), limite do `-S` também no prefixo `<PRI>`.
+- lsmem: resumo com 32 colunas (2.39: 23), nó procurado em todos os blocos, block_size_bytes sem
+  `\n` lido inteiro (o 2.39 perdia o último caractere).
 
 Pra conferir chrt, uuidparse e cal contra o 2.41 de verdade, compilei aqui o C do 2.41.4 deles
 (o cal também no 2.39, porque o Ubuntu não traz o cal do util-linux):
@@ -120,13 +150,13 @@ Montar o pacote: `bash pacote/fazer_xbps.sh CAMINHO_DO_XBPS_CREATE`.
 ## Licenças
 
 Cada parte segue a licença do original (conferida no cabeçalho de cada .c):
-- GPL-2.0-or-later: getopt, namei, findmnt.
+- GPL-2.0-or-later: getopt, namei, findmnt, uuidgen, lsmem.
 - GPL-2.0-only: taskset, ionice, chrt.
-- BSD-4-Clause-UC: rev, whereis, column, look, renice, cal.
+- BSD-4-Clause-UC: rev, whereis, column, look, renice, cal, kill, hexdump, logger.
 - BSD-3-Clause: uuidparse (e o pedaço da libuuid).
 - LGPL-2.1-or-later: os pedaços da libmount e da libsmartcols, e a leitura de números (strutils).
 - MIT: flock.
-- Domínio público: setsid, mcookie e o MD5.
+- Domínio público: setsid, mcookie, rename, os nomes de sinais (signames) e o MD5.
 O pacote declara todas.
 
 ## O que testar no Void (util-linux 2.41.4)
@@ -148,5 +178,20 @@ pacote rust-src e de RUSTC_BOOTSTRAP=1), que o binário sai estático (static-pi
 RAM com o menor de muitas rodadas (com poucas o ruído passa de 100 KB). E os códigos de saída com
 `>/dev/full`, `2>/dev/full`, `>&-` e `2>&-` contra o util-linux 2.41 do Void.
 
-Não feitos: lsblk, lsns e lslocks (mudaram muito do 2.39 pro 2.41 e dependem de libblkid e
+Leva 11 (0.2.0_1), contra o C do Void:
+- kill: só dentro de `unshare -p -f --mount-proc` (testes/kill_casos.py já faz isso). No Void, com
+  `NULA_UTILLINUX=1`, o `kill` do PATH passa a ser este (util-linux) e não o do procps.
+- hexdump/hd: o C do Void é dinâmico; conferir `hd` (o Void instala?), `-X`, e a saída com
+  `LC_ALL` de verdade (pt_BR.UTF-8 vai pro C).
+- rename: nomes com barra no fim (ul_basename), `-i` num terminal.
+- uuidgen: `-C`, `-7` (hora certa), `-6`/`-t` (vão pro C; precisam do uuidd ou do clock.txt).
+- logger: SÓ com `-u` num socket de teste. Conferir no Void: as tabelas de nomes do `-p` (musl x
+  glibc), `--rfc5424` (timeQuality depende do adjtimex: aqui o relógio não está sincronizado, então
+  só `isSynced="0"` foi visto), e que o logger do Void vem sem `--journald`.
+- lsmem: a tabela com a libsmartcols 2.41 de verdade (aqui o 2.41 foi comparado com a
+  libsmartcols 2.39, NULA_UL_SCOLS=2.39), principalmente `-n` (largura sem cabeçalho) e `-J`.
+- Tirar `NULA_UL_COMPAT`/`NULA_UL_SCOLS` dos testes e apontar as referências pro /usr/bin do Void.
+
+Não feitos: lscpu (leva 11: 5.500 linhas de C, depende do processador e do hipervisor), wall, more,
+blkid. lsblk, lsns e lslocks (mudaram muito do 2.39 pro 2.41 e dependem de libblkid e
 libsmartcols 2.41, que não dá pra montar aqui; ficam pra uma sessão no Void de verdade).

@@ -14,10 +14,14 @@ Trocar o base-system do Void por Rust, peça por peça.
   (sysctl, free, uptime e pwdx no binário, sem link),
   testes contra o C, medições e .xbps.
 - `utillinux-rs/`: **getopt, rev, namei, whereis, findmnt, column, setsid, flock, look, taskset,
-  ionice, renice, chrt, uuidparse, mcookie e cal** do util-linux em Rust (nula-utillinux), testes
+  ionice, renice, chrt, uuidparse, mcookie, cal, kill, hexdump, rename, uuidgen, logger e lsmem** do util-linux em Rust (nula-utillinux), testes
   contra o C, medições e .xbps.
 - `kmod-rs/`: **lsmod, modinfo, depmod e modprobe (só consulta)** do kmod em Rust (nula-kmod),
   testes contra o kmod 34.2 compilado como no Void, medições e .xbps.
+- `iputils-rs/`: **tracepath, arping e clockdiff** do iputils 20250605 em Rust (nula-iputils),
+  testes contra o C em namespaces de rede próprios, medições e pacote .xbps opt-in.
+- `e2fs-rs/`: **lsattr, chattr e filefrag** do e2fsprogs 1.47.2 em Rust (nula-e2fs), testados só
+  em imagens próprias; e2label só leitura sem link; pacote .xbps opt-in.
 - `perfil/nula-env.sh`: o perfil Nula com `-ffat-lto-objects` no CFLAGS.
 - `substitutos/`: substitutos em Rust que já existem (uutils grep/findutils/sed/diffutils/procps,
   libbzip2-rs, rustls-libssl, brush), testados e medidos; os maduros viraram .xbps opt-in.

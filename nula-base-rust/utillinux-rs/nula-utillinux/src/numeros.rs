@@ -63,6 +63,18 @@ fn parse(s: &[u8], base0: u32) -> (bool, u64, bool, usize) {
     (neg, if estouro { u64::MAX } else { v }, estouro, i)
 }
 
+/// strtoumax(s, &end, base) da glibc: (valor, ERANGE?, fim). Negativo dá a volta; fim 0 = nada lido.
+pub fn strtoumax(s: &[u8], base: u32) -> (u64, bool, usize) {
+    let (neg, v, est, fim) = parse(s, base);
+    if fim == 0 {
+        return (0, false, 0);
+    }
+    if est {
+        return (u64::MAX, true, fim);
+    }
+    (if neg { v.wrapping_neg() } else { v }, false, fim)
+}
+
 /// ul_strtos64: Ok(n) ou Err(errno)
 pub fn ul_strtos64(s: &[u8], base: u32) -> Result<i64, i32> {
     if s.is_empty() {

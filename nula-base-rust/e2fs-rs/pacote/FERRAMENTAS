@@ -1,0 +1,7 @@
+# Ferramentas ligadas (links pro nula-e2fs em /usr/lib/nula/e2fs/bin). Só entra o que ficou
+# igual ao C nos testes e não ficou pior em tempo nem RAM (ver medicoes/medicoes.txt).
+# e2label fica no binário sem link: no uso comum (dispositivo de bloco) ele passa pro C e fica
+# mais lento. Chamar com: /usr/lib/nula/e2fs/bin/nula-e2fs e2label IMAGEM
+lsattr
+chattr
+filefrag
