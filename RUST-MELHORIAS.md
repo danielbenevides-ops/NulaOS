@@ -1,4 +1,4 @@
-# NulaOS: 700 melhorias, do Rust ao kernel
+# NulaOS: 800 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -7548,6 +7548,1110 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 
 **Nota:** O xdg-mime é um script de shell que tenta várias ferramentas antes de chegar ao file; só pesa em laço sobre muitos arquivos.
 
+## 701 a 800: programação em C e C++, Python, JS e TypeScript, Java, Go e Rust
+
+#### 701. clangd sem índice em segundo plano pros treinos de arquivo único
+**Categoria:** memória · **Componente:** clangd · **Esforço:** baixo · **Risco:** baixo
+
+Pra pasta de exercícios soltos de C++, rodar o clangd com --background-index=false (ou Index: Background: Skip no .clangd), e deixar o índice ligado só nos projetos com várias unidades.
+
+**Ganho:** Abrindo um .cpp do yaml-cpp: 198 MB de RSS sem índice contra 610 MB com o índice do projeto inteiro (3 vezes menos), 1o diagnóstico em 0,45 s nos dois, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem índice, ir pra definição e achar usos só enxergam os arquivos abertos. Com o índice já salvo em disco o clangd reabre usando 267 MB.
+
+#### 702. clangd no lugar do ccls pra indexar o projeto
+**Categoria:** ferramentas · **Componente:** clangd contra ccls · **Esforço:** baixo · **Risco:** baixo
+
+Usar o clangd como servidor de linguagem padrão de C e C++ no editor do Nula, com o índice em disco que ele já faz sozinho.
+
+**Ganho:** Índice inteiro do yaml-cpp (52 unidades, 4 threads): 10,9 s no clangd contra 17,4 s no ccls (1,6 vezes), e cache de 3,4 MB contra 33 MB do ccls; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ccls gasta menos RAM: 204 MB depois de indexar contra 610 MB do clangd, e 175 contra 267 MB ao reabrir com cache. Se a RAM do editor apertar, vale o ccls ou o item do clangd sem índice.
+
+#### 703. AddressSanitizer no lugar do Valgrind pra achar erro de memória
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=address contra valgrind memcheck · **Esforço:** baixo · **Risco:** baixo
+
+Pra caçar leitura fora do bloco, uso depois de liberar e parecidos, compilar com -g -fsanitize=address em vez de rodar o programa inteiro dentro do valgrind.
+
+**Ganho:** Programa de treino (map de 300 mil strings) com leitura além do bloco no fim: ASan com -O1 achou em 542,5 ms e 81 MB contra 12.686,5 ms e 127 MB no valgrind memcheck (23 vezes mais rápido), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa recompilar; o valgrind ainda serve pra binário que você não pode recompilar. No clang o ASan pede o pacote do compiler-rt.
+
+#### 704. ASan com -O1, não com -O0
+**Categoria:** compilador · **Componente:** g++ -fsanitize=address · **Esforço:** baixo · **Risco:** baixo
+
+Nas builds com AddressSanitizer usar -O1 -g -fno-omit-frame-pointer, que é o que a documentação do ASan recomenda, em vez de -O0.
+
+**Ganho:** Mesmo programa de treino sem erro: 501,1 ms com ASan -O1 contra 946,7 ms com ASan -O0 (1,9 vez mais rápido); achando o erro, 542,5 contra 1.011,6 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O relatório continua com arquivo e linha certos; uma ou outra variável local pode aparecer como otimizada no gdb.
+
+#### 705. LeakSanitizer sozinho pra caçar vazamento
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=leak contra valgrind · **Esforço:** baixo · **Risco:** baixo
+
+Quando a dúvida é só vazamento de memória, compilar com -fsanitize=leak, que avisa no fim do programa o que ficou sem free ou delete.
+
+**Ganho:** Programa de treino com um new[] perdido: LSan achou em 329,8 ms contra 12.636,5 ms do valgrind --leak-check=full (38 vezes); sem erro roda em 222,9 ms contra 477,9 ms do ASan completo. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não acha acesso fora do bloco; pra isso é o ASan, que já inclui o LSan.
+
+#### 706. UBSan sozinho no dia a dia, ASan quando suspeitar de memória
+**Categoria:** compilador · **Componente:** g++ -fsanitize=undefined · **Esforço:** baixo · **Risco:** baixo
+
+Deixar -fsanitize=undefined nas builds de teste do dia a dia pra pegar estouro de int com sinal, shift inválido e divisão por zero, e juntar o ASan só quando for caçar erro de memória.
+
+**Ganho:** Programa de treino em -O2: 244,8 ms só com UBSan contra 656,9 ms com ASan e UBSan juntos (2,7 vezes) e 175,3 ms sem nada; o estouro de int foi achado só pelo UBSan, o valgrind não vê esse erro. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Durante as medições um laço com i * 7919 estourando int virou laço infinito no -O2, exatamente o tipo de erro que o UBSan mostra na hora.
+
+#### 707. _GLIBCXX_ASSERTIONS nas builds de treino
+**Categoria:** compilador · **Componente:** libstdc++ · **Esforço:** baixo · **Risco:** baixo
+
+Compilar os treinos e testes com -D_GLIBCXX_ASSERTIONS, que confere índice de vector, string e array e aborta com mensagem clara, em vez de usar o modo pesado _GLIBCXX_DEBUG.
+
+**Ganho:** vector[] além do size mas dentro da capacidade: ASan e valgrind não acharam, as asserções acharam. Custo em -O2: 183,6 contra 175,3 ms (5%), contra 196,9 ms do _GLIBCXX_DEBUG e 477,9 ms do ASan. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Ubuntu e o Fedora já ligam isso nos pacotes; o _GLIBCXX_DEBUG muda o tamanho dos contêineres e exige recompilar tudo junto.
+
+#### 708. ThreadSanitizer no lugar do helgrind e do drd
+**Categoria:** ferramentas · **Componente:** g++ -fsanitize=thread contra valgrind · **Esforço:** baixo · **Risco:** baixo
+
+Pra achar corrida de dados em programa com threads, compilar com -O1 -g -fsanitize=thread em vez de rodar no helgrind ou no drd.
+
+**Ganho:** Duas threads mexendo num contador sem trava: TSan achou em 320,0 ms (5 de 5 vezes) contra 12.048,0 ms no helgrind e 11.163,9 ms no drd (38 vezes mais rápido que o helgrind). Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não dá pra juntar TSan com ASan na mesma build. Corrida que quase nunca se sobrepõe no tempo pode escapar; na primeira versão do teste, sem sobreposição, achou em 2 de 5.
+
+#### 709. heaptrack no lugar do massif pra ver quem gasta memória
+**Categoria:** ferramentas · **Componente:** heaptrack contra valgrind massif · **Esforço:** baixo · **Risco:** baixo
+
+Pra descobrir onde o programa aloca memória, rodar heaptrack ./programa e abrir com heaptrack_print ou heaptrack_gui, em vez do valgrind --tool=massif.
+
+**Ganho:** Programa de treino em -O2 (178,4 ms sozinho): 457,1 ms no heaptrack contra 1.127,0 ms no massif (2,5 vezes), mediana de 3; o heaptrack ainda mostra o pico (21,6 MB) por pilha de chamada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não precisa recompilar; com -g as pilhas saem com arquivo e linha.
+
+#### 710. perf no lugar do callgrind pra achar a função lenta
+**Categoria:** ferramentas · **Componente:** perf contra valgrind callgrind · **Esforço:** baixo · **Risco:** baixo
+
+Pra saber onde o programa gasta tempo, usar perf record -g e perf report (com -fno-omit-frame-pointer) em vez do callgrind.
+
+**Ganho:** Programa de treino: perf record com relatório em 1.266,3 ms contra 3.583,7 ms do callgrind com callgrind_annotate (2,8 vezes); com --no-bpf-event, 531,4 ms (6,7 vezes). Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O callgrind conta instrução exata e serve pra comparar duas versões sem ruído; o perf amostra, então programa de menos de 1 s dá poucas amostras.
+
+#### 711. perf record com --no-bpf-event
+**Categoria:** ferramentas · **Componente:** perf · **Esforço:** baixo · **Risco:** baixo
+
+Pôr --no-bpf-event no alias de perf record do Nula, porque quase nunca se perfila programa BPF no dia a dia.
+
+**Ganho:** perf record de um programa vazio: 1.155,8 ms contra 149,4 ms com --no-bpf-event (7,7 vezes); no programa de treino, perfil e relatório caíram de 1.266,3 para 531,4 ms. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo fixo vem de ler os programas BPF carregados no kernel; numa máquina com poucos (o Nula sem systemd) pode ser bem menor que nesta nuvem.
+
+#### 712. inferno no lugar do flamegraph.pl
+**Categoria:** ferramentas · **Componente:** inferno contra FlameGraph em perl · **Esforço:** baixo · **Risco:** baixo
+
+Gerar flamegraph com inferno-collapse-perf e inferno-flamegraph (instalados pelo cargo ou pacote) em vez dos scripts em perl.
+
+**Ganho:** Mesmas 256 pilhas dobradas: 11,8 ms no inferno-flamegraph contra 68,0 ms no flamegraph.pl (5,8 vezes), com SVG de 173 KB contra 372 KB; o collapse de um perf script de 42 MB levou 95,4 ms. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com github bloqueado aqui o stackcollapse-perf.pl não pôde ser medido; o perl comparado é o flamegraph.pl que vem no NYTProf. O tempo grande de verdade é o perf script.
+
+#### 713. gdb-add-index nos binários grandes de debug
+**Categoria:** ferramentas · **Componente:** gdb · **Esforço:** baixo · **Risco:** baixo
+
+Rodar gdb-add-index no executável de debug que você abre muitas vezes no gdb (ou linkar com -Wl,--gdb-index no lld), pra o gdb não montar o índice de símbolos a cada abertura.
+
+**Ganho:** Executável de testes do yaml-cpp (24 MB, -O0 -g), abrir e pôr um breakpoint: 239,9 ms e 63 MB com índice contra 299,1 ms e 83 MB sem (20% menos tempo, 24% menos RAM). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O binário cresceu de 24,0 para 27,8 MB; o ganho cresce com o tamanho do programa. O lldb não usa esse índice.
+
+#### 714. gdb no lugar do lldb pra depurar no Nula
+**Categoria:** ferramentas · **Componente:** gdb contra lldb · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o gdb como depurador padrão de C e C++ (também no editor), mesmo nos binários feitos com clang.
+
+**Ganho:** Executável de testes do yaml-cpp, abrir e pôr breakpoint em YAML::Load: 299,1 ms e 83 MB no gdb contra 420,0 ms e 158 MB no lldb (29% menos tempo, metade da RAM). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O lldb ainda é útil com o CodeLLDB do VS Code; no ESP32 o depurador do ESP-IDF já é um gdb.
+
+#### 715. -Og no lugar de -O0 pra depurar programa que demora
+**Categoria:** compilador · **Componente:** g++ -Og · **Esforço:** baixo · **Risco:** baixo
+
+Nas builds de depuração de programa que faz muita conta ou roda testes grandes, usar -Og -g em vez de -O0 -g.
+
+**Ganho:** Programa de treino: 188,1 ms em -Og contra 346,5 ms em -O0 (1,8 vez), compilando em 399,4 contra 366,7 ms; os testes do yaml-cpp rodaram em 231,6 contra 796,2 ms (3,4 vezes). O gdb ainda mostrou as variáveis do laço. Mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em código cheio de template a compilação pesa: a build com testes do yaml-cpp foi de 18,3 s para 46,4 s. Pra arquivo de exercício pequeno não faz diferença.
+
+#### 716. cppcheck como checagem rápida antes do clang-tidy
+**Categoria:** ferramentas · **Componente:** cppcheck contra clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Rodar cppcheck --project=compile_commands.json -j4 a cada salvar ou no pre-commit, e deixar o clang-tidy pro commit ou pra integração contínua.
+
+**Ganho:** 29 fontes do yaml-cpp: 967,5 ms e 20 MB no cppcheck -j4 contra 15.271,4 ms e 175 MB no clang-tidy com 4 jobs (16 vezes); com -j4 contra -j1 o cppcheck caiu de 3.414 para 2.421 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois acham coisas diferentes: o cppcheck achou referência a variável local retornada e membro sem iniciar no construtor de cópia; o clang-tidy achou conversões estreitas e switch sem default.
+
+#### 717. clang-tidy com checagens escolhidas, não o padrão do analisador
+**Categoria:** ferramentas · **Componente:** clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Pôr um .clang-tidy no modelo de projeto do Nula com Checks: '-*,bugprone-*,performance-*' (e mais o que quiser), em vez de rodar com o padrão, que é só o clang-analyzer.
+
+**Ganho:** 29 fontes do yaml-cpp com 4 jobs: 15.271,4 ms e 24 avisos úteis com bugprone e performance contra 26.834,6 ms e 0 avisos no padrão (1,8 vez mais rápido). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O analisador estático do clang acha caminhos de erro mais profundos; vale rodar ele de vez em quando, não a cada salvar.
+
+#### 718. run-clang-tidy com vários jobs
+**Categoria:** ferramentas · **Componente:** run-clang-tidy · **Esforço:** baixo · **Risco:** baixo
+
+Rodar o clang-tidy no projeto inteiro pelo run-clang-tidy -j $(nproc) em vez de chamar clang-tidy arquivo por arquivo.
+
+**Ganho:** 29 fontes do yaml-cpp, checagens bugprone e performance: 15.271,4 ms com -j 4 contra 42.889,2 ms com -j 1 (2,8 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada job gasta cerca de 175 MB; no Ryzen de 12 threads com jogo aberto, limitar a uns 6 jobs.
+
+#### 719. json_fwd.hpp nos cabeçalhos que só citam o nlohmann::json
+**Categoria:** compilador · **Componente:** nlohmann-json · **Esforço:** baixo · **Risco:** baixo
+
+Nos .h e .hpp que só recebem ou devolvem json por referência, incluir <nlohmann/json_fwd.hpp> e deixar o json.hpp completo só nos .cpp que usam o objeto.
+
+**Ganho:** Unidade que só declara uma função com const nlohmann::json&: 215,2 ms e 61 MB com json_fwd.hpp contra 985,7 ms e 190 MB com json.hpp (4,6 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho se repete em cada .cpp que inclui esse cabeçalho; não muda nada no programa final.
+
+#### 720. libfmt compilada no lugar de header-only e de std::format
+**Categoria:** compilador · **Componente:** fmt · **Esforço:** baixo · **Risco:** baixo
+
+Usar fmt linkando com -lfmt (pacote fmt-devel) em vez de FMT_HEADER_ONLY, e preferir ela ao std::format do gcc enquanto o tempo de compilação importar.
+
+**Ganho:** Programa pequeno com fmt::format e fmt::print: 444,4 ms e 89 MB com -lfmt contra 1.533,7 ms e 156 MB header-only (3,5 vezes) e 1.012,6 ms com std::format do gcc 13; o executável caiu de 335 KB para 18 KB. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No ESP32 o fmt header-only pode ser mais prático; o std::print do C++23 ainda não está no gcc 13.
+
+#### 721. '\n' no lugar de std::endl em saída grande
+**Categoria:** desempenho · **Componente:** C++ (iostream) · **Esforço:** baixo · **Risco:** baixo
+
+Nos programas de treino que imprimem muito, terminar a linha com '\n' e usar std::endl só quando precisar esvaziar o buffer na hora; em programa de juiz online, somar std::ios::sync_with_stdio(false).
+
+**Ganho:** Imprimir 1 milhão de números: 56,0 ms com '\n' contra 359,9 ms com std::endl (6,4 vezes) num arquivo, e 44,5 contra 1.196,1 ms num pipe (27 vezes); o sync_with_stdio(false) tirou mais 13% (48,5 ms). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com sync_with_stdio(false) não misture printf e cout no mesmo programa.
+
+#### 722. g++ -fsyntax-only no atalho de checar do editor
+**Categoria:** compilador · **Componente:** g++ · **Esforço:** baixo · **Risco:** baixo
+
+Pra conferir erro de compilação enquanto escreve (atalho do editor ou script de treino), chamar g++ -fsyntax-only em vez de compilar e linkar.
+
+**Ganho:** Programa de treino: 203,8 ms com -fsyntax-only contra 404,6 ms compilando com -O0 -g e 452,5 ms com -O2 (2 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não pega erro de link (função declarada e não definida); o clangd já faz isso sozinho no editor.
+
+#### 723. reserve no vector quando já sabe o tamanho
+**Categoria:** desempenho · **Componente:** C++ (std::vector) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o número de elementos é conhecido antes do laço, chamar v.reserve(n) antes dos push_back.
+
+**Ganho:** 20 vezes 2 milhões de push_back em -O2: 40,4 ms e 12 MB com reserve contra 155,9 ms e 19 MB sem (3,9 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não chame reserve dentro do laço a cada elemento, que piora em vez de melhorar.
+
+#### 724. unordered_map com reserve no lugar de map quando não precisa de ordem
+**Categoria:** desempenho · **Componente:** C++ (contêineres) · **Esforço:** baixo · **Risco:** baixo
+
+Pra contar ou buscar por chave sem precisar percorrer em ordem, usar std::unordered_map com reserve(n) em vez de std::map.
+
+**Ganho:** 1 milhão de inserções e 1 milhão de buscas de int em -O2: 109,4 ms e 42 MB com unordered_map contra 383,6 ms e 49 MB com map (3,5 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se precisar das chaves em ordem ou de lower_bound, o map continua sendo o certo.
+
+#### 725. pytest-xdist com -n 4 nas suítes de testes pesados
+**Categoria:** ferramentas · **Componente:** pytest-xdist · **Esforço:** baixo · **Risco:** baixo
+
+Rodar a suíte com pytest -n 4 (ou -n auto) quando os testes forem pesados, como os que usam Hypothesis, e deixar em série as suítes de milhares de testes minúsculos.
+
+**Ganho:** Suíte do attrs (Hypothesis): 11.114 ms em série contra 7.030 ms com -n 4, 1,6 vez mais rápido, mediana de 3. No click, 5.664 contra 4.997 ms (12%), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na suíte do packaging (64 mil testes de menos de 1 ms) o ganho foi só de 40,3 para 35,4 s, porque cada processo coleta tudo de novo, e a RAM somada sobe. Nunca usar --dist loadfile nessa suíte: foi pra 149 s.
+
+#### 726. coverage.py com COVERAGE_CORE=sysmon em código que faz conta
+**Categoria:** ferramentas · **Componente:** coverage.py · **Esforço:** baixo · **Risco:** baixo
+
+No Python 3.12 ou mais novo, rodar o coverage com COVERAGE_CORE=sysmon (sys.monitoring da PEP 669) quando o código medido for pesado em laço Python.
+
+**Ganho:** Laço em Python puro (parse e ordenação de 60 mil versões com packaging): 518 ms sem coverage, 1.429 ms com o núcleo ctrace e 618 ms com sysmon, ou seja, 2,3 vezes mais rápido e custo extra de 19% contra 176%, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na suíte do click e do attrs, onde o tempo é quase todo do próprio pytest, não mudou nada (8.631 contra 8.730 ms e 16,6 contra 16,6 s). Com --branch no 3.13 o sysmon perde a vantagem (veja o item da cobertura de ramos).
+
+#### 727. Cobertura de ramos só no CI, de linha no dia a dia
+**Categoria:** ferramentas · **Componente:** coverage.py · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia rodar coverage só de linha com sysmon e deixar --branch pro CI ou pro relatório final, enquanto o sistema estiver no Python 3.13.
+
+**Ganho:** Mesmo laço do item do sysmon: com sysmon, 618 ms só de linha contra 1.476 ms com --branch, 2,4 vezes mais rápido, mediana de 5. Com ctrace a diferença é menor (1.429 contra 1.668 ms).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Python 3.14 o sysmon passa a medir ramos sem cair no caminho lento; reavaliar ao trocar de versão.
+
+#### 728. Manter o .mypy_cache entre execuções
+**Categoria:** ferramentas · **Componente:** mypy · **Esforço:** baixo · **Risco:** baixo
+
+Não limpar o .mypy_cache no hook de commit, no Makefile nem no CI (guardar como cache do CI) e não usar --cache-dir=/dev/null.
+
+**Ganho:** rich (100 arquivos, 38,5 mil linhas): 5.374 ms frio contra 204 ms com cache e sem mudança (26 vezes) e 994 ms depois de mexer em console.py, que muitos módulos importam (5,4 vezes), mediana de 3 a 5; RSS de 283 contra 61 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache do rich ocupa poucos MB. --sqlite-cache não mudou nada aqui (217 contra 204 ms).
+
+#### 729. dmypy no lugar do mypy quando checa toda hora
+**Categoria:** ferramentas · **Componente:** mypy (dmypy) · **Esforço:** baixo · **Risco:** baixo
+
+No editor ou no laço de salvar e checar, usar dmypy run ou dmypy check, que mantém o projeto carregado num processo, em vez de chamar mypy a cada vez.
+
+**Ganho:** rich, depois de mexer em console.py: 994 ms com mypy e cache quente contra 269 ms com dmypy, 3,7 vezes mais rápido, mediana de 5; sem mudança, 204 contra 116 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O daemon fica com 343 MB de RSS parado com o rich carregado; vale pra sessão de trabalho, não pra deixar ligado sempre. Parar com dmypy stop.
+
+#### 730. Empacotar o mypy compilado com mypyc
+**Categoria:** compilador · **Componente:** mypy · **Esforço:** médio · **Risco:** baixo
+
+No pacote mypy do Nula, compilar com MYPY_USE_MYPYC=1 (como o wheel do PyPI) em vez de instalar a versão Python pura.
+
+**Ganho:** mypy 2.4.1 no rich, sem cache: 4.907 ms compilado contra 7.916 ms puro, 1,6 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O compilado usou mais RAM no pico (283 contra 119 MB) e o build do pacote fica bem mais longo. Conferir como o template do Void constrói hoje.
+
+#### 731. jedi-language-server mais ruff server no editor no lugar do basedpyright
+**Categoria:** desktop · **Componente:** servidor de linguagem Python · **Esforço:** baixo · **Risco:** baixo
+
+No editor, usar jedi-language-server pra completar e ir pra definição e ruff server pra lint e formatação, deixando pyright ou basedpyright pra quando precisar de checagem de tipos no editor.
+
+**Ganho:** Abrindo rich/console.py: basedpyright (pip) com 463 MB e diagnóstico em 2,2 a 3,9 s; pyright com 338 MB; jedi-language-server com 106 MB e completion em 413 ms; ruff server com 23 MB e diagnóstico em 21 ms. Jedi mais ruff somam 129 MB, 3,6 vezes menos que o basedpyright, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Jedi não checa tipos. O ty server ficou em 62 MB e 153 ms de diagnóstico, mas não devolveu itens de completion no teste. O pylsp gasta o mesmo que o jedi (110 MB).
+
+#### 732. basedpyright pelo npm com o node do sistema
+**Categoria:** armazenamento · **Componente:** basedpyright · **Esforço:** baixo · **Risco:** baixo
+
+Instalar basedpyright (e pyright) pelo npm usando o node que o sistema já tem, em vez do pacote do pip que traz o próprio Node.
+
+**Ganho:** Disco: 46 MB pelo npm contra 281 MB pelo pip (77 MB do basedpyright mais 204 MB do nodejs_wheel). RAM do servidor de linguagem com rich/console.py: 319 contra 463 MB, mediana de 3. Checagem do rich na linha de comando: 7,98 contra 7,26 s, sem diferença real.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Parte da diferença de RAM pode vir da versão do Node (22 do sistema contra 24 embutido). Só vale se o Node já estiver instalado por outro motivo.
+
+#### 733. pylint com -j 0 onde ele continuar
+**Categoria:** ferramentas · **Componente:** pylint · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ainda precisam do pylint pelas checagens que o ruff não faz, rodar com -j 0 (ou jobs=0 no pylintrc) pra usar todos os núcleos.
+
+**Ganho:** Pacote rich (erros e avisos): 14.567 ms com -j 1 contra 5.370 ms com -j 4, 2,7 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada processo carrega a própria cópia do astroid; em projeto pequeno o ganho some.
+
+#### 734. py-spy no lugar do cProfile pra achar gargalo
+**Categoria:** ferramentas · **Componente:** py-spy · **Esforço:** baixo · **Risco:** baixo
+
+Pra descobrir onde um script Python gasta tempo, usar py-spy record (ou py-spy top num processo rodando) em vez de python -m cProfile.
+
+**Ganho:** Laço de 2 s em Python puro: 2.065 ms sem perfilador, 2.155 ms com py-spy a 100 Hz (4% a mais) e 8.015 ms com cProfile (3,9 vezes), mediana de 5. pyinstrument ficou em 6.214 ms e scalene em 3.113 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** py-spy precisa de ptrace (root, CAP_SYS_PTRACE ou ptrace_scope 0). cProfile continua útil pra contar chamadas exatas.
+
+#### 735. memray no lugar do tracemalloc pra perfil de memória
+**Categoria:** ferramentas · **Componente:** memray · **Esforço:** baixo · **Risco:** baixo
+
+Pra ver quem aloca memória num script Python, usar memray run em vez de ligar o tracemalloc.
+
+**Ganho:** Mesmo laço de 2 s: 10.414 ms e 172 MB com -X tracemalloc contra 4.610 ms e 91 MB com memray, 2,3 vezes mais rápido e metade da RAM, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O arquivo de captura do memray pode ficar grande em programa longo; usar --aggregate. Só Linux e macOS.
+
+#### 736. breakpoint() no código em vez de rodar tudo sob python -m pdb
+**Categoria:** ferramentas · **Componente:** pdb · **Esforço:** baixo · **Risco:** baixo
+
+Pra depurar um ponto de um script longo, pôr breakpoint() na linha e rodar normal, em vez de abrir o script inteiro com python -m pdb e marcar o breakpoint por lá.
+
+**Ganho:** Laço de 2 s com parada na última linha: 18.102 ms sob python -m pdb com breakpoint marcado contra 2.053 ms com breakpoint() no código, 8,8 vezes mais rápido, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale no Python 3.13, onde o pdb rastreia cada linha com settrace enquanto há breakpoint marcado. Lembrar de tirar o breakpoint() antes do commit (o ruff tem a regra T100).
+
+#### 737. Não exportar PYTHONDONTWRITEBYTECODE no ambiente de desenvolvimento
+**Categoria:** ferramentas · **Componente:** Python · **Esforço:** baixo · **Risco:** baixo
+
+Tirar PYTHONDONTWRITEBYTECODE=1 do perfil do shell e dos arquivos de ambiente de desenvolvimento, deixando só em contêiner descartável.
+
+**Ganho:** Suíte do click no estado estável: 7.787 ms sem gravar .pyc contra 5.790 ms gravando (26% menos tempo gravando), mediana de 5; importar rich.console, table e syntax: 148 contra 93 ms, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com a variável ligada, o pytest também não guarda as asserções reescritas e recompila tudo a cada rodada. Complementa o item do UV_COMPILE_BYTECODE, que trata dos .pyc dos pacotes instalados.
+
+#### 738. venv sem pip embutido
+**Categoria:** ferramentas · **Componente:** venv · **Esforço:** baixo · **Risco:** baixo
+
+Criar ambientes com python -m venv --without-pip e instalar com o pip do sistema usando pip --python caminho/do/venv (ou com uv), em vez de copiar o pip pra cada venv.
+
+**Ganho:** Criar um venv: 2.792 ms e 16 MB com pip contra 53 ms e 56 KB com --without-pip, 53 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** pip --python precisa do pip 22.3 ou mais novo. Ferramentas que esperam venv/bin/pip quebram; nesse caso, chamar o pip do sistema.
+
+#### 739. venv com --system-site-packages pros pacotes científicos
+**Categoria:** armazenamento · **Componente:** venv · **Esforço:** baixo · **Risco:** médio
+
+Nos projetos da escola que usam numpy, scipy, matplotlib e pillow, instalar esses pelo xbps e criar o venv com --system-site-packages, instalando no venv só o que faltar.
+
+**Ganho:** venv com numpy, scipy, matplotlib e pillow: 321 MB e 11,6 s com pip (wheels já no cache, mediana de 3) e 248 MB com uv em modo cópia, contra 84 KB e 49 ms com --system-site-packages.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** As versões ficam presas às do sistema; projeto que precisa de outra versão instala dentro do venv, que tem prioridade. Atualizar o sistema pode mudar a versão debaixo do projeto.
+
+#### 740. REPL do Python 3.13 ou ptpython no lugar do IPython pra conta rápida
+**Categoria:** ferramentas · **Componente:** Python REPL · **Esforço:** baixo · **Risco:** baixo
+
+Pra conta rápida e teste de uma linha, usar o REPL novo do Python 3.13 (cores, edição de várias linhas) ou o ptpython, deixando o IPython pro trabalho longo.
+
+**Ganho:** Abrir o REPL: 59 ms e 16 MB (REPL do 3.13) e 194 ms e 34 MB (ptpython) contra 281 ms e 38 MB (IPython), 4,8 vezes mais rápido no caso do REPL padrão, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O REPL do 3.13 não tem as mágicas do IPython (%timeit e afins).
+
+#### 741. flit_core ou hatchling no lugar do setuptools nos projetos próprios
+**Categoria:** ferramentas · **Componente:** backend de build Python · **Esforço:** baixo · **Risco:** baixo
+
+Nos pacotes Python puros do Dani e do Nula, usar flit_core ou hatchling como build-backend no pyproject em vez do setuptools.
+
+**Ganho:** Wheel de um pacote com 100 arquivos (cópia do rich), python -m build sem isolamento: setuptools 795 ms contra flit_core 354 ms (2,2 vezes) e hatchling 403 ms (2 vezes); pdm-backend 467 ms e poetry-core 528 ms, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pacote com extensão em C continua no setuptools (ou meson-python). Com isolamento de build, o tempo de instalar o backend pesa ainda mais contra o setuptools.
+
+#### 742. compileall com -j 0 no gatilho de .pyc do xbps
+**Categoria:** sistema · **Componente:** xbps (pycompile) · **Esforço:** baixo · **Risco:** baixo
+
+No gatilho que gera os .pyc ao instalar pacotes Python, chamar python -m compileall com -j 0 pra usar todos os núcleos.
+
+**Ganho:** 1.518 arquivos .py de 9 pacotes grandes: 4.382 ms com -j 1 contra 1.628 ms com -j 0, 2,7 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Conferir o gatilho pycompile do Void; atualizações grandes de Python (troca de versão) são onde mais aparece.
+
+#### 743. Só .pyc de nível 0, sem opt-1 e opt-2
+**Categoria:** armazenamento · **Componente:** xbps (pycompile) · **Esforço:** baixo · **Risco:** baixo
+
+Gerar só os .pyc normais no gatilho de instalação e não os otimizados (.opt-1.pyc e .opt-2.pyc), já que nada no sistema roda com -O.
+
+**Ganho:** Os mesmos 1.518 arquivos: 23,8 MB de .pyc de nível 0 contra 44,6 MB a mais com opt-1 e opt-2 (68,4 MB no total); tempo 1.628 contra 3.788 ms com -j 0, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quem rodar python -O sem os .opt-1.pyc só perde tempo de compilar na primeira vez. Conferir se o Void gera os níveis otimizados hoje.
+
+#### 744. mypyc pros módulos tipados que fazem conta
+**Categoria:** compilador · **Componente:** mypyc · **Esforço:** médio · **Risco:** baixo
+
+Nos scripts e ferramentas próprias que já têm anotação de tipos e laço pesado (simulação de circuito, conversão de dados), compilar o módulo com mypyc e importar a extensão gerada.
+
+**Ganho:** Simulador de somador de 16 bits feito de portas NAND, 300 mil somas: 2.923 ms em Python puro contra 298 ms compilado com mypyc, 9,8 vezes mais rápido, mesma RAM (12 MB), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compilar leva uns 4 s e precisa do gcc e dos cabeçalhos do Python. PyPy fez 154 ms, mas com 183 MB de RSS. Código dinâmico demais não ganha nada.
+
+#### 745. python -m unittest nas suítes escritas em unittest
+**Categoria:** ferramentas · **Componente:** unittest · **Esforço:** baixo · **Risco:** baixo
+
+Pra rodar rápido uma suíte escrita com unittest, chamar python -m unittest em vez do pytest, deixando o pytest pro relatório completo.
+
+**Ganho:** test_recipes do more-itertools: 6.051 ms e 87 MB com unittest contra 7.349 ms e 95 MB com pytest, 18% mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença é fixa (uns 1,3 s de coleta e plugins) e some em suíte longa. Não serve pra suíte com fixtures do pytest.
+
+#### 746. Vite no lugar do webpack pra empacotar app web
+**Categoria:** ferramentas · **Componente:** Vite 8 · **Esforço:** médio · **Risco:** médio
+
+Nos projetos web novos ou migráveis (React, Vue, Svelte), usar o Vite, que no 8 empacota com rolldown e minifica com Oxc, em vez de webpack com babel-loader e terser.
+
+**Ganho:** App React com 400 componentes: vite build em 737 ms e 353 MB contra 12.120 ms e 972 MB do webpack 5 com babel-loader, 16 vezes mais rápido e com 64% menos RAM, mediana de 5 contra 3. Saída de 607 KB contra 639 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não trocar o minificador do Vite pra terser: no mesmo app foi de 889 ms pra 4.315 ms e de 349 pra 600 MB, com saída praticamente igual (609 contra 607 KB). Projeto com muito plugin de webpack sem equivalente pode ficar no Rspack (item próprio).
+
+#### 747. Servidor de dev do Vite no lugar do webpack-dev-server
+**Categoria:** ferramentas · **Componente:** Vite 8 · **Esforço:** médio · **Risco:** médio
+
+No desenvolvimento, subir o app com o servidor do Vite, que serve os módulos sob demanda, em vez do webpack-dev-server com babel-loader.
+
+**Ganho:** Tempo do comando até a página e todos os 416 módulos servidos: 1.355 ms com o Vite contra 5.339 ms no webpack-dev-server, 3,9 vezes mais rápido, e RSS do servidor de 302 a 308 MB contra 441 a 477 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com swc-loader o webpack-dev-server cai pra 2.604 ms e 300 MB, mas isso é o ganho do SWC no lugar do Babel, que já está na lista. A medição não inclui o navegador, que não pôde ser instalado aqui.
+
+#### 748. Rspack quando o projeto precisa continuar no formato do webpack
+**Categoria:** ferramentas · **Componente:** Rspack 2 · **Esforço:** médio · **Risco:** médio
+
+Em projeto preso a configuração, loaders e plugins de webpack, trocar o webpack pelo @rspack/core e @rspack/cli, que leem quase a mesma configuração e já trazem swc-loader e minificador nativos.
+
+**Ganho:** Mesmo app: build de produção em 1.174 ms e 237 MB contra 12.120 ms e 972 MB do webpack com babel-loader (10 vezes mais rápido), mediana de 5 contra 3; servidor de dev pronto em 804 ms e 203 MB contra 5.339 ms e 442 MB (6,6 vezes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O serve precisa do pacote @rspack/dev-server à parte. O arquivo saiu maior (1.005 KB contra 639 KB sem compressão), mas com gzip ficou perto (160 KB contra 148 KB do Vite). Plugin de webpack que mexe em detalhes internos do compilador pode não funcionar.
+
+#### 749. Cache em disco do webpack ligado
+**Categoria:** ferramentas · **Componente:** webpack 5 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o webpack continuar, pôr cache: { type: 'filesystem' } na configuração e não apagar node_modules/.cache/webpack entre execuções.
+
+**Ganho:** Build de desenvolvimento com 1 arquivo mudado: 2,4 s contra 5,65 s sem cache (2,3 vezes), mediana de 3; build de produção sem mudança: 1.534 ms e 242 MB contra 12.120 ms e 972 MB (7,9 vezes), mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em produção com um arquivo mudado o ganho cai pra 8,1 contra 12,1 s, porque o terser minifica o pacote inteiro de novo. O cache ocupou 48 MB em disco.
+
+#### 750. esbuild sozinho pra empacotar script pequeno
+**Categoria:** ferramentas · **Componente:** esbuild · **Esforço:** baixo · **Risco:** baixo
+
+Pra juntar um script pequeno em TypeScript com suas dependências num arquivo só (ferramenta de linha de comando, script de automação), chamar esbuild --bundle --minify --platform=node direto, sem montar webpack ou Vite.
+
+**Ganho:** Script com lodash-es e date-fns: 125 ms e 68 MB com esbuild contra 1.933 ms e 277 MB com webpack e babel-loader, 15 vezes mais rápido, mediana de 7 contra 5. Saída de 39,5 KB contra 36,3 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O esbuild não checa tipos; deixar isso pro tsc. Pra app com HTML, CSS e servidor de dev, o Vite continua sendo a escolha.
+
+#### 751. skipLibCheck ligado no tsconfig
+**Categoria:** ferramentas · **Componente:** TypeScript · **Esforço:** baixo · **Risco:** baixo
+
+Deixar "skipLibCheck": true no tsconfig dos projetos, pra o compilador não rechecar os .d.ts das dependências a cada vez.
+
+**Ganho:** App com MUI e three no TypeScript 7.0.2: 532 ms e 204 MB contra 2.696 ms e 841 MB sem a opção (5,1 vezes mais rápido e 76% menos RAM), mediana de 5. No TypeScript 5.9: 5.255 contra 11.769 ms (2,2 vezes) e 337 contra 772 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O modelo do create-vite já vem com a opção; o ganho é pros projetos antigos ou feitos à mão. Erro de tipo dentro de uma dependência deixa de aparecer, o que raramente importa.
+
+#### 752. tsc --incremental enquanto o projeto estiver no TypeScript 5
+**Categoria:** ferramentas · **Componente:** TypeScript 5.9 · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ainda usam o TypeScript 5, ligar "incremental": true (com tsBuildInfoFile fora do src) no tsconfig usado pra checar tipos.
+
+**Ganho:** App de 400 componentes, um arquivo mudado: 1,92 s contra 5,26 s da checagem completa, 2,7 vezes mais rápido, mediana de 3; sem mudança, 2.045 ms. RAM de 305 contra 337 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No TypeScript 7 não fez diferença (571 contra 532 ms), então ao migrar pro 7 a opção pode sair. O .tsbuildinfo tem de sobreviver entre execuções, inclusive no CI.
+
+#### 753. Vitest com isolate: false nas suítes que não mexem em estado global
+**Categoria:** ferramentas · **Componente:** Vitest 5 · **Esforço:** baixo · **Risco:** médio
+
+Nas suítes de funções puras e de componentes que limpam o que criam, pôr test.isolate: false no vitest.config (ou rodar com --no-isolate), pra cada worker reaproveitar o ambiente entre arquivos.
+
+**Ganho:** Suíte de 80 arquivos e 1.600 testes: 928 ms contra 8.059 ms no padrão, 8,7 vezes mais rápido, mediana de 3. Testes de componente React com jsdom (30 arquivos): 2.432 contra 9.719 ms, 4 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Teste que muda variável de módulo, mock global ou o DOM sem limpar passa a vazar pro arquivo seguinte. Ligar suíte por suíte e manter o isolamento onde houver vi.mock pesado.
+
+#### 754. @swc/jest no lugar do ts-jest
+**Categoria:** ferramentas · **Componente:** Jest 30 · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos que ficam no Jest, transformar o TypeScript com @swc/jest em vez de ts-jest e deixar a checagem de tipos pro tsc.
+
+**Ganho:** Suíte de 1.600 testes sem cache do Jest (CI ou primeira rodada): 2.580 ms contra 4.502 ms com ts-jest, 1,7 vez mais rápido, e 192 contra 237 MB, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o cache do Jest quente os dois empatam (1.981 contra 1.866 ms). O babel-jest foi o mais lento com cache (3.004 ms).
+
+#### 755. Guardar o cache do Jest entre execuções
+**Categoria:** ferramentas · **Componente:** Jest 30 · **Esforço:** baixo · **Risco:** baixo
+
+Não rodar o Jest com --no-cache nem com cache: false, e no CI guardar a pasta de cache (jest --showConfig mostra o cacheDirectory) entre execuções.
+
+**Ganho:** Suíte de 1.600 testes com ts-jest: 1.866 ms e 195 MB com cache contra 4.502 ms e 237 MB sem, 2,4 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache só guarda o resultado da transformação; mudança de configuração do transformador invalida tudo sozinha.
+
+#### 756. node --test sem isolamento nos testes de biblioteca sem DOM
+**Categoria:** ferramentas · **Componente:** Node.js 22 · **Esforço:** médio · **Risco:** baixo
+
+Em biblioteca ou script TypeScript que não precisa de DOM, escrever os testes com node:test e rodar node --test --experimental-test-isolation=none, sem instalar Jest nem Vitest.
+
+**Ganho:** Mesma suíte de 1.600 testes: 744 ms contra 1.866 ms do Jest com ts-jest e cache (2,5 vezes) e contra 8.059 ms do Vitest no padrão, mediana de 5 contra 3. Com o isolamento padrão por processo o node --test levou 5.259 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A opção ainda é experimental no Node 22 e os imports precisam da extensão .ts. Não tem snapshot nem ambiente de DOM; pra componente React, ficar no Vitest.
+
+#### 757. sharp no lugar do jimp pra imagem em Node
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e serviços em Node que redimensionam ou convertem imagem, usar sharp (libvips) em vez do jimp, que faz tudo em JavaScript.
+
+**Ganho:** 8 fotos 4000x3000 reduzidas pra 800 px em JPEG 80: 183 ms e 121 MB com sharp contra 4.388 ms e 256 MB com jimp, 24 vezes mais rápido, mediana de 5 contra 3. Arquivos de tamanho igual (238 contra 240 KB no total).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O sharp traz binário nativo por plataforma; num pacote do Nula, ligar à libvips do sistema. jimp só se fizer sentido não ter nada nativo.
+
+#### 758. AVIF do sharp com effort 2
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Ao gerar AVIF com sharp na hora (miniatura, upload), passar effort: 2 em vez do padrão 4.
+
+**Ganho:** 8 fotos reduzidas pra 800 px: 919 ms e 220 MB contra 5.723 ms e 260 MB, 6,2 vezes mais rápido, mediana de 3, com arquivos só 3,6% maiores (109.805 contra 105.969 bytes).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com effort 0 cai pra 433 ms, mas os arquivos crescem 23%. Pra build estático que roda uma vez, o padrão ainda pode valer. WebP saiu em 413 ms com 164.848 bytes.
+
+#### 759. sharp em lote com Promise.all, não um arquivo por vez
+**Categoria:** ferramentas · **Componente:** sharp · **Esforço:** baixo · **Risco:** baixo
+
+Ao processar várias imagens com sharp, disparar as conversões juntas (Promise.all ou um limite de 4 a 8 em paralelo) em vez de esperar cada uma num laço com await.
+
+**Ganho:** 8 fotos reduzidas pra 800 px: 249 ms contra 358 ms no laço sequencial, 1,4 vez mais rápido, mediana de 7; numa rodada de 5 foi 183 contra 306 ms. RSS de 122 contra 109 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com centenas de fotos grandes, limitar o número em paralelo pra não estourar a RAM. Com jogo aberto, usar sharp.concurrency(1) pra deixar núcleos livres.
+
+#### 760. Build de produção sem sourcemap publicado
+**Categoria:** armazenamento · **Componente:** Vite e webpack · **Esforço:** baixo · **Risco:** baixo
+
+Gerar sourcemap só no build de desenvolvimento ou de depuração e deixar build.sourcemap desligado (ou devtool: false no webpack) no que vai pro ar ou pro pacote.
+
+**Ganho:** App de 400 componentes no Vite: pasta dist com 624 KB contra 4,97 MB com sourcemap, 8 vezes menor, mesmo tempo de build (908 contra 842 ms, ruído), mediana de 5. No webpack, 4,92 MB com source-map.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Quem quer stack trace legível em produção pode gerar o mapa e guardar fora do que é servido (sourcemap: 'hidden').
+
+#### 761. sass-embedded no lugar do sass
+**Categoria:** ferramentas · **Componente:** Dart Sass · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos com SCSS, instalar sass-embedded (o Dart Sass nativo falando com o Node) em vez do pacote sass, que é o mesmo compilador convertido pra JavaScript; Vite e webpack usam o que estiver instalado.
+
+**Ganho:** Bootstrap 5.3 inteiro: 595 ms e 84 MB (mais 61 MB do processo do Dart) contra 1.940 ms e 167 MB, 3,3 vezes mais rápido, mediana de 5. Cinco compilações no mesmo processo, como num servidor de dev: 1.625 contra 10.416 ms, 6,4 vezes, e 136 contra 256 MB somando os processos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** CSS de saída idêntico (233.723 bytes). O pacote traz um binário do Dart por plataforma.
+
+#### 762. Lightning CSS também no lugar do autoprefixer
+**Categoria:** ferramentas · **Componente:** Lightning CSS · **Esforço:** baixo · **Risco:** médio
+
+Onde o PostCSS só roda o autoprefixer, trocar por Lightning CSS com os mesmos alvos do browserslist (no Vite, css.transformer: 'lightningcss').
+
+**Ganho:** CSS de 842 KB com prefixos pra "> 0.5%, last 2 versions": 121 ms e 82 MB contra 514 ms e 120 MB do PostCSS com autoprefixer, 4,2 vezes mais rápido, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Complementa o item do Lightning CSS no lugar do cssnano, que é só a minificação. Plugins de PostCSS que não sejam o autoprefixer não têm equivalente direto. A saída também ficou mais compacta (566 contra 995 KB sem minificar).
+
+#### 763. Tailwind CSS 4 no lugar do 3
+**Categoria:** ferramentas · **Componente:** Tailwind CSS · **Esforço:** médio · **Risco:** médio
+
+Nos projetos com Tailwind, migrar pra versão 4 (motor Oxide, CLI @tailwindcss/cli ou plugin @tailwindcss/vite).
+
+**Ganho:** 400 arquivos com 12 mil linhas de classes: 246 ms e 88 MB contra 816 ms e 136 MB do Tailwind 3, 3,3 vezes mais rápido, mediana de 5; CSS de 33 KB contra 43 KB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A configuração muda de tailwind.config.js pra CSS e algumas classes foram renomeadas; existe ferramenta oficial de migração. Exige navegador recente.
+
+#### 764. ESLint sempre com --cache
+**Categoria:** ferramentas · **Componente:** ESLint 9 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o ESLint continuar, rodar sempre eslint --cache (no script de lint, no hook de commit e no editor) e guardar o .eslintcache no CI.
+
+**Ganho:** 401 arquivos com typescript-eslint e react-hooks: 695 ms e 176 MB com cache quente contra 9.376 ms e 549 MB sem, 13 vezes mais rápido, mediana de 5 contra 3. Com regras que usam tipo e um arquivo mudado: 3,3 s contra 16,7 s, 5 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Vale pra quem precisa de regra que o oxlint ainda não tem. Com regras de tipo, mudar um arquivo muito importado invalida mais coisa.
+
+#### 765. Prettier sempre com --cache
+**Categoria:** ferramentas · **Componente:** Prettier 3 · **Esforço:** baixo · **Risco:** baixo
+
+Onde o Prettier continuar, rodar prettier --check --cache e prettier --write --cache, pra pular arquivos que não mudaram.
+
+**Ganho:** 401 arquivos já formatados: 875 ms e 113 MB contra 3.204 ms e 173 MB, 3,7 vezes mais rápido, mediana de 5 contra 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra quem não trocou pelo Biome. O cache só guarda arquivos já formatados; numa pasta cheia de arquivo fora do padrão não ajuda até rodar o --write uma vez.
+
+#### 766. Sem @vitejs/plugin-legacy quando o público usa navegador atual
+**Categoria:** ferramentas · **Componente:** Vite · **Esforço:** baixo · **Risco:** baixo
+
+Não pôr o @vitejs/plugin-legacy nos apps do Nula e da escola, que rodam em navegador atual; usar só se houver usuário real em navegador antigo.
+
+**Ganho:** App de 400 componentes: 662 ms e 353 MB sem o plugin contra 6.515 ms e 735 MB com ele, 9,8 vezes mais rápido, mediana de 5 contra 3; pasta dist de 624 KB contra 1,31 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Mudar o build.target pra esnext não deu ganho nenhum (721 ms). O plugin legado gera um segundo pacote inteiro com polyfills, por isso o custo.
+
+#### 767. Manter o cache de dependências do Vite
+**Categoria:** ferramentas · **Componente:** Vite · **Esforço:** baixo · **Risco:** baixo
+
+Não apagar node_modules/.vite nem rodar o vite com --force por rotina; deixar o Vite reaproveitar as dependências pré-empacotadas.
+
+**Ganho:** Servidor de dev até a página e os 416 módulos servidos: 1.628 ms e 303 MB com o cache contra 2.428 ms e 363 MB sem, 1,5 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache ocupou 15 MB e é refeito sozinho quando o lockfile muda. Apagar só se aparecer erro estranho de dependência.
+
+#### 768. lodash-es ou import por função no lugar do lodash inteiro
+**Categoria:** armazenamento · **Componente:** lodash · **Esforço:** baixo · **Risco:** baixo
+
+Nos apps web, importar de lodash-es (ou lodash/groupBy) em vez de import _ from 'lodash', pra o empacotador descartar o que não é usado.
+
+**Ganho:** Script que usa groupBy e debounce, minificado com esbuild: 18.743 bytes contra 73.863 (3,9 vezes menor), e 7.292 contra 26.460 bytes com gzip -9. Tamanho determinístico, medido uma vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Muitas funções do lodash já existem prontas no JavaScript atual (structuredClone, Object.groupBy, Array.prototype.at).
+
+#### 769. date-fns ou dayjs no lugar do moment
+**Categoria:** armazenamento · **Componente:** moment · **Esforço:** médio · **Risco:** baixo
+
+Nos apps web, trocar o moment por date-fns (funções importadas uma a uma) ou dayjs.
+
+**Ganho:** Somar dias e formatar uma data, minificado com esbuild: moment 64.008 bytes, date-fns 19.768 (3,2 vezes menor) e dayjs 7.815 (8,2 vezes menor); com gzip -9, 20.634 contra 5.731 e 3.414 bytes. Tamanho determinístico, medido uma vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O moment está em modo de manutenção. A troca pede revisar formatos de data, que mudam de YYYY pra yyyy no date-fns.
+
+#### 770. happy-dom no lugar do jsdom nos testes de componente
+**Categoria:** ferramentas · **Componente:** Vitest · **Esforço:** baixo · **Risco:** médio
+
+Nos testes de componente do Vitest que já rodam sem isolamento, usar environment: 'happy-dom' em vez de jsdom.
+
+**Ganho:** 30 arquivos de teste React com Testing Library e isolate: false: 1.639 ms e 131 MB contra 2.691 ms e 156 MB com jsdom, 1,6 vez mais rápido, mediana de 5; numa rodada de 3, 1.975 contra 2.432 ms (19%).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o isolamento padrão não ganhou nada (9.599 contra 9.719 ms), porque o tempo vai em subir os workers. O happy-dom implementa menos coisa que o jsdom; teste que depende de layout ou API rara pode quebrar.
+
+#### 771. Regras de lint que usam tipo só no CI e antes do push
+**Categoria:** ferramentas · **Componente:** typescript-eslint · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia e no hook de commit, rodar o ESLint com a configuração recommended do typescript-eslint, e deixar a recommendedTypeChecked (que carrega o projeto TypeScript) pro CI e pro pre-push.
+
+**Ganho:** 401 arquivos sem cache: 9.376 ms e 549 MB sem regras de tipo contra 16.690 ms e 855 MB com elas, 1,8 vez mais rápido e 36% menos RAM, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Algumas regras importantes (promessa sem await, chamada insegura) só aparecem no CI. Com --cache a diferença no dia a dia já cai bastante.
+
+#### 772. Daemon do Gradle sempre ligado, sem --no-daemon
+**Categoria:** ferramentas · **Componente:** Gradle · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o daemon do Gradle ligado (é o padrão) e tirar --no-daemon e org.gradle.daemon=false de scripts, aliases e do gradle.properties de uso local.
+
+**Ganho:** Projeto de 14 módulos: build sem mudança em 1.611 ms com daemon contra 8.840 ms sem (5,5 vezes), e depois de mudar um arquivo 2.261 contra 8.289 ms (3,7 vezes), mediana de 3 a 5; o processo do terminal cai de 427 para 104 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O daemon fica com a RAM dele enquanto estiver vivo (veja o item do tempo ocioso). Em CI que roda um build só por máquina o daemon não ajuda.
+
+#### 773. Configuration cache do Gradle ligado nos projetos antigos
+**Categoria:** ferramentas · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.configuration-cache=true no gradle.properties dos projetos que vieram de antes do Gradle 8.14, que o gradle init novo já liga sozinho.
+
+**Ganho:** Projeto de 14 módulos com daemon quente: build sem mudança em 730 contra 891 ms e gradle test em 701 contra 903 ms, 18% e 22% mais rápido, mediana de 7 intercalada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Plugins antigos podem não ser compatíveis e o Gradle avisa na hora. A opção configuration-cache.parallel não mudou nada aqui (773 contra 753 ms).
+
+#### 774. Build cache local do Gradle (org.gradle.caching)
+**Categoria:** compilador · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.caching=true no gradle.properties do usuário (~/.gradle) pra reaproveitar saídas de tarefas depois de clean, troca de branch ou outra pasta do mesmo projeto.
+
+**Ganho:** clean build do projeto de 14 módulos: 1.360 ms com o cache quente contra 13.039 ms sem cache, 9,6 vezes mais rápido, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache fica em ~/.gradle/caches/build-cache-1 e o Gradle apaga entradas velhas sozinho depois de 7 dias. Tarefa mal declarada pode reaproveitar saída errada; se suspeitar, rodar com --no-build-cache.
+
+#### 775. org.gradle.parallel nos projetos com vários módulos
+**Categoria:** compilador · **Componente:** Gradle (gradle.properties) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.parallel=true no ~/.gradle/gradle.properties pra compilar e testar módulos independentes ao mesmo tempo.
+
+**Ganho:** clean build do projeto de 14 módulos sem build cache: 7.303 ms em paralelo contra 13.039 ms em série, 1,8 vez mais rápido, mediana de 3, com 4 núcleos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Projeto de um módulo só não ganha nada. Com os 12 núcleos lógicos do 4600G a folga deve ser maior; com jogo aberto, limitar com org.gradle.workers.max.
+
+#### 776. Daemon do Gradle com tempo ocioso curto
+**Categoria:** memória · **Componente:** Gradle e daemon do Kotlin · **Esforço:** baixo · **Risco:** baixo
+
+Pôr org.gradle.daemon.idletimeout=900000 (15 min) no ~/.gradle/gradle.properties e rodar gradle --stop antes de abrir jogo, pra não deixar o daemon parado na RAM por 3 horas, que é o padrão.
+
+**Ganho:** Depois de 3 builds o daemon do Gradle ficou com 825 MB e continuou assim parado; num projeto Kotlin ficaram 1.098 MB do daemon do Gradle mais 896 MB do daemon do Kotlin, quase 2 GB liberados quando eles saem.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O próximo build depois que o daemon sai paga a partida de novo (cerca de 8,8 s contra 1,6 s neste projeto). Se a RAM estiver curta com o daemon vivo, -XX:+UseSerialGC no org.gradle.jvmargs baixou o daemon de 825 para 582 MB sem mudar o tempo de build aqui.
+
+#### 777. Kotlin compilando no daemon, não in-process
+**Categoria:** compilador · **Componente:** Kotlin Gradle Plugin · **Esforço:** baixo · **Risco:** baixo
+
+Manter kotlin.compiler.execution.strategy no padrão (daemon) e não trocar para in-process só pra economizar processo, a não ser que o heap do Gradle seja aumentado junto.
+
+**Ganho:** Projeto Kotlin de 150 arquivos: clean build em 6.693 ms com o daemon do Kotlin contra 22.541 ms in-process (3,4 vezes), e depois de mudar um arquivo 1.410 contra 21.721 ms (15 vezes), mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Aqui o in-process, com o heap padrão de 512 MB do daemon do Gradle, ficou lento até na mudança de um arquivo, sinal de que perde a compilação incremental e aperta o heap. O daemon do Kotlin custa uns 900 MB enquanto vive; o item do tempo ocioso cuida disso.
+
+#### 778. Maven com -T 1C em projeto de vários módulos
+**Categoria:** compilador · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+Rodar mvn -T 1C (uma thread por núcleo) nos projetos de vários módulos, ou pôr -T 1C no .mvn/maven.config.
+
+**Ganho:** clean package do projeto de 14 módulos: 17.094 contra 20.696 ms em série, 17% mais rápido, mediana de 3 intercalada.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O processo do Maven sobe de 496 para 852 MB. Plugins antigos que não são thread-safe dão aviso; aí volta pro serial. Com o build cache do Maven o ganho cai pra 3.109 contra 3.556 ms.
+
+#### 779. Maven só no módulo mexido com -pl e -am
+**Categoria:** ferramentas · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+No dia a dia, compilar e testar só o módulo que mudou com mvn -pl modulo -am package (o -am traz junto os módulos de que ele depende) e deixar o build inteiro pro fim.
+
+**Ganho:** Depois de mudar um arquivo do m05: 6.363 ms com -pl m05 -am contra 14.242 ms do package inteiro, 2,2 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os módulos que dependem do que mudou (o app, aqui) não são refeitos nem testados; rodar o build inteiro antes do commit.
+
+#### 780. Não rodar mvn clean em todo build
+**Categoria:** ferramentas · **Componente:** Maven · **Esforço:** baixo · **Risco:** baixo
+
+Usar mvn package ou mvn verify sem clean no laço de editar e testar, e guardar o clean pra troca de versão do JDK, de plugin ou quando algo parecer velho.
+
+**Ganho:** Projeto de 14 módulos: clean package em 20.696 ms contra package sem clean em 14.242 ms depois de mudar um arquivo (31% mais rápido) e 11.406 ms sem mudança (45%), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O Maven ainda roda todos os testes de novo; quem quer pular trabalho de verdade usa o build cache do item seguinte ou -pl.
+
+#### 781. Build cache do Maven (maven-build-cache-extension)
+**Categoria:** compilador · **Componente:** Maven 3.9 · **Esforço:** baixo · **Risco:** médio
+
+Pôr a extensão org.apache.maven.extensions:maven-build-cache-extension no .mvn/extensions.xml do projeto pra pular módulos que não mudaram, testes incluídos.
+
+**Ganho:** clean package do projeto de 14 módulos: 3.556 ms com o cache quente contra 20.696 ms sem, 5,8 vezes mais rápido, mediana de 3; o cache ocupou 1,8 MB em ~/.m2/build-cache.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Baixa do Maven Central. Plugins que geram código ou leem arquivos fora do src podem precisar de configuração no maven-build-cache-config.xml; sem ela o cache pode reaproveitar saída velha.
+
+#### 782. Compilar com javac em vez de rodar java Arquivo.java toda vez
+**Categoria:** desempenho · **Componente:** OpenJDK 21 · **Esforço:** baixo · **Risco:** baixo
+
+Pra programa Java pequeno que roda muitas vezes (exercício da escola, script), compilar uma vez com javac -d out e rodar java -cp out Classe, em vez de java Arquivo.java, que recompila a cada execução.
+
+**Ganho:** Programa de 10 linhas com HashMap: 57 ms com a classe compilada contra 502 ms com java Arquivo.java (8,8 vezes), e 40 contra 96 MB, mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra rodar uma vez só o lançador de fonte é prático; o custo é por execução.
+
+#### 783. Runtime Java próprio com jlink e arquivo CDS
+**Categoria:** armazenamento · **Componente:** OpenJDK 21 (jlink) · **Esforço:** baixo · **Risco:** baixo
+
+Pra levar um programa Java do Nula (ferramenta própria ou simulador) sem o JDK inteiro, gerar um runtime com jlink --add-modules (os de jdeps --print-module-deps) --strip-debug --no-header-files --no-man-pages --generate-cds-archive.
+
+**Ganho:** Programa que só usa java.base: runtime de 77 MB contra 287 MB do JDK completo (3,7 vezes menor), partida igual (57 contra 61 ms), mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem --generate-cds-archive o runtime perde o arquivo de classes e a partida piora (77 ms sem compressão, 95 ms com --compress=zip-6, que deixa em 39 MB). Programas com Swing ou JavaFX levam mais módulos e ficam maiores.
+
+#### 784. Não usar go test -count=1 por hábito
+**Categoria:** ferramentas · **Componente:** Go (go test) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar go test ./... sem -count=1 no laço de edição, deixando o cache de testes do Go pular pacotes que não mudaram; usar -count=1 só quando o teste depende de algo de fora (rede, arquivo, hora).
+
+**Ganho:** kopia, go test ./internal/...: 1.767 ms com o cache de testes contra 27.082 ms com -count=1 (15 vezes), mediana de 3; 94 contra 726 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O cache só vale pra testes que leem os mesmos arquivos e variáveis de ambiente; o Go já confere isso sozinho.
+
+#### 785. go test -race só no CI ou antes do commit
+**Categoria:** ferramentas · **Componente:** Go (go test) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar go test sem -race no laço de edição e deixar -race pro CI, pro hook de push ou pra caça de bug de concorrência.
+
+**Ganho:** kopia, go test -count=1 ./internal/...: 27.823 ms e 988 MB somados sem -race contra 115.911 ms e 1.980 MB com -race (4,2 vezes mais lento e o dobro de RAM), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O -race acha erro que nada mais acha; não é pra largar, só pra tirar do laço curto.
+
+#### 786. golangci-lint no lugar de go vet e staticcheck separados
+**Categoria:** ferramentas · **Componente:** golangci-lint 2 · **Esforço:** baixo · **Risco:** baixo
+
+No hook de commit e no editor, rodar um golangci-lint run (que já inclui govet, staticcheck, errcheck, ineffassign e unused) em vez de chamar go vet e staticcheck um depois do outro.
+
+**Ganho:** kopia inteiro com cache quente: golangci-lint 1.136 ms contra 4.188 ms de go vet (3.338 ms) mais staticcheck (850 ms), 3,7 vezes mais rápido, mediana de 3; pico de 162 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na primeira execução com o cache do golangci-lint vazio ele passou de 1 GB (1.123 MB); depois fica perto de 160 MB. Instalar com go install pelo proxy.golang.org.
+
+#### 787. golangci-lint --fast-only no editor, completo no CI
+**Categoria:** ferramentas · **Componente:** golangci-lint 2 · **Esforço:** baixo · **Risco:** baixo
+
+Quando o projeto liga muitos linters no .golangci.yml, usar golangci-lint run --fast-only no salvar do editor e no hook, e a lista completa só no CI.
+
+**Ganho:** kopia com a config dele (dezenas de linters): 855 ms com --fast-only contra 1.566 ms completo, 1,8 vez mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os linters lentos ficam de fora até o CI, então alguns avisos aparecem só lá.
+
+#### 788. Manter o cache do gopls entre sessões
+**Categoria:** memória · **Componente:** gopls · **Esforço:** baixo · **Risco:** baixo
+
+Deixar ~/.cache/gopls fora de limpeza automática (BleachBit, scripts de limpeza, tmpfs) e não apagar ao trocar de branch.
+
+**Ganho:** gopls v0.25 abrindo o kopia: com o cache quente 272 a 281 MB parado e references em 137 a 160 ms; com o cache vazio 1.937 a 2.225 MB parado, hover em 2,5 s e references em 3,9 s. São 7 vezes menos RAM, mediana de 2.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RAM alta da primeira indexação não volta sozinha; se o cache foi apagado, vale reiniciar o gopls depois de abrir o projeto uma vez. O cache do kopia ocupou dezenas de MB.
+
+#### 789. Cache de build do Go e do golangci-lint fora da limpeza
+**Categoria:** armazenamento · **Componente:** Go (GOCACHE) e golangci-lint · **Esforço:** baixo · **Risco:** baixo
+
+Não rodar go clean -cache nem golangci-lint cache clean em rotina de limpeza e não apontar GOCACHE pra /tmp; se precisar de espaço, usar go clean -cache só quando o disco apertar.
+
+**Ganho:** kopia: go build com o cache vazio 43.948 ms contra 488 ms depois de mexer num arquivo e 238 ms sem mudança, mediana de 3 a 5; golangci-lint com o próprio cache vazio 11.767 ms e 1.123 MB contra 1.136 ms e 162 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O GOCACHE cresce (612 MB só pra compilar o kopia), mas o Go apaga sozinho o que não é usado há 5 dias.
+
+#### 790. Instalar ferramentas Go com go install, sem go run pacote@versão
+**Categoria:** ferramentas · **Componente:** Go · **Esforço:** baixo · **Risco:** baixo
+
+Em Makefile, go:generate e scripts, chamar a ferramenta instalada com go install pacote@versão em vez de go run pacote@versão, que resolve o módulo e confere o binário no cache a cada chamada.
+
+**Ganho:** staticcheck em ./repo/... do kopia: 474 ms com o binário instalado contra 844 ms com go run staticcheck@v0.8.2 (1,8 vez), e 495 contra 797 ms com @latest, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com @latest o go run ainda pode trocar de versão sem aviso. A diretiva tool do go.mod (Go 1.24) fixa a versão, mas go tool não foi medido aqui.
+
+#### 791. cargo machete pra tirar dependências sem uso
+**Categoria:** compilador · **Componente:** Cargo (cargo-machete) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar cargo machete nos crates do Nula de tempos em tempos (ou no CI) e tirar com --fix as dependências que sobraram de refatoração.
+
+**Ganho:** Projeto com clap e serde que ainda listava tokio, regex, chrono e rand sem usar: build limpo de debug 5.638 contra 13.014 ms (2,3 vezes) e de release 7.488 contra 20.905 ms (2,8 vezes), mediana de 3; target de 314 para 185 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ele procura o nome do crate no código, então dá falso positivo com macro ou crate usado só por feature; esses vão em [package.metadata.cargo-machete] ignored. A versão 0.10.1 não compilou com o Rust 1.97; a 0.9.1 funcionou.
+
+#### 792. bacon no lugar do cargo watch
+**Categoria:** ferramentas · **Componente:** bacon · **Esforço:** baixo · **Risco:** baixo
+
+Usar bacon (ou bacon --headless em script) como observador que roda cargo check ao salvar, em vez do cargo watch, que está sem manutenção.
+
+**Ganho:** Projeto pequeno: do salvar ao check pronto em 104 a 114 ms com o bacon contra 591 a 600 ms com o cargo watch, mediana de 7 em duas rodadas; 9,7 contra 7,4 MB parado e CPU parada zero nos dois.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença é a espera fixa de 0,5 s do cargo watch; em check longo ela pesa menos. O bacon também mostra os erros já ordenados e troca entre check, clippy e test com uma tecla.
+
+#### 793. rust-analyzer sem --all-targets no check ao salvar
+**Categoria:** ferramentas · **Componente:** rust-analyzer · **Esforço:** baixo · **Risco:** baixo
+
+Em crate com muitos testes, exemplos e benchmarks, pôr rust-analyzer.check.allTargets=false pra o check ao salvar olhar só a lib e os binários.
+
+**Ganho:** Mexendo no lib.rs do itertools: 457 ms só a lib contra 785 ms com --all-targets (1,7 vez), mediana de 5; no ripgrep 247 contra 320 ms (23%), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Erro nos testes só aparece no cargo test ou no CI. Projeto pequeno sem testes pesados quase não ganha.
+
+#### 794. Doctests fora do laço de teste do Rust
+**Categoria:** ferramentas · **Componente:** Cargo (cargo test) · **Esforço:** baixo · **Risco:** baixo
+
+No laço de editar e testar, rodar cargo test --lib --tests e deixar os doctests (cargo test --doc) pro CI ou antes do commit.
+
+**Ganho:** itertools sem mudança: 5.689 ms com --lib --tests contra 11.566 ms com doctests, 2 vezes mais rápido, mediana de 3, porque cada exemplo da documentação é compilado de novo toda vez.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em crate na edição 2024 o rustdoc junta os doctests num binário e o custo cai; o ganho é maior nas edições 2018 e 2021.
+
+#### 795. Perfil release incremental pra testar com otimização
+**Categoria:** compilador · **Componente:** Cargo.toml dos crates do Nula · **Esforço:** baixo · **Risco:** baixo
+
+Criar um perfil [profile.rel-inc] com inherits = "release", incremental = true e codegen-units = 256 e usar cargo build --profile rel-inc quando precisa testar o programa otimizado várias vezes seguidas, deixando o release normal pro pacote.
+
+**Ganho:** ripgrep: rebuild depois de mexer no main.rs em 594 ms contra 7.040 ms do release (12 vezes), mediana de 5, com a mesma velocidade do rg (10 contra 10 ms na busca).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ocupa outra pasta no target (248 MB contra 160 MB do release). Código quente dentro do próprio crate pode perder um pouco de otimização com 256 unidades; medir antes de usar em benchmark.
+
+### Ganhos pequenos (796 em diante)
+
+#### 796. compile_commands.json pelo CMake, não pelo bear
+**Categoria:** ferramentas · **Componente:** CMake contra bear · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos CMake, ligar CMAKE_EXPORT_COMPILE_COMMANDS=ON (ou pôr no CMakePresets) pra o clangd achar as opções de compilação, e deixar o bear só pra projeto de Makefile puro.
+
+**Ganho:** yaml-cpp com testes, build limpo com 4 jobs: 22.905 ms gerando o json pelo CMake contra 26.390 ms com bear -- ninja (13% menos), mediana de 3; os dois json saem com as mesmas 52 entradas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com Ninja sem CMake, ninja -t compdb também gera o arquivo sem refazer a build; Meson já gera sozinho.
+
+#### 797. Desligar o carregamento automático de plugins do pytest
+**Categoria:** ferramentas · **Componente:** pytest · **Esforço:** baixo · **Risco:** baixo
+
+No ambiente com muitos plugins instalados, exportar PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 e ligar só os plugins que o projeto usa com -p (por exemplo -p xdist), ou pôr isso no addopts do pyproject.
+
+**Ganho:** Suíte do click com 8 plugins instalados: 5.664 ms contra 5.148 ms (9%) e RSS de 151 contra 139 MB, mediana de 5; só a coleta (--co): 2.655 contra 2.324 ms (12%), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho cresce com o número de plugins instalados no mesmo ambiente. Quem esquecer de listar um plugin necessário vê erro de opção desconhecida, nada silencioso.
+
+#### 798. mypy com -n 4 na checagem fria
+**Categoria:** ferramentas · **Componente:** mypy · **Esforço:** baixo · **Risco:** baixo
+
+Na checagem sem cache (CI, primeira vez num projeto), usar mypy -n 4 (workers paralelos do mypy 2.x) ou num_workers no pyproject.
+
+**Ganho:** rich sem cache: 4.870 ms com um processo contra 4.048 ms com -n 4 (17%), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Recurso novo do mypy; num projeto de 100 arquivos o ganho é pequeno porque o grafo de importações limita o paralelismo. Com cache quente não muda nada.
+
+#### 799. PYTHONDEVMODE só no CI, não ligado sempre
+**Categoria:** ferramentas · **Componente:** Python · **Esforço:** baixo · **Risco:** baixo
+
+Usar o modo de desenvolvimento do Python (-X dev ou PYTHONDEVMODE=1) no CI e quando caçar bug, em vez de deixar exportado no shell.
+
+**Ganho:** Suíte do click: 6.290 ms e 183 MB com PYTHONDEVMODE=1 contra 5.533 ms e 149 MB sem, 12% menos tempo e 34 MB a menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O modo dev mostra avisos úteis (ResourceWarning, asyncio); por isso vale manter no CI.
+
+#### 800. GOGC=off com GOMEMLIMIT em build grande de Go
+**Categoria:** compilador · **Componente:** Go (go build) · **Esforço:** baixo · **Risco:** baixo
+
+Pra compilar projeto Go grande do zero (pacote do Nula, kopia, restic), exportar GOGC=off GOMEMLIMIT=3GiB só no comando de build.
+
+**Ganho:** kopia com o cache vazio: 40.270 ms contra 43.948 ms (8% mais rápido), mediana de 3, com o pico de RAM somada subindo de 486 para 1.285 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho pequeno e só em build do zero; com o cache quente não faz diferença. Não usar com jogo aberto. GOGC=200 ficou pior (48.167 ms).
+
 ## O que não vale a pena
 
 - **x86-64-v3 sozinho:** medido: 0,94x a 0,99x, sem ganho
@@ -7772,6 +8876,50 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 - **biblatex com backend=bibtex pra acelerar:** Medido aqui: ciclo de 5.801 ms contra 8.521 ms com biber, ainda 8 vezes mais lento que natbib com bibtex (683 ms); o peso está no próprio biblatex.
 - **cwebp com -mt:** Medido aqui: foto de 12 MP em WebP q80: 661 contra 618 ms (7%), menos do que o ruído entre fotos diferentes.
 - **Escala fast_bilinear no ffmpeg pra prévia:** Medido aqui: reduzir vídeo 720p pra 320 px com x264 ultrafast: 433 contra 397 ms (8%), com imagem pior; o custo está no codificador.
+- **perf no lugar do gprof pra programa curto de treino:** Medido aqui: o gprof (-pg) custou 1% (3.055 contra 3.033 ms em 3 milhões) e o perfil com relatório saiu em 191,7 ms; o perf levou 1.266,3 ms (531,4 com --no-bpf-event). O perf não pede recompilar e vê bibliotecas, mas não ganha em tempo.
+- **gcovr no lugar de lcov e genhtml:** Medido aqui: relatório HTML de cobertura do yaml-cpp em 3.688,7 ms no gcovr contra 3.719,7 ms no lcov com genhtml; -j4 no gcovr também deu 3.694,6 ms. Sem diferença de tempo.
+- **-pipe no g++ pra compilar mais rápido:** Medido aqui: programa de treino em -O0 -g, 385,1 ms com -pipe contra 381,4 ms sem (n=7). O /tmp em RAM já tira o custo dos arquivos temporários.
+- **Debug comprimido nos objetos (-gz=zstd) nas builds de C++:** Medido aqui: yaml-cpp -O0 -g, pasta de build 81 contra 120 MB, mas build limpo 22.984 contra 18.261 ms (26% mais lento) e link 512,5 contra 441,2 ms. O -g1 economiza mais disco e ainda acelera.
+- **valgrind com --undef-value-errors=no pra ir mais rápido:** Medido aqui: 11.739,1 contra 12.686,5 ms (7%), e deixa de achar uso de memória não iniciada. O ASan é 23 vezes mais rápido.
+- **UBSan com -fsanitize-undefined-trap-on-error:** Medido aqui: 198,4 contra 244,8 ms em -O2 e binário de 227 contra 388 KB, mas o programa morre com SIGILL sem dizer arquivo, linha nem qual erro. Pra treino, a mensagem vale mais que os 19%.
+- **ASAN_OPTIONS=detect_leaks=0 pra o ASan rodar mais rápido:** Medido aqui: 521,9 contra 501,1 ms, dentro do ruído; a checagem de vazamento só roda no fim do programa.
+- **<cstdio> no lugar de <iostream> pra compilar mais rápido:** Medido aqui: hello world compila em 52,9 contra 303,1 ms, mas é 0,25 s por arquivo e muda o jeito de escrever C++ que a escola ensina; o cabeçalho pré-compilado e a libfmt resolvem melhor.
+- **pytest com -p no:cacheprovider:** Medido aqui: suíte do click 5.583 contra 5.664 ms (1,4%), dentro do ruído, e perde o --lf e o --ff.
+- **pytest com --import-mode=importlib:** Medido aqui: suíte do click ficou mais lenta (6.120 contra 5.664 ms) e quebrou testes que importam pelos caminhos relativos.
+- **pytest com --assert=plain:** Medido aqui: suíte do click 5.353 contra 5.664 ms (5,5%) e as mensagens de falha ficam bem piores.
+- **pytest-xdist com --dist loadfile em suíte de testes pequenos:** Medido aqui: suíte do packaging foi de 35,4 s com o padrão pra 149 s com loadfile, porque um arquivo concentra quase todos os testes.
+- **pytest-testmon pra rodar só os testes afetados:** Medido aqui: no click ele rodou todos os 2.434 testes de novo mesmo sem mudança e ficou em 12,7 s contra 6,5 s da suíte normal, com RSS de 258 contra 151 MB.
+- **COVERAGE_CORE=sysmon em suíte dominada pelo pytest:** Medido aqui: click 8.730 contra 8.631 ms e attrs 16,6 contra 16,6 s; o custo está no pytest, não no rastreio.
+- **mypy com --sqlite-cache:** Medido aqui: rich com cache quente 217 contra 204 ms, sem diferença.
+- **pyright ou basedpyright na linha de comando no lugar do mypy:** Medido aqui: rich sem cache, pyright 10.088 ms e 545 MB, basedpyright 8.288 ms e 585 MB contra mypy 5.374 ms e 283 MB.
+- **basedpyright com --threads 4 na linha de comando:** Medido aqui: rich 8.329 contra 8.288 ms, sem ganho de tempo.
+- **basedpyright em typeCheckingMode standard ou off pra gastar menos RAM no editor:** Medido aqui: 457 a 465 MB nos três modos e diagnóstico no mesmo tempo; o modo só muda quantos avisos aparecem.
+- **pyinstrument ou scalene no lugar do py-spy:** Medido aqui: laço de 2 s foi pra 6.214 ms com pyinstrument e 3.113 ms com scalene só CPU, contra 2.155 ms com py-spy.
+- **PIP_DISABLE_PIP_VERSION_CHECK pra acelerar o pip:** Medido aqui: pip list 360 contra 367 ms e pip show 316 contra 314 ms; o pip só checa a versão uma vez por semana.
+- **sphinx-build com -j auto:** Medido aqui: documentação de API do rich do zero 7.257 contra 7.449 ms (2,5%); o incremental sem mudança já fica em 621 ms.
+- **pdoc no lugar do Sphinx autodoc:** Medido aqui: 57 módulos do rich em 5.547 ms com pdoc contra 7.449 ms do Sphinx do zero, mas o Sphinx incremental fica em 621 ms e o pdoc refaz tudo sempre.
+- **Vitest no lugar do Jest só pela velocidade:** Medido aqui: com a configuração padrão o Vitest 5 levou 8.059 ms na suíte de 1.600 testes contra 1.866 ms do Jest com ts-jest e cache. Só passa à frente com isolate: false (928 ms), que já é item próprio.
+- **node --watch no lugar do nodemon:** Medido aqui: o vigia do node --watch usou 44 MB contra 61 MB do nodemon, mas reiniciou o servidor em 242 ms contra 60 ms depois de salvar, mediana de 7. Economia pequena de RAM e reinício 4 vezes mais lento.
+- **npm ci com --prefer-offline:** Medido aqui: com o cache do npm cheio e lockfile, 8.184 contra 8.223 ms, mediana de 3. O npm ci já usa o cache quando o lockfile tem integridade.
+- **build.reportCompressedSize: false no Vite:** Medido aqui: 886 contra 785 ms com a opção ligada, mediana de 7, ou seja, ruído. Com um pacote só, calcular o tamanho em gzip custa quase nada.
+- **@vitejs/plugin-react-swc no lugar do plugin-react no Vite 8:** Medido aqui: 937 ms contra 737 a 889 ms do plugin padrão, mediana de 5. No Vite 8 o plugin padrão já transforma com Oxc, então o SWC não ganha nada.
+- **build.target esnext no Vite:** Medido aqui: 721 contra 662 ms, mediana de 5. O alvo padrão já é de navegador atual e quase não há o que rebaixar.
+- **tsc --incremental no TypeScript 7:** Medido aqui: 571 ms com o .tsbuildinfo quente contra 532 ms sem, e 0,47 s com um arquivo mudado. O compilador nativo já é rápido o bastante pra checagem completa; ficou só pro TypeScript 5.
+- **Sourcemap mais barato no build de dev do webpack:** Medido aqui: com swc-loader, source-map 3.249 ms, eval-cheap-module-source-map 3.059 ms e eval 2.999 ms, mediana de 3; no Rspack, 499 contra 471 ms. Diferença de até 8%.
+- **vite build --watch no lugar de rodar o build de novo:** Medido aqui: a reconstrução levou 540 ms (526 a 609, n=5) contra 662 a 889 ms do build completo, e o processo fica com 251 MB parado. Menos de 300 ms de ganho, porque o Vite 8 já é rápido no build inteiro.
+- **Maven offline (-o) pra acelerar o build:** Medido aqui: clean package 20.605 contra 20.696 ms; com versões fixas o Maven já não vai à rede.
+- **Gradle --offline no build do dia a dia:** Medido aqui: build sem mudança 928 contra 932 ms; com dependências fixas e já baixadas não há consulta à rede.
+- **configuration-cache.parallel do Gradle:** Medido aqui: 773 contra 753 ms com o configuration cache comum; sem ganho em projeto de 14 módulos.
+- **Gradle só no módulo mexido (:modulo:build):** Medido aqui: 1.510 contra 1.735 ms do build inteiro; o Gradle já pula o que está em dia, diferente do Maven.
+- **go build -p 2 pra gastar menos RAM com jogo aberto:** Medido aqui: kopia do zero 53.765 contra 43.948 ms (22% mais lento) pra baixar o pico de 486 para 367 MB; com 16 GB não compensa.
+- **GOGC=200 no go build:** Medido aqui: kopia do zero 48.167 contra 43.948 ms e pico de 529 contra 486 MB; ficou pior.
+- **go test -vet=off pra acelerar os testes:** Medido aqui: 27.442 contra 27.823 ms; o resultado do vet já fica no cache.
+- **directoryFilters no gopls pra tirar a pasta de testes:** Medido aqui: 340 e 246 MB contra 272 e 281 MB; dentro do ruído.
+- **GOGC=50 no gopls:** Medido aqui: 237 a 242 MB contra 272 a 281 MB parado, mas hover de 1.050 contra 910 ms; 35 MB não pagam.
+- **target-dir separado pro rust-analyzer:** Medido aqui: cargo build com o check do r-a rodando junto 860 contra 954 ms (10%) e 138 MB a mais de disco; o cargo 1.97 já não reconstrói tudo quando o RUSTFLAGS do terminal é outro (80 contra 79 ms).
+- **Desligar o cachePriming do rust-analyzer pra gastar menos RAM:** Medido aqui: parado fica em 689 a 745 contra 829 a 848 MB, mas a primeira busca de referências leva 2.373 a 2.413 contra 579 a 597 ms e a RAM termina maior (1.024 a 1.080 contra 912 a 929 MB).
+- **codegen-units 16 no perfil dev:** Medido aqui no ripgrep: build limpo igual (8.976 contra 8.975 ms) e rebuild mais lento (707 contra 632 ms); o rg de debug ficou igual (29 contra 30 ms).
+- **opt-level 1 no perfil dev inteiro:** Medido aqui no ripgrep: o rg de debug ficou 2,7 vezes mais rápido (11 contra 30 ms), mas o build limpo foi de 8.975 para 25.203 ms e o rebuild de 632 para 863 ms; o item existente de dependências otimizadas no perfil dev cobre o caso sem pesar no seu código.
 
 ## Como medi
 
@@ -7787,5 +8935,6 @@ Nos scripts que decidem o que fazer pelo tipo do arquivo, usar file --mime-type 
 - 404 em diante: VMs com qemu-img e fio em imagens qcow2, ffmpeg com x264, VP8 e VP9, kopia, restic, borg e rustic em 906 MB de /usr, Btrfs e dd em loop sobre a RAM (mostra custo de CPU, não o limite do NVMe), SQLite com 2 a 5 milhões de linhas; mediana de 3 a 30 rodadas.
 - 506 em diante: scrcpy decodificando H.264, H.265 e AV1 em software, PrusaSlicer e Cura fatiando peças reais, kicad-cli, uutils contra GNU num CSV de 127 MB com a saída num pipe (o GNU e o uutils pulam trabalho quando a saída é /dev/null); itens de kernel e Mesa vêm das fontes, medidos em outro hardware.
 - 601 em diante: Blender, Inkscape, darktable, RawTherapee, GIMP, Krita e Godot em linha de comando; LilyPond, MuseScore, FluidSynth, SoX e ffmpeg; Tesseract, ocrmypdf, PyMuPDF, biber, aspell e hunspell; sway sem tela pra lançadores, papel de parede, grim e área de transferência; ngspice, Go, Java e ffmpeg. Itens de jogo (NTSYNC, lsfg-vk, cache do Mesa) vêm das fontes.
+- 701 em diante: GCC, clang, clangd, sanitizers, heaptrack, perf; mypy, pytest, coverage, memray, uv; Vite, Rspack, esbuild, tsc, pnpm; Gradle, Maven, jlink, go test, golangci-lint, cargo. Projetos de verdade (yaml-cpp, rich, apps React de teste) medidos aqui.
 - 586 em diante (escola): relatório de 22 páginas compilado em Typst, pdflatex e lualatex, Verilog no Icarus e no Verilator, SymPy contra SymEngine, OpenBLAS com 1 e 4 threads, matplotlib, gnuplot, Octave e Jupyter, todos com mediana de 3 a 5 e a RAM de pico.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
