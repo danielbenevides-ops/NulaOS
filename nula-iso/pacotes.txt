@@ -79,7 +79,9 @@ linux-firmware-amd
 +mesa-vulkan-radeon-32bit
 +vulkan-loader-32bit
 MangoHud
-flatpak
++lutris
++flatpak
+# Heroic (Epic/GOG) não tem pacote no Void: vem do Flathub (ver flatpaks.txt)
 
 # NulaOS (repositório local da ISO)
 !nula-base

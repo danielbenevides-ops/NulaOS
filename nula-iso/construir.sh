@@ -92,6 +92,8 @@ done
 [ -z "$ADIADOS" ] || echo "aviso: segundo estágio (o sistema instala no primeiro boot com internet):$ADIADOS" >&2
 echo "$FALTA" >"$TRABALHO/faltando.txt"
 echo "$ADIADOS" | tr ' ' '\n' | sed '/^$/d' >"$TRABALHO/segundo-estagio.txt"
+# apps que só existem no Flathub (ex.: Heroic) sempre vão pro primeiro boot
+sed -e 's/#.*//' -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*/flatpak:/' "$AQUI/flatpaks.txt" >>"$TRABALHO/segundo-estagio.txt"
 export NULA_SEGUNDO="$TRABALHO/segundo-estagio.txt"
 
 # 5. ISO

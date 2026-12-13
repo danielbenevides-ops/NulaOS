@@ -12,6 +12,8 @@ mkdir -p "$HOME/Imagens/Capturas" 2>/dev/null
 export XDG_CURRENT_DESKTOP=niri
 export XDG_SESSION_DESKTOP=niri
 export XDG_SESSION_TYPE=wayland
+# apps do Flatpak (ex.: Heroic) aparecem no menu
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM="wayland;xcb"
 export _JAVA_AWT_WM_NONREPARENTING=1

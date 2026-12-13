@@ -61,6 +61,8 @@ if [ -s /etc/nula/segundo-estagio.txt ]; then
 	else falha segundo-estagio "$(tail -c 300 /var/log/nula-segundo-estagio.log 2>/dev/null | tr '\n' ' ')"; fi
 fi
 checar steam xbps-query steam
+checar lutris command -v lutris
+checar heroic flatpak info --system com.heroicgameslauncher.hgl
 checar vulkan-amd-32 sh -c 'xbps-query mesa-vulkan-radeon-32bit >/dev/null'
 checar xwayland-satellite command -v xwayland-satellite
 checar nula-gamer-roda pgrep -x nula-gamer

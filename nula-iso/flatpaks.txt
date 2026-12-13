@@ -1,0 +1,3 @@
+# NulaOS: apps do Flathub instalados no primeiro boot com internet
+# (serviço nula-segundo-estagio, junto com os pacotes que a ISO não trouxe).
+com.heroicgameslauncher.hgl

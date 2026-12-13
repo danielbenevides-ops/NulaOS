@@ -42,7 +42,8 @@ bibliotecas de 32 bits) entram na ISO quando o repositório nonfree/multilib
 sincroniza. Se não sincronizar, o build segue sem eles, grava a lista em
 `/etc/nula/segundo-estagio.txt` e o sistema instalado baixa tudo sozinho no
 primeiro boot com internet (serviço `nula-segundo-estagio`, log em
-`/var/log/nula-segundo-estagio.log`). `ADIAR=0` faz faltar virar erro.
+`/var/log/nula-segundo-estagio.log`). `ADIAR=0` faz faltar virar erro. Os apps do `flatpaks.txt` (Heroic, que não
+tem pacote no Void) também vão pra esse primeiro boot, vindos do Flathub.
 
 O `construir.sh` aplica o `mklive-nula.patch` na cópia do void-mklive: tira o
 memtest86+, só desempacota as ferramentas de boot e monta a partição UEFI com
