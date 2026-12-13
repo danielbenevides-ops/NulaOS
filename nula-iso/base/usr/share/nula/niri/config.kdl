@@ -31,7 +31,8 @@ hotkey-overlay {
 }
 
 layout {
-    gaps 8
+    // espaço grande entre as janelas, deixa o fundo aparecer
+    gaps 16
     center-focused-column "never"
 
     preset-column-widths {
@@ -43,11 +44,49 @@ layout {
 
     focus-ring {
         width 2
-        active-color "#b9b9ad"
-        inactive-color "#3a3a36"
+        active-color "#7fb8a4"
+        inactive-color "#2a2e28"
     }
     border {
         off
+    }
+    shadow {
+        on
+        softness 30
+        spread 4
+        offset x=0 y=8
+        color "#00000080"
+    }
+}
+
+// desfoque atrás das janelas e painéis translúcidos (terminal, menu, avisos)
+blur {
+    passes 3
+    offset 3
+    noise 0.02
+    saturation 1.2
+}
+
+// cantos arredondados em toda janela
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+// terminal translúcido com o fundo desfocado atrás
+window-rule {
+    match app-id="^foot$"
+    match app-id="^footclient$"
+    background-effect {
+        blur true
+    }
+}
+
+layer-rule {
+    match namespace="^launcher$"
+    match namespace="^notifications$"
+    background-effect {
+        blur true
     }
 }
 
@@ -57,11 +96,11 @@ layout {
 spawn-at-startup "pipewire"
 spawn-at-startup "nula-barra"
 spawn-at-startup "mako"
-spawn-at-startup "swaybg" "-i" "/usr/share/nula/fundo.png" "-m" "fill" "-c" "#050505"
+spawn-at-startup "swaybg" "-i" "/usr/share/nula/fundo.jpg" "-m" "fill" "-c" "#2f332d"
 spawn-at-startup "/usr/libexec/polkit-gnome-authentication-agent-1"
 // 20 min parado: trava; 25 min: desliga o monitor; antes de suspender: trava.
 // Jogo em tela cheia e vídeo seguram isso sozinhos (idle-inhibit).
-spawn-at-startup "swayidle" "-w" "timeout" "1200" "swaylock -f -c 050505" "timeout" "1500" "niri msg action power-off-monitors" "before-sleep" "swaylock -f -c 050505"
+spawn-at-startup "swayidle" "-w" "timeout" "1200" "swaylock -f -i /usr/share/nula/fundo.jpg -c 2f332d" "timeout" "1500" "niri msg action power-off-monitors" "before-sleep" "swaylock -f -i /usr/share/nula/fundo.jpg -c 2f332d"
 spawn-at-startup "nula-boas-vindas"
 
 window-rule {
@@ -81,13 +120,14 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     Mod+Return { spawn "foot"; }
+    Mod+Shift+Return { spawn "foot" "-T" "btop" "btop"; }
     Mod+D { spawn "fuzzel"; }
     Mod+Space { spawn "fuzzel"; }
     Mod+F1 { spawn "nula-boas-vindas" "--sempre"; }
     Mod+E { spawn "thunar"; }
     Mod+B { spawn "firefox"; }
     Mod+G { spawn "steam"; }
-    Mod+Alt+L { spawn "swaylock" "-f" "-c" "050505"; }
+    Mod+Alt+L { spawn "swaylock" "-f" "-i" "/usr/share/nula/fundo.jpg" "-c" "2f332d"; }
 
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05+" "-l" "1.0"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05-"; }

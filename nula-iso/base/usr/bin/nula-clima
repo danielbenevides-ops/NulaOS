@@ -1,0 +1,9 @@
+#!/bin/sh
+# NulaOS: clima pra barra ("31°C · Neblina"). Usa o wttr.in, que acha a
+# cidade pelo IP. Pra fixar uma cidade: NULA_CIDADE=Palmas em /etc/nula/sessao.env
+# ou ~/.config/nula/cidade. Sem rede, não mostra nada (o módulo some).
+C=${NULA_CIDADE:-}
+[ -z "$C" ] && [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/nula/cidade" ] && C=$(head -n 1 "${XDG_CONFIG_HOME:-$HOME/.config}/nula/cidade")
+C=$(printf '%s' "$C" | tr ' ' '+')
+curl -fsS --max-time 8 "https://wttr.in/${C}?format=%t+%C&lang=pt&m" 2>/dev/null \
+	| head -n 1 | sed -e 's/^+//' -e 's/^\([^ ]*\) /\1 · /' | cut -c1-40

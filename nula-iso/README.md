@@ -18,7 +18,7 @@ nula-iso/
 │   ├── usr/bin/nula-boas-vindas guia de atalhos na 1ª sessão (Super+F1 abre de novo)
 │   ├── usr/share/nula/niri/config.kdl   config padrão do niri (tema escuro)
 │   ├── usr/share/nula/{waybar,mako,fuzzel,foot,gtk}/   barra, notificações, menu, terminal, GTK escuro
-│   ├── usr/share/nula/fundo.png papel de parede (morros pontilhados)
+│   ├── usr/share/nula/fundo.jpg papel de parede (floresta na neblina, gerado por arte/fundo-floresta.py; o antigo é fundo-morros.png)
 │   ├── etc/sv/nula-greetd       login (greetd + tuigreet)
 │   ├── etc/sv/nula-auto         instalação automática (só com disco NULAAUTO)
 │   └── etc/pipewire/...         liga wireplumber e pipewire-pulse

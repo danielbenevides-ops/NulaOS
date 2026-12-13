@@ -1,47 +1,88 @@
 // NulaOS: barra padrão (waybar). Copiada pra ~/.config/waybar na primeira
 // sessão; edite lá. Doc: man 5 waybar.
+// Barra fina e sem fundo: à esquerda os workspaces (cada um com os ícones dos
+// apps abertos nele) e o app em foco; à direita clima, som, rede, bateria e hora.
 {
     "layer": "top",
     "position": "top",
-    "height": 26,
-    "spacing": 0,
-    "modules-left": ["niri/workspaces", "niri/window"],
-    "modules-center": ["clock"],
-    "modules-right": ["tray", "network", "pulseaudio", "battery"],
+    "height": 30,
+    "margin-top": 6,
+    "margin-left": 10,
+    "margin-right": 10,
+    "spacing": 4,
+    "modules-left": ["custom/nula", "niri/workspaces", "custom/seta", "niri/window"],
+    "modules-right": ["tray", "custom/clima", "pulseaudio", "network", "battery", "clock"],
 
+    "custom/nula": {
+        "format": "∅",
+        "tooltip-format": "NulaOS  (Super+F1: guia)",
+        "on-click": "fuzzel"
+    },
     "niri/workspaces": {
-        "format": "{index}"
+        "format": "{index}",
+        "workspace-taskbar": {
+            "enable": true,
+            "icon-size": 14
+        }
+    },
+    "custom/seta": {
+        "format": "",
+        "tooltip": false
     },
     "niri/window": {
-        "max-length": 60
-    },
-    "clock": {
-        "interval": 30,
-        "format": "{:%a %d/%m  %H:%M}",
-        "tooltip-format": "{:%A, %d de %B de %Y}"
-    },
-    "tray": {
+        "format": "{app_id}",
+        "icon": true,
         "icon-size": 16,
-        "spacing": 8
+        "max-length": 30,
+        "rewrite": {
+            "^foot$": "Terminal",
+            "^footclient$": "Terminal",
+            "^firefox$": "Firefox",
+            "^steam$": "Steam",
+            "^[Tt]hunar$": "Arquivos",
+            "^com\\.heroicgameslauncher\\.hgl$": "Heroic",
+            "^net\\.lutris\\.Lutris$": "Lutris",
+            "^org\\.pulseaudio\\.pavucontrol$": "Som",
+            "^pavucontrol$": "Som",
+            "^nula-boas-vindas$": "Boas-vindas"
+        }
     },
-    "network": {
-        "format-wifi": "wi-fi {essid} {signalStrength}%",
-        "format-ethernet": "cabo",
-        "format-linked": "rede sem ip",
-        "format-disconnected": "sem rede",
-        "tooltip-format": "{ifname}  {ipaddr}",
-        "on-click": "foot -e nmtui"
+    "custom/clima": {
+        "exec": "nula-clima",
+        "interval": 1800,
+        "format": "  {}",
+        "tooltip": false
     },
     "pulseaudio": {
-        "format": "vol {volume}%",
-        "format-muted": "vol mudo",
+        "format": "{icon}  {volume}%",
+        "format-muted": "  mudo",
+        "format-icons": { "default": ["", "", ""] },
         "scroll-step": 5,
         "on-click": "pavucontrol",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
+    "network": {
+        "format-wifi": "  {signalStrength}%",
+        "format-ethernet": "",
+        "format-linked": "  sem ip",
+        "format-disconnected": "  sem rede",
+        "tooltip-format": "{ifname}  {ipaddr}",
+        "tooltip-format-wifi": "{essid}  {ipaddr}",
+        "on-click": "foot -e nmtui"
+    },
     "battery": {
-        "format": "bat {capacity}%",
-        "format-charging": "bat {capacity}% +",
+        "format": "{icon}  {capacity}%",
+        "format-charging": "  {capacity}%",
+        "format-icons": ["", "", "", "", ""],
         "states": { "baixa": 20, "critica": 10 }
+    },
+    "clock": {
+        "interval": 30,
+        "format": "  {:%a %d %b  %H:%M}",
+        "tooltip-format": "{:%A, %d de %B de %Y}"
+    },
+    "tray": {
+        "icon-size": 15,
+        "spacing": 8
     }
 }

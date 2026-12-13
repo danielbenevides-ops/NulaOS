@@ -1,45 +1,76 @@
-/* NulaOS: estilo da barra. Fundo quase preto, texto cinza-oliva, sem firula. */
+/* NulaOS: estilo da barra. Sem fundo; workspaces em pílulas escuras
+   translúcidas, o ativo com contorno; texto claro com sombra pra ler em
+   cima do papel de parede. */
 * {
-    font-family: "Noto Sans Mono", "Noto Sans", monospace;
+    font-family: "Noto Sans", "Font Awesome 6 Free", "Font Awesome 6 Brands", sans-serif;
     font-size: 13px;
+    font-weight: 600;
     border: none;
     border-radius: 0;
     min-height: 0;
 }
 
 window#waybar {
-    background: #050505;
-    color: #b9b9ad;
-    border-bottom: 1px solid #2a2a27;
+    background: transparent;
+    color: #e2e2d6;
 }
 
+#custom-nula {
+    font-size: 17px;
+    padding: 0 10px 0 4px;
+    color: #e2e2d6;
+}
+
+#workspaces { margin: 0 2px; }
 #workspaces button {
-    padding: 0 8px;
-    color: #7d7d73;
-    background: transparent;
+    margin: 2px 3px;
+    padding: 0 9px;
+    color: #c9c9bd;
+    background: rgba(20, 23, 19, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 9px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+#workspaces button:hover {
+    background: rgba(40, 45, 38, 0.75);
 }
 #workspaces button.active,
 #workspaces button.focused {
-    color: #050505;
-    background: #b9b9ad;
+    color: #e07a6e;
+    border: 1px solid #c4665c;
+    background: rgba(28, 22, 20, 0.70);
 }
 #workspaces button.urgent {
-    color: #050505;
-    background: #c9a15a;
+    border: 1px solid #d6a65e;
+    color: #d6a65e;
 }
+#workspaces button image { margin-left: 6px; }
 
-#window, #clock, #tray, #network, #pulseaudio, #battery {
-    padding: 0 10px;
+#custom-seta {
+    color: #c9c9bd;
+    padding: 0 6px 0 8px;
 }
-#window { color: #7d7d73; }
+#window { color: #e2e2d6; }
+#window image { margin-right: 6px; }
+window#waybar.empty #window { color: transparent; }
+
+#custom-clima, #pulseaudio, #network, #battery, #clock, #tray {
+    padding: 0 9px;
+    color: #e2e2d6;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+#custom-nula, #custom-seta, #window, #workspaces button {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
 
 #network.disconnected,
-#pulseaudio.muted { color: #7d7d73; }
-#battery.baixa:not(.charging) { color: #c9a15a; }
-#battery.critica:not(.charging) { color: #050505; background: #c9a15a; }
+#pulseaudio.muted { color: #9a9a8e; }
+#battery.baixa:not(.charging) { color: #d6a65e; }
+#battery.critica:not(.charging) { color: #e07a6e; }
 
 tooltip {
-    background: #0c0c0b;
-    border: 1px solid #b9b9ad;
+    background: rgba(16, 19, 16, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
 }
-tooltip label { color: #b9b9ad; }
+tooltip label { color: #e2e2d6; text-shadow: none; }

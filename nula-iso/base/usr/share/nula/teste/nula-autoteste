@@ -68,6 +68,10 @@ else
 fi
 checar niri-config niri validate -c /usr/share/nula/niri/config.kdl
 checar foot-config foot -C -c /usr/share/nula/foot/foot.ini
+# visual: papel de parede, btop com o tema do NulaOS
+checar fundo sh -c "test -s /usr/share/nula/fundo.jpg && pgrep -u '$U' -x swaybg"
+checar btop sh -c "btop --version >/dev/null && test -s /usr/share/nula/btop/nula.theme"
+[ -e "$H_U/.config/niri" ] && checar btop-config test -s "$H_U/.config/btop/btop.conf"
 if esperar 180 pgrep -u "$U" -x wireplumber; then ok som-wireplumber; else falha som-wireplumber; fi
 checar som-pulse como_u "pactl info"
 checar som-saida sh -c "su -s /bin/sh $U -c 'XDG_RUNTIME_DIR=$RUN wpctl status' | grep -A3 Sinks | grep -q '[0-9]\\.'"

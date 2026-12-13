@@ -26,6 +26,7 @@ fi
 padrao $P/mako/config "$C/mako/config"
 padrao $P/fuzzel/fuzzel.ini "$C/fuzzel/fuzzel.ini"
 padrao $P/foot/foot.ini "$C/foot/foot.ini"
+padrao $P/btop/btop.conf "$C/btop/btop.conf"
 padrao $P/gtk/settings.ini "$C/gtk-3.0/settings.ini"
 padrao $P/gtk/settings.ini "$C/gtk-4.0/settings.ini"
 

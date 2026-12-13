@@ -36,6 +36,8 @@ fuzzel
 mako
 swaybg
 swaylock
+btop
+curl
 swayidle
 grim
 slurp

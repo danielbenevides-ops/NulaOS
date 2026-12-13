@@ -4,6 +4,7 @@
    Super é a tecla do Windows. O básico:
 
    Super+Enter            terminal
+   Super+Shift+Enter      monitor do sistema (btop)
    Super+D  ou  Super+Espaço   abrir apps (Steam, Heroic, Lutris, Firefox...)
    Super+B / Super+E      Firefox / arquivos (Thunar)
    Super+G                Steam
