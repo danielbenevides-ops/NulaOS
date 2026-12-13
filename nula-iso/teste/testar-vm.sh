@@ -33,7 +33,7 @@ if command -v xorriso >/dev/null; then
 	xorriso -osirrox on -indev "$ISO" -extract /boot/grub/grub_void.cfg "$W/grub_void.cfg" >/dev/null 2>&1
 	chmod u+w "$W/grub_void.cfg" 2>/dev/null
 	if [ -s "$W/grub_void.cfg" ] && ! grep -q ttyS0 "$W/grub_void.cfg"; then
-		sed -i -e '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/grub_void.cfg"
+		sed -i -e 's|/boot/vmlinuz|/boot/vmlinuz console=ttyS0,115200 console=tty0 earlyprintk=serial,ttyS0,115200|' -e 's/ quiet\([[:space:]]\|$\)/\1/' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/grub_void.cfg"
 		rm -f "$W/teste.iso"
 		xorriso -indev "$ISO" -outdev "$W/teste.iso" -boot_image any replay \
 			-update "$W/grub_void.cfg" /boot/grub/grub_void.cfg >"$W/xorriso.log" 2>&1 &&
