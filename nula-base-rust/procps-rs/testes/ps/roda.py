@@ -47,6 +47,9 @@ for line in open(casos, "rb").read().split(b"\n"):
     loc, _, rest = line.partition(b"\x1e")
     args = [a.decode("utf-8", "surrogateescape") for a in rest.split(b"\x1f")] if rest else []
     env = {"PATH": "/usr/bin:/bin", "LANG": loc.decode(), "LC_ALL": loc.decode(), "TZ": "America/Sao_Paulo"}
+    # o ps em Rust repassa ao C o que não faz: NULA_PS_C escolhe qual C (ex.: um 4.0.6 de teste)
+    if "NULA_PS_C" in os.environ:
+        env["NULA_PS_C"] = os.environ["NULA_PS_C"]
     for t in range(4):
         pc, oc, ec, rc_c = run(dc, args, env)
         pr, orr, er, rc_r = run(dr, args, env)

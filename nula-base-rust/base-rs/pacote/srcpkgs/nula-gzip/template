@@ -2,11 +2,13 @@
 #
 # OPT-IN: não troca o gzip do sistema (zgrep, zless etc. continuam do GNU). Ative com NULA_GZIP=1.
 # Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil enxuto (revisão 2): std recompilada junto (-Zbuild-std), panic=immediate-abort, opt 3, sem libgcc_s.
 pkgname=nula-gzip
 version=0.1.0
-revision=1
+revision=3
 build_style=cargo
 make_build_args="-p nula-gzip"
+hostmakedepends="rust-src"
 short_desc="NulaOS: gzip/gunzip/zcat em Rust (deflate do zlib-rs)"
 maintainer="DC·ДК <nula@localhost>"
 license="BSD-2-Clause"
@@ -21,6 +23,14 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-which $r/nula-gzip $r/nula-ping $r/nula-acpid ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto (13/12): opt 3 (com "s" o gzip ficava 5-20% mais lento); RSS 2900 -> 2320 KB, mesmo tempo
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -p nula-gzip -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

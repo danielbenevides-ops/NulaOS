@@ -1,5 +1,30 @@
 //! nula-ping: ping (estilo iputils) em Rust. IPv4 e IPv6, socket ICMP sem
 //! privilégio quando o kernel deixa (ping_group_range), senão socket raw.
+// print!/println!/eprint!/eprintln! sem panic (ver saida.rs). Ficam antes dos módulos.
+#[allow(unused_macros)]
+macro_rules! eprint {
+    ($($t:tt)*) => { $crate::saida::err(format!($($t)*).as_bytes()) };
+}
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    () => { $crate::saida::err(b"\n") };
+    ($($t:tt)*) => {{
+        let mut s = format!($($t)*);
+        s.push('\n');
+        $crate::saida::err(s.as_bytes());
+    }};
+}
+#[allow(unused_macros)]
+macro_rules! print {
+    ($($t:tt)*) => { $crate::saida::out(format_args!($($t)*)) };
+}
+#[allow(unused_macros)]
+macro_rules! println {
+    () => { $crate::saida::out(format_args!("\n")) };
+    ($($t:tt)*) => { $crate::saida::out(format_args!("{}\n", format_args!($($t)*))) };
+}
+mod saida;
+
 use std::ffi::{CStr, CString};
 use std::mem::{size_of, zeroed};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,7 +53,7 @@ fn prog() -> &'static str {
 
 fn die(msg: &str) -> ! {
     eprintln!("{}: {}", prog(), msg);
-    std::process::exit(2);
+    sair(2);
 }
 
 fn errno_str() -> String {
@@ -134,12 +159,12 @@ For more details see ping(8).
 
 fn usage() -> ! {
     eprint!("{}", HELP);
-    std::process::exit(2);
+    sair(2);
 }
 
 fn die1(msg: &str) -> ! {
     eprintln!("{}: {}", prog(), msg);
-    std::process::exit(1);
+    sair(1);
 }
 
 fn parse_num<T: std::str::FromStr>(s: &str, what: &str) -> T {
@@ -256,7 +281,7 @@ impl Ping {
                 if matches!(e.raw_os_error(), Some(libc::EPERM) | Some(libc::EACCES)) {
                     eprintln!("{}: => missing cap_net_raw+p capability or setuid?", prog());
                 }
-                std::process::exit(2);
+                sair(2);
             }
         }
         // larga privilégios de setuid assim que o socket existe
@@ -775,9 +800,39 @@ fn icmp_msg(v6: bool, ty: u8, code: u8) -> String {
     }
 }
 
+/// Um fflush(stdout) já falhou (o C passa a ter ferror e o close_stdout diz só "write error").
+static FLUSH_FALHOU: AtomicBool = AtomicBool::new(false);
+
 fn flush() {
     use std::io::Write;
-    let _ = std::io::stdout().flush();
+    if saida::OUT_ERRNO.load(Ordering::Relaxed) != 0 {
+        FLUSH_FALHOU.store(true, Ordering::Relaxed);
+    }
+    if let Err(e) = std::io::stdout().flush() {
+        let r = e.raw_os_error().unwrap_or(-1);
+        let _ = saida::OUT_ERRNO.compare_exchange(0, r, Ordering::Relaxed, Ordering::Relaxed);
+        FLUSH_FALHOU.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Sai como o exit() do C com o close_stdout do iputils: erro no stdout (menos EPIPE) ->
+/// "PROG: write error" e 1; escrita no stderr que falhou -> 1.
+fn sair(code: i32) -> ! {
+    let e = saida::erro_stdout();
+    if e != 0 && e != libc::EPIPE {
+        // como o C aqui: com o stdout fechado e sem fflush antes, o fclose dá o errno (EBADF);
+        // nos outros casos o erro já tinha ficado no ferror e sai só "write error"
+        if e == libc::EBADF && !FLUSH_FALHOU.load(Ordering::Relaxed) {
+            eprintln!("{}: write error: {}", prog(), saida::strerror(e));
+        } else {
+            eprintln!("{}: write error", prog());
+        }
+        std::process::exit(1);
+    }
+    if saida::ERR_FALHOU.load(Ordering::Relaxed) {
+        std::process::exit(1);
+    }
+    std::process::exit(code);
 }
 
 fn main() {
@@ -786,6 +841,7 @@ fn main() {
     let mut host = None;
     let mut i = 1;
     let _ = PROG.set(args.first().cloned().unwrap_or_else(|| "ping".into()));
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) }; // como o C (a std do Rust ignora o SIGPIPE)
     let argv0 = args.first().map(|s| s.rsplit('/').next().unwrap_or(s).to_string()).unwrap_or_default();
     if argv0 == "ping6" {
         o.v6 = Some(true);
@@ -834,7 +890,7 @@ fn main() {
                 'f' => o.flood = true,
                 'h' => {
                     eprint!("{}", HELP);
-                    std::process::exit(2);
+                    sair(2);
                 }
                 'I' => o.iface = Some(arg()),
                 'i' => {
@@ -886,7 +942,7 @@ fn main() {
                 'v' => o.verbose = true,
                 'V' => {
                     println!("ping from nula-ping {} (compatível com iputils 20240117)", env!("CARGO_PKG_VERSION"));
-                    std::process::exit(0);
+                    sair(0);
                 }
                 'w' => o.deadline = Some(parse_num(&arg(), "invalid argument")),
                 'W' => {
@@ -968,7 +1024,7 @@ fn main() {
                 } else {
                     eprintln!("{}: connect: {}", prog(), e.to_string().split(" (os error").next().unwrap_or(""));
                 }
-                std::process::exit(2);
+                sair(2);
             }
             libc::close(pf);
         }
@@ -1062,5 +1118,5 @@ fn main() {
     } else {
         0
     };
-    std::process::exit(code);
+    sair(code);
 }

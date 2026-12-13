@@ -1,13 +1,15 @@
 #!/bin/bash
 # Compara free e uptime (C x Rust) com /proc/meminfo, /proc/uptime e /proc/loadavg falsos,
 # montados só dentro de um namespace de montagem próprio (unshare -m). Uso:
-#   compara-free.sh FREE_C UPTIME_C BIN_RUST N
-C="$1"; UC="$2"; R="$3"; N="${4:-300}"
+#   compara-free.sh FREE_C UPTIME_C BIN_RUST N [UPTIME_RUST]
+# (BIN_RUST roda como free e como uptime pelo nome; com UPTIME_RUST os casos do uptime vão pra ele,
+#  pra testar os binários pequenos nula-free e nula-uptime)
+C="$1"; UC="$2"; R="$3"; N="${4:-300}"; RU="${5:-$3}"
 T=$(dirname "$0")
 W=$(mktemp -d -p /dev/shm)
 cp /proc/meminfo "$W/meminfo"; cp /proc/uptime "$W/uptime"; cp /proc/loadavg "$W/loadavg"
 cat > "$W/run.sh" <<'IN'
-W="$1"; C="$2"; UC="$3"; R="$4"; N="$5"; T="$6"
+W="$1"; C="$2"; UC="$3"; R="$4"; N="$5"; T="$6"; RU="$7"
 mount --bind "$W/meminfo" /proc/meminfo || exit 9
 mount --bind "$W/uptime" /proc/uptime || exit 9
 mount --bind "$W/loadavg" /proc/loadavg || exit 9
@@ -17,7 +19,8 @@ cmp1() { # nome-C binC args
   local i
   for i in 1 2 3; do
     (exec -a "$nm" "$b" "$@") >"$W/co" 2>"$W/ce"; echo $? >>"$W/co"
-    (exec -a "$nm" "$R" "$@") >"$W/ro" 2>"$W/re"; echo $? >>"$W/ro"
+    local r="$R"; case "$nm" in *uptime*) r="$RU";; esac
+    (exec -a "$nm" "$r" "$@") >"$W/ro" 2>"$W/re"; echo $? >>"$W/ro"
     if cmp -s "$W/co" "$W/ro" && cmp -s "$W/ce" "$W/re"; then ok=$((ok+1)); return; fi
   done
   bad=$((bad+1)); echo "DIFERENTE: $nm $* ($(head -c 60 /proc/meminfo | tr '\n' ' '))"
@@ -52,7 +55,23 @@ done
 for a in "x" "-z" "-h" "--help" "-V" "-ps" "-sp" "-s x" "-s -z" "-p x" "--pretty" "--since" "--pr" "--s" "-p -p"; do
   eval "cmp1 uptime \"\$UC\" $a"
 done
+# 4.0.6: -r/--raw, -c/--container, PROCPS_CONTAINER, e /proc/uptime e /proc/loadavg estranhos
+for up in 0.00 60.5 120.0 3600.5 7200.0 86400.5 90000.0 1500000000.0 3000000000.0 -5.0 1e3 0x10 "  42.5   7"; do
+  echo "$up 1.00" > "$W/uptime"; echo "1.00 2.50 10.00 1/100 123" > "$W/loadavg"
+  for a in "" "-p" "-r" "--raw" "-r x" "-c" "-c -p" "--container --pretty" "-pc" "-cs" "-rc" "-p -r" "x -r" "--ra" "--c" "--co"; do
+    eval "cmp1 uptime \"\$UC\" $a"
+  done
+  PROCPS_CONTAINER=1 cmp1 uptime "$UC"; PROCPS_CONTAINER= cmp1 uptime "$UC" -p; PROCPS_CONTAINER=1 cmp1 uptime "$UC" -r
+done
+for uf in "abc" "" "5" "1e3 2" "5 x" "nan 1" "inf 1"; do
+  for lf in "1 2 3" "" "5" "abc" "1e300 1 1" "1 2" "nan inf -inf" "99999999999999999999 1 1"; do
+    printf '%s\n' "$uf" > "$W/uptime"; printf '%s\n' "$lf" > "$W/loadavg"
+    for a in "" "-p" "-r" "-s" "-c" "-c -s" "-ps"; do
+      for L in C C.UTF-8; do LC_ALL=$L eval "cmp1 uptime \"\$UC\" $a"; done
+    done
+  done
+done
 echo "iguais: $ok  diferentes: $bad"
 IN
-unshare -m bash "$W/run.sh" "$W" "$C" "$UC" "$R" "$N" "$T"
+unshare -m bash "$W/run.sh" "$W" "$C" "$UC" "$R" "$N" "$T" "$RU"
 rm -rf "$W"

@@ -1,13 +1,27 @@
 [package]
 name = "nula-procps"
-version = "0.3.0"
+version = "0.5.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
-description = "NulaOS: pgrep, free e uptime (compatíveis com procps-ng) em Rust"
+description = "NulaOS: pgrep, pkill, pidwait, pidof, pmap, ps, vmstat, w, free, uptime, sysctl e pwdx do procps-ng 4.0.6 em Rust"
 
 [[bin]]
 name = "nula-procps"
 path = "src/main.rs"
+
+# Binários pequenos (uma ferramenta só): no binário de tudo o código inteiro fica residente, e
+# nessas três isso deixava o pico de RAM acima do C. Ver medicoes/medicoes.txt (Leva 10).
+[[bin]]
+name = "nula-free"
+path = "src/so/free.rs"
+
+[[bin]]
+name = "nula-uptime"
+path = "src/so/uptime.rs"
+
+[[bin]]
+name = "nula-pwdx"
+path = "src/so/pwdx.rs"
 
 [dependencies]
 libc = "0.2"

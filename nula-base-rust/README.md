@@ -10,8 +10,14 @@ Trocar o base-system do Void por Rust, peça por peça.
   medições e .xbps.
 - `dmesg-rs/`: **dmesg** do util-linux em Rust (só leitura do log), testes contra o C,
   medições e .xbps.
-- `procps-rs/`: **pgrep, free e uptime** do procps-ng em Rust (pkill e pidwait ficam em C),
+- `procps-rs/`: **pgrep, pkill, pidwait, pidof, pmap, ps, vmstat e w** do procps-ng 4.0.6 em Rust
+  (sysctl, free, uptime e pwdx no binário, sem link),
   testes contra o C, medições e .xbps.
+- `utillinux-rs/`: **getopt, rev, namei, whereis, findmnt, column, setsid, flock, look, taskset,
+  ionice, renice, chrt, uuidparse, mcookie e cal** do util-linux em Rust (nula-utillinux), testes
+  contra o C, medições e .xbps.
+- `kmod-rs/`: **lsmod, modinfo, depmod e modprobe (só consulta)** do kmod em Rust (nula-kmod),
+  testes contra o kmod 34.2 compilado como no Void, medições e .xbps.
 - `perfil/nula-env.sh`: o perfil Nula com `-ffat-lto-objects` no CFLAGS.
 - `substitutos/`: substitutos em Rust que já existem (uutils grep/findutils/sed/diffutils/procps,
   libbzip2-rs, rustls-libssl, brush), testados e medidos; os maduros viraram .xbps opt-in.

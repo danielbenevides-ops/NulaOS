@@ -1,14 +1,18 @@
 # Template file for 'nula-procps'
 #
-# OPT-IN: não troca o pgrep/free/uptime/vmstat/ps do sistema. Ative com NULA_PROCPS=1 (files/nula-procps.sh).
-# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# OPT-IN: não troca o pgrep/pkill/pidwait/pidof/pmap/ps/vmstat/w/free/uptime/pwdx do sistema. Ative com NULA_PROCPS=1 (files/nula-procps.sh).
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain, mais o perfil enxuto
+# (perfil/nula-enxuto.sh): std recompilada com opt "s" e panic=immediate-abort, sem libgcc_s.
 pkgname=nula-procps
-version=0.3.0
+version=0.5.0
 revision=1
 build_style=cargo
-short_desc="NulaOS: pgrep, free, uptime, vmstat e ps (compatíveis com procps-ng) em Rust"
+short_desc="NulaOS: pgrep, pkill, pidwait, pidof, pmap, ps, vmstat, w, free, uptime e pwdx (procps-ng 4.0.6) em Rust"
 # o ps em Rust passa pro /usr/bin/ps do procps-ng tudo o que não faz (terminal, opções raras)
 depends="procps-ng"
+# rust-src: código da std pro -Zbuild-std; gcc: libgcc_eh.a (o main.rs liga estático, mas com o
+# perfil enxuto nada dele entra no binário)
+hostmakedepends="gcc rust-src"
 maintainer="DC·ДК <nula@localhost>"
 license="GPL-2.0-or-later"
 homepage="https://localhost/nulaos"
@@ -22,10 +26,28 @@ do_fetch() {
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-procps ${wrksrc}/
 }
 
+do_build() {
+	# perfil enxuto: só entra a parte da std que o programa usa (nula-procps 667 KB -> 358 KB).
+	# Compila os 4 binários: nula-procps e os pequenos nula-free, nula-uptime, nula-pwdx (sozinhos,
+	# esses três gastam menos RAM que o C; dentro do nula-procps gastavam mais)
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
+}
+
 do_install() {
-	vinstall target/${RUST_TARGET}/release/nula-procps 755 usr/lib/nula/procps/bin
-	for f in pgrep free uptime vmstat ps; do
+	local b
+	for b in nula-procps nula-free nula-uptime nula-pwdx; do
+		vinstall target/${RUST_TARGET}/release/$b 755 usr/lib/nula/procps/bin
+	done
+	# sysctl fica no nula-procps, sem link (ainda gasta ~40 KB a mais de RAM que o C)
+	for f in pgrep pkill pidwait pidof pmap ps vmstat w; do
 		ln -s nula-procps ${DESTDIR}/usr/lib/nula/procps/bin/$f
+	done
+	# free, uptime e pwdx em binários pequenos (no grande o código todo fica residente)
+	for f in free uptime pwdx; do
+		ln -s nula-$f ${DESTDIR}/usr/lib/nula/procps/bin/$f
 	done
 	vinstall ${FILESDIR}/nula-procps.sh 644 etc/profile.d
 }

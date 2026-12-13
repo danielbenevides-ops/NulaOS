@@ -1,0 +1,17 @@
+ [options] [user]
+
+Options:
+ -c, --container     show container uptime
+ -h, --no-header     do not print header
+ -u, --no-current    ignore current process username
+ -s, --short         short format
+ -t, --terminal      show terminals
+ -f, --from          toggle remote hostname field (default: off)
+ -o, --old-style     old style output
+ -i, --ip-addr       display IP address instead of hostname (if possible)
+ -p, --pids          show the PID(s) of processes in WHAT
+
+     --help     display this help and exit
+ -V, --version  output version information and exit
+
+For more details see w(1).

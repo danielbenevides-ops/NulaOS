@@ -4,6 +4,30 @@
 //! mesmo formato do dmesg do util-linux: carimbo de tempo, decodificação (-x), cores, JSON,
 //! filtros por nível/facility e por data (--since/--until).
 
+// print!/println!/eprint!/eprintln! sem panic (ver saida.rs). Ficam antes dos módulos.
+#[allow(unused_macros)]
+macro_rules! eprint {
+    ($($t:tt)*) => { $crate::saida::err(format!($($t)*).as_bytes()) };
+}
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    () => { $crate::saida::err(b"\n") };
+    ($($t:tt)*) => {{
+        let mut s = format!($($t)*);
+        s.push('\n');
+        $crate::saida::err(s.as_bytes());
+    }};
+}
+#[allow(unused_macros)]
+macro_rules! print {
+    ($($t:tt)*) => { $crate::saida::out(format_args!($($t)*)) };
+}
+#[allow(unused_macros)]
+macro_rules! println {
+    () => { $crate::saida::out(format_args!("\n")) };
+    ($($t:tt)*) => { $crate::saida::out(format_args!("{}\n", format_args!($($t)*))) };
+}
+mod saida;
 mod opts;
 mod timefmt;
 
@@ -113,18 +137,34 @@ impl<'a> Rec<'a> {
 
 // ---------------------------------------------------------------- saída
 
+/// O stdout de verdade: com o fd 1 fechado (`>&-`) a std põe /dev/null no lugar, então aqui a
+/// escrita vira EBADF, como no C.
+pub struct Fd1;
+
+impl Write for Fd1 {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        if saida::FD1_FECHADO.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(io::Error::from_raw_os_error(libc::EBADF));
+        }
+        io::stdout().write(b)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        io::stdout().flush()
+    }
+}
+
 pub struct Out {
-    w: io::BufWriter<io::Stdout>,
+    w: io::BufWriter<Fd1>,
     line: bool,
 }
 
 impl Out {
     fn new() -> Out {
-        Out { w: io::BufWriter::with_capacity(8192, io::stdout()), line: false }
+        Out { w: io::BufWriter::with_capacity(8192, Fd1), line: false }
     }
     pub fn put(&mut self, b: &[u8]) {
-        if self.w.write_all(b).is_err() {
-            write_error();
+        if let Err(e) = self.w.write_all(b) {
+            write_failed(e);
         }
     }
     pub fn s(&mut self, s: &str) {
@@ -137,16 +177,53 @@ impl Out {
         }
     }
     pub fn flush(&mut self) {
-        if self.w.flush().is_err() {
-            write_error();
+        if let Err(e) = self.w.flush() {
+            // é o fflush/close_stdout do C: EBADF (stdout fechado) não conta como erro
+            let n = e.raw_os_error().unwrap_or(libc::EIO);
+            if n != libc::EBADF {
+                write_error(n);
+            }
         }
     }
 }
 
-fn write_error() -> ! {
-    let e = io::Error::last_os_error();
-    eprintln!("dmesg: write error: {}", strerror(e.raw_os_error().unwrap_or(libc::EIO)));
+/// safe_fwrite do C: err(EXIT_FAILURE, "write failed"), e o close_stdout no exit ainda diz
+/// "write error" (o stdout ficou com erro).
+fn write_failed(e: io::Error) -> ! {
+    let n = e.raw_os_error().unwrap_or(libc::EIO);
+    if n == libc::EPIPE {
+        std::process::exit(1);
+    }
+    eprintln!("dmesg: write failed: {}", strerror(n));
+    eprintln!("dmesg: write error");
     std::process::exit(1);
+}
+
+/// close_stdout do C quando o fflush final falha: "write error: ..." e saída 1.
+fn write_error(n: i32) -> ! {
+    if n != libc::EPIPE {
+        eprintln!("dmesg: write error: {}", strerror(n));
+    }
+    std::process::exit(1); // não passa pelo sair(): o stdout já deu erro e foi avisado
+}
+
+/// Sai como o exit() do C depois do close_stdout do util-linux: erro no stdout (menos EPIPE) ->
+/// "dmesg: write error: ..." e 1; escrita no stderr que falhou -> 1.
+pub fn sair(code: i32) -> ! {
+    let e = saida::erro_stdout();
+    // EBADF (stdout fechado) no flush final não conta, como no flush_standard_stream do C
+    if e != 0 && e != libc::EPIPE && e != libc::EBADF {
+        if e > 0 {
+            eprintln!("dmesg: write error: {}", strerror(e));
+        } else {
+            eprintln!("dmesg: write error");
+        }
+        std::process::exit(1);
+    }
+    if saida::ERR_FALHOU.load(std::sync::atomic::Ordering::Relaxed) {
+        std::process::exit(1);
+    }
+    std::process::exit(code);
 }
 
 pub fn strerror(e: i32) -> String {
@@ -158,12 +235,12 @@ pub fn strerror(e: i32) -> String {
 
 pub fn errx(msg: &str) -> ! {
     eprintln!("dmesg: {}", msg);
-    std::process::exit(1);
+    sair(1);
 }
 
 pub fn err(msg: &str, e: i32) -> ! {
     eprintln!("dmesg: {}: {}", msg, strerror(e));
-    std::process::exit(1);
+    sair(1);
 }
 
 pub fn errno() -> i32 {
@@ -1241,4 +1318,5 @@ fn main() {
         _ => errx("unsupported command"),
     }
     let _ = (ACT_CLOSE, ACT_SIZE_BUFFER);
+    sair(0);
 }

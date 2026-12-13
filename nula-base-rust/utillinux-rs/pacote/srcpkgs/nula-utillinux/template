@@ -1,0 +1,47 @@
+# Template file for 'nula-utillinux'
+#
+# OPT-IN: não troca nada do sistema. Ative com NULA_UTILLINUX=1 (files/nula-utillinux.sh).
+# Um binário só (nula-utillinux), escolhe a ferramenta pelo nome com que é chamado.
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain; aqui ainda liga +crt-static
+# (binário estático, sem depender da versão da glibc) e o perfil enxuto (perfil/nula-enxuto.sh):
+# std recompilada junto (-Zbuild-std) e panic=immediate-abort, com opt-level 3 (com "s" os casos
+# pesados ficavam até 27% mais lentos; ver medicoes/medicoes.txt, 13/12).
+pkgname=nula-utillinux
+version=0.1.0
+revision=2
+build_style=cargo
+configure_args="--bin nula-utillinux"
+hostmakedepends="rust-src"
+short_desc="NulaOS: ferramentas do util-linux (getopt, findmnt, column, flock, chrt...) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later, GPL-2.0-only, BSD-4-Clause-UC, BSD-3-Clause, LGPL-2.1-or-later, MIT, Public Domain"
+homepage="https://localhost/nulaos"
+# o que o Rust não faz vai pro programa em C, então o util-linux continua necessário
+depends="util-linux"
+
+# O código fica em utillinux-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma
+# cópia de utillinux-rs/ em srcpkgs/nula-utillinux/files/utillinux-rs. Única dependência: libc.
+do_fetch() {
+	local r=${FILESDIR}/utillinux-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-utillinux ${wrksrc}/
+	cp -a $r/pacote/FERRAMENTAS ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto com opt 3: menos RAM que a std pronta (até -400 KB) e o mesmo tempo
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -C target-feature=+crt-static -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked --bin nula-utillinux -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/nula-utillinux 755 usr/lib/nula/utillinux/bin
+	local f
+	for f in $(grep -v '^#' FERRAMENTAS); do
+		ln -s nula-utillinux ${DESTDIR}/usr/lib/nula/utillinux/bin/$f
+	done
+	vinstall ${FILESDIR}/nula-utillinux.sh 644 etc/profile.d
+}

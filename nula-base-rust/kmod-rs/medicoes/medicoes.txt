@@ -1,0 +1,139 @@
+nula-kmod 0.1.0 — medições de 2026-12-13 (binário do pacote, sessão 4).
+VM de 4 núcleos (Intel Xeon 2,3 GHz), Linux 6.18. Outros agentes usam os núcleos 1 e 2 ao mesmo
+tempo, então diferenças de 1 a 3% no tempo são ruído (veja a repetição no fim da parte 1).
+Tempo: taskset -c 3 hyperfine -N -w 10 -r 100, saída descartada (média ± desvio).
+Memória: pico de RSS (ru_maxrss), menor de 5 execuções, medido por testes/rss.c (fork+exec+wait4).
+Dados: árvore de módulos do Ubuntu 6.8.0-31-generic (6470 módulos .ko.zst) em /tmp/raiz-teste.
+O lsmod roda num namespace (unshare -m) com /proc/modules e /sys/module falsos (150 e 1500 módulos),
+porque o kernel desta VM não tem módulos.
+Como repetir (como root):
+  KMOD_C=/caminho/kmod34 KMOD_R=/caminho/nula-kmod python3 -I testes/medir.py [cenário...]
+
+======================================================================================
+1) kmod 34.2 (o do Void) x pacote
+======================================================================================
+C: kmod 34.2 compilado como no Void (meson --buildtype=release, -Dopenssl=disabled, zstd/xz/zlib
+   ligados direto, sem dlopen): "+ZSTD +XZ +ZLIB -OPENSSL". /tmp/km-k34/build/kmod.
+Rust: o binário do .xbps (features kmod34,sem-openssl; perfil Nula com opt-level "s" no crate),
+   sha256 4b09821ae4182dac6a18811dd1dc44cccde65406e8c968ccd2692763e463072c, 576088 bytes.
+
+| cenário                  | C (média ± desvio)      | Rust                       | C/Rust | pico RAM C      | pico RAM Rust  |
+|--------------------------|-------------------------|----------------------------|--------|-----------------|----------------|
+| lsmod-150                | C      2.10 ms ±  0.35 | Rust      1.69 ms ±  0.08 |  1.25x | RAM C   2300 KB | Rust   2024 KB |
+| lsmod-1500               | C      7.92 ms ±  0.12 | Rust      7.74 ms ±  0.09 |  1.02x | RAM C   2560 KB | Rust   2132 KB |
+| modinfo-btrfs-arquivo    | C      5.63 ms ±  0.13 | Rust      5.58 ms ±  0.16 |  1.01x | RAM C   7148 KB | Rust   7092 KB |
+| modinfo-nome             | C      2.41 ms ±  0.04 | Rust      2.41 ms ±  0.06 |  1.00x | RAM C   3628 KB | Rust   3516 KB |
+| modinfo-F-alias-200      | C     30.77 ms ±  1.00 | Rust     31.85 ms ±  1.95 |  0.97x | RAM C   7316 KB | Rust   7268 KB |
+| depmod-arvore-6470       | C   1135.47 ms ± 35.40 | Rust   1097.21 ms ± 47.76 |  1.03x | RAM C  93528 KB | Rust  59004 KB |
+| depmod-n-arvore          | C   1032.55 ms ± 37.14 | Rust   1025.13 ms ± 34.90 |  1.01x | RAM C  60768 KB | Rust  59008 KB |
+| modprobe-c               | C      4.41 ms ±  0.07 | Rust      3.62 ms ±  0.04 |  1.22x | RAM C   4536 KB | Rust   4324 KB |
+| modprobe-D-nfs           | C      1.23 ms ±  0.09 | Rust      1.15 ms ±  0.05 |  1.07x | RAM C   2444 KB | Rust   2240 KB |
+| modprobe-n-v-btrfs       | C      1.33 ms ±  0.07 | Rust      1.27 ms ±  0.07 |  1.05x | RAM C   2528 KB | Rust   2384 KB |
+| modprobe-R-alias         | C      1.21 ms ±  0.09 | Rust      1.12 ms ±  0.04 |  1.08x | RAM C   2720 KB | Rust   2604 KB |
+
+Repetição dos três cenários do modinfo (RUNS=100, sem outra carga minha na máquina):
+| modinfo-btrfs-arquivo    | C      5.63 ms ±  0.08 | Rust      5.48 ms ±  0.11 |  1.03x | RAM C   7132 KB | Rust   7072 KB |
+| modinfo-nome             | C      2.41 ms ±  0.06 | Rust      2.45 ms ±  0.08 |  0.99x | RAM C   3632 KB | Rust   3508 KB |
+| modinfo-F-alias-200      | C     30.99 ms ±  0.51 | Rust     30.31 ms ±  0.98 |  1.02x | RAM C   7312 KB | Rust   7192 KB |
+
+Decisão: as 4 ferramentas ganham link no pacote.
+  lsmod, depmod, modprobe: mais rápidos e com menos memória em todos os cenários.
+  modinfo: empate no tempo (0,97x a 1,03x conforme a rodada, sempre dentro do desvio; o callgrind
+    conta as mesmas instruções que o C: 277,0 milhões nos dois, quase tudo dentro da libzstd) e
+    memória igual ou menor. Não ficou pior, mas é o caso mais apertado: conferir no Void.
+
+De onde vem a diferença contra o 34.2:
+  - libzstd/liblzma/libz por dlopen só quando aparece módulo comprimido. O kmod do Void liga as três
+    sempre (o meson do Void não usa a opção dlopen), e só isso custa uns 170 KB de RSS por execução.
+  - lsmod guarda só os nomes; modprobe -c lê os nós dos índices direto da memória e junta a saída.
+  - depmod guarda só alias/softdep/weakdep do modinfo (o C guarda a lista inteira, com a assinatura).
+  - Onde o Rust perde: o binário. O .text tem 460 KB (o do kmod C, 110 KB) e o kernel deixa
+    residente quase tudo (mapeia 64 KB em volta de cada página tocada). Com opt-level 3 eram 550 KB e
+    o modinfo ficava uns 100-200 KB acima do C; por isso o crate usa opt-level "s".
+
+======================================================================================
+2) kmod 31 do Ubuntu 24.04 (o desta máquina) x build de teste
+======================================================================================
+C: /usr/bin/kmod 31+20240202-2ubuntu7 (+ZSTD +XZ -ZLIB +LIBCRYPTO, com ENABLE_DEBUG).
+Rust: feature padrão kmod31-debug (mensagens no formato do kmod do Ubuntu), mesmo perfil.
+
+| cenário                  | C (média ± desvio)      | Rust                       | C/Rust | pico RAM C      | pico RAM Rust  |
+|--------------------------|-------------------------|----------------------------|--------|-----------------|----------------|
+| lsmod-150                | C      1.93 ms ±  0.12 | Rust      1.66 ms ±  0.05 |  1.16x | RAM C   3472 KB | Rust   2140 KB |
+| lsmod-1500               | C      9.39 ms ±  0.77 | Rust      8.79 ms ±  0.36 |  1.07x | RAM C   3772 KB | Rust   2272 KB |
+| modinfo-btrfs-arquivo    | C      8.86 ms ±  0.47 | Rust      7.76 ms ±  0.23 |  1.14x | RAM C  11764 KB | Rust  10560 KB |
+| modinfo-nome             | C      4.12 ms ±  5.33 | Rust      2.96 ms ±  0.05 |  1.39x | RAM C   6464 KB | Rust   4404 KB |
+| modinfo-F-alias-200      | C     43.58 ms ±  1.14 | Rust     38.65 ms ±  0.71 |  1.13x | RAM C  13620 KB | Rust  10668 KB |
+| depmod-arvore-6470       | C   1485.74 ms ± 51.38 | Rust   1091.00 ms ± 30.65 |  1.36x | RAM C 104904 KB | Rust  67316 KB |
+| depmod-n-arvore          | C   1310.42 ms ± 45.63 | Rust   1046.21 ms ± 42.54 |  1.25x | RAM C  73352 KB | Rust  67324 KB |
+| modprobe-c               | C     20.66 ms ±  0.53 | Rust      3.67 ms ±  0.12 |  5.63x | RAM C   5936 KB | Rust   4628 KB |
+| modprobe-D-nfs           | C      1.40 ms ±  0.05 | Rust      1.17 ms ±  0.05 |  1.20x | RAM C   3724 KB | Rust   2380 KB |
+| modprobe-n-v-btrfs       | C      1.37 ms ±  0.06 | Rust      1.17 ms ±  0.04 |  1.17x | RAM C   3920 KB | Rust   2492 KB |
+| modprobe-R-alias         | C      1.38 ms ±  0.05 | Rust      1.13 ms ±  0.04 |  1.22x | RAM C   4128 KB | Rust   2748 KB |
+
+Contra o 31 tudo ganha com folga: o kmod do Ubuntu carrega libcrypto e as bibliotecas de compressão
+sempre, e o modprobe -c dele faz um write() por pedaço de linha (o 34 corrigiu isso).
+
+Cenários:
+  lsmod-150 / lsmod-1500   lsmod com 150 / 1500 módulos carregados (falsos)
+  modinfo-btrfs-arquivo    modinfo .../btrfs.ko.zst (4 MB descompactado)
+  modinfo-nome             modinfo -b RAIZ -k VER nfs (busca pelo nome nos índices)
+  modinfo-F-alias-200      modinfo -F alias com 200 arquivos .ko.zst
+  depmod-arvore-6470       depmod -b RAIZ -o SAIDA VER (gera todos os arquivos modules.*)
+  depmod-n-arvore          depmod -n -b RAIZ VER (tudo no stdout)
+  modprobe-c               modprobe -d RAIZ -S VER -c (configuração + índices alias e symbols: 50 mil linhas)
+  modprobe-D-nfs           modprobe -D nfs (--show-depends)
+  modprobe-n-v-btrfs       modprobe -n -v btrfs
+  modprobe-R-alias         modprobe -R pci:v00008086d00001502...
+
+Tamanho:
+  C 34.2: kmod 202 KB (libkmod embutida, 110 KB de .text) + libzstd, liblzma, libz, libc.
+  Rust: 576 KB, um arquivo só, liga só na libc (libzstd/liblzma/libz por dlopen quando precisa).
+
+
+## 13/12: perfil enxuto (0.1.0_2)
+
+Perfil enxuto (`../perfil/nula-enxuto.sh`): std recompilada junto (-Zbuild-std) e
+panic=immediate-abort. O crate nula-kmod segue em opt "s" (Cargo.toml); "enx s" e "enx 3" é o opt
+da std (e do LTO final, que usa o do crate). C = kmod 34.2 compilado como o do Void. Tempo:
+`taskset -c 2 hyperfine -N` (ms); RAM: ru_maxrss em KB, menor de 20 rodadas. Binários sem símbolos:
+atual 577.024 bytes, enx s 285.696, enx 3 269.120.
+
+| cenário | C | atual | enx s | enx 3 | RAM C | atual | s | 3 |
+|---|---|---|---|---|---|---|---|---|
+| lsmod-150 | 1.61±0.04 | 1.51±0.09 | 1.53±0.06 | 1.53±0.05 | 2248 | 2056 | 1904 | 1860 |
+| lsmod-1500 | 7.21±0.26 | 7.12±0.20 | 7.15±0.35 | 7.21±0.32 | 2500 | 2176 | 2036 | 1988 |
+| modinfo-btrfs-arquivo | 5.53±0.13 | 5.63±0.13 | 5.99±0.62 | 6.05±0.28 | 7112 | 7084 | 6928 | 6900 |
+| modinfo-nome | 2.56±0.07 | 2.48±0.06 | 2.45±0.07 | 2.51±0.11 | 3608 | 3508 | 3336 | 3292 |
+| modinfo-F-alias-200 | 31.50±0.98 | 32.53±1.27 | 32.19±0.86 | 31.16±0.69 | 7200 | 7160 | 7020 | 6984 |
+| depmod-arvore-6470 | 1103.25±40.67 | 1091.96±62.91 | 1072.63±39.67 | 1061.75±44.50 | 93552 | 59024 | 58828 | 58820 |
+| depmod-n-arvore | 1035.86±31.68 | 1000.46±41.81 | 1009.06±32.25 | 1012.53±32.04 | 60764 | 59000 | 58832 | 58824 |
+| modprobe-c | 4.74±0.55 | 3.87±0.04 | 3.93±0.06 | 3.87±0.06 | 4520 | 4340 | 4188 | 4128 |
+| modprobe-D-nfs | 1.35±0.09 | 1.28±0.10 | 1.22±0.06 | 1.21±0.06 | 2348 | 2212 | 2060 | 2044 |
+| modprobe-n-v-btrfs | 1.27±0.06 | 1.23±0.05 | 1.21±0.05 | 1.22±0.05 | 2496 | 2300 | 2144 | 2120 |
+| modprobe-R-alias | 1.28±0.06 | 1.20±0.05 | 1.19±0.05 | 1.19±0.05 | 2724 | 2560 | 2412 | 2396 |
+
+Na 1ª medição o modprobe -c com enx 3 saiu 4,08±0,58 contra 3,62 ms. O callgrind mostrou +11% de
+instruções: com a std recompilada o compilador deixou de embutir o extend_from_slice e o closure
+"linha" do index.rs::dump_at (com enx s, +5%: o Vec::reserve). Conserto no index.rs: funções junta()
+e linha() com #[inline(always)] e o reserve só quando falta espaço. Instruções do modprobe -c depois:
+atual 22,31 M, enx s 22,26 M, enx 3 21,98 M. O modinfo do btrfs é quase todo libzstd (54,3 M
+instruções nos três).
+
+A máquina tinha carga de outros trabalhos (~4 a 5), então os casos que ficaram perto foram
+medidos de novo em 6 rodadas alternadas (atual, enx 3, atual, ...), mediana de cada rodada:
+    lsmod-1500 3: medianas 9.41 9.23 9.32 9.6 9.61 8.27 | média das medianas 9.24 | mínimo 8.0
+    lsmod-1500 atual: medianas 9.64 9.42 9.54 9.56 7.56 9.65 | média das medianas 9.23 | mínimo 7.27
+    modinfo-btrfs 3: medianas 5.9 5.95 5.92 5.5 5.5 5.43 | média das medianas 5.70 | mínimo 5.25
+    modinfo-btrfs atual: medianas 5.68 5.93 5.93 5.5 5.54 5.54 | média das medianas 5.69 | mínimo 5.24
+    modinfo-nome 3: medianas 2.37 2.38 2.38 2.35 2.37 2.36 | média das medianas 2.37 | mínimo 2.2
+    modinfo-nome atual: medianas 2.39 2.39 2.39 2.39 2.37 2.39 | média das medianas 2.39 | mínimo 2.24
+    depmod-n 3: medianas 995.08 999.68 967.48 1001.79 982.22 1038.44 | média das medianas 997.45 | mínimo 952.75
+    depmod-n atual: medianas 983.0 999.55 976.7 1030.22 1014.06 1002.47 | média das medianas 1001.00 | mínimo 961.21
+    modprobe-c 3: medianas 3.89 3.88 3.8 3.83 3.81 3.85 | média das medianas 3.84 | mínimo 3.67
+    modprobe-c atual: medianas 3.87 3.89 3.88 3.86 3.84 3.86 | média das medianas 3.87 | mínimo 3.73
+
+Tudo empatado ou melhor. Adotado: enx 3 (0.1.0_2). Testes de novo com ele, contra o kmod 34.2:
+lsmod 838/838, modinfo 4606/4606, depmod 536/536, modprobe 2086/2086. Com >/dev/full, 2>/dev/full,
+>&- e 2>&- (lsmod com /proc falso, modinfo, modprobe -c/-D/-n, depmod -n) o código de saída e a
+saída são iguais aos do C nas três versões. O código não usa print!/eprint!.

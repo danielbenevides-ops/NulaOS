@@ -1,0 +1,48 @@
+# Template file for 'nula-kmod'
+#
+# OPT-IN: não troca o lsmod/modinfo/depmod/modprobe do sistema. Ative com NULA_KMOD=1 (files/nula-kmod.sh).
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain, mais o perfil enxuto
+# (perfil/nula-enxuto.sh): std recompilada junto (-Zbuild-std) com opt 3 e panic=immediate-abort.
+# O crate nula-kmod continua em opt "s" (Cargo.toml). Ver medicoes/medicoes.txt, 13/12.
+pkgname=nula-kmod
+version=0.1.0
+revision=2
+build_style=cargo
+# Comportamento do kmod 34.2 do Void: sem ENABLE_DEBUG, sem OpenSSL, com zlib (.ko.gz),
+# weakdep e índices .bin em pré-ordem (features kmod34 e sem-openssl).
+configure_args="--no-default-features --features kmod34,sem-openssl"
+hostmakedepends="rust-src"
+short_desc="NulaOS: lsmod, modinfo, depmod e modprobe (só consulta) compatíveis com o kmod, em Rust"
+# insmod, rmmod, modprobe que carrega/remove e as opções não portadas vão pro /usr/bin/kmod do C.
+# libzstd, liblzma e libz são abertas com dlopen (só quando aparece módulo comprimido), então o
+# xbps-src não as acha sozinho: entram aqui.
+depends="kmod>=34_1 libzstd liblzma zlib"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later"
+homepage="https://localhost/nulaos"
+
+# O código fica em kmod-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma cópia
+# de kmod-rs/ em srcpkgs/nula-kmod/files/kmod-rs. Crate: libc (zstd-safe e xz2 só no build de teste do kmod 31).
+do_fetch() {
+	local r=${FILESDIR}/kmod-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-kmod ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto: binário de 577 pra 269 KB e 100 a 250 KB a menos de pico de RAM, mesmo tempo
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked ${configure_args} -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/nula-kmod 755 usr/lib/nula/kmod/bin
+	# só as ferramentas que não ficaram piores que o C (medicoes/medicoes.txt)
+	for f in lsmod modinfo depmod modprobe; do
+		ln -s nula-kmod ${DESTDIR}/usr/lib/nula/kmod/bin/$f
+	done
+	vinstall ${FILESDIR}/nula-kmod.sh 644 etc/profile.d
+}

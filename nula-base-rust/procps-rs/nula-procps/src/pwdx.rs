@@ -98,7 +98,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     while let Some(ev) = g.next() {
         match ev {
             Ev::Opt(c, _) if c == b'V' as i32 => {
-                out(b"pwdx from procps-ng 4.0.4\n");
+                out(format!("pwdx from procps-ng 4.0.6 (nula-procps {})\n", env!("CARGO_PKG_VERSION")).as_bytes());
                 finish(0, true);
             }
             Ev::Opt(c, _) if c == b'h' as i32 => usage(false),
@@ -111,12 +111,12 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
     let mut rc = 0;
     for a in &g.positional {
         if !pid_ok(a) {
-            // o errx da glibc esvazia o stdout antes de escrever no stderr
-            unsafe { libc::fflush(stdout) };
+            // 4.0.6: errx da glibc (o xerrx do 4.0.4 esvaziava o stdout antes e perdia o errno
+            // do "write error"); o stdout só sai no fim, depois do aviso
             err(b"pwdx: invalid process id: ");
             err(a);
             err(b"\n");
-            finish(1, false);
+            finish(1, true);
         }
         let mut link = Vec::with_capacity(a.len() + 11);
         if a[0] != b'/' {
