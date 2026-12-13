@@ -72,7 +72,7 @@ chmod -R u+w "$W/iso"
 grep -q '^default=linux$' "$W/iso/boot/grub/grub_void.cfg" || { falha "iso-sem-default-linux"; exit 1; }
 sed -i 's/^default=linux$/default=linuxram/' "$W/iso/boot/grub/grub_void.cfg"
 # console na serial só no teste (a ISO oficial sai com quiet)
-sed -i -e '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/iso/boot/grub/grub_void.cfg"
+sed -i -e 's|/boot/vmlinuz|/boot/vmlinuz console=ttyS0,115200 console=tty0 earlyprintk=serial,ttyS0,115200|' -e 's/ quiet\([[:space:]]\|$\)/\1/' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/iso/boot/grub/grub_void.cfg"
 mkfs.vfat -F 32 -n VOID_LIVE -C "$W/live.img" $(( ($(fim "$SSD" 2) - $(ini "$SSD" 2) + 1) / 2 )) >/dev/null
 ( cd "$W/iso" && mcopy -s -i "$W/live.img" ./* ::/ )
 dd if="$W/live.img" of="$SSD" bs=512 seek="$(ini "$SSD" 2)" conv=notrunc,sparse status=none
