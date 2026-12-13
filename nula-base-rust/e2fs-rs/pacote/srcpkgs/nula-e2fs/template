@@ -1,0 +1,50 @@
+# Template file for 'nula-e2fs'
+#
+# OPT-IN: não troca nada do sistema. Ative com NULA_E2FS=1 (files/nula-e2fs.sh).
+# Um binário só (nula-e2fs), escolhe a ferramenta pelo nome com que é chamado: lsattr, chattr e
+# filefrag têm link; e2label (só leitura) fica sem link (no uso comum passa pro C e fica mais
+# lento; ver medicoes/medicoes.txt). Nada de mkfs, tune2fs, e2fsck ou resize2fs: o e2fsprogs é
+# "alto risco" no INVENTARIO.md, então aqui só entram ferramentas pequenas.
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain; aqui ainda liga +crt-static
+# (binário estático: ~1 MB a menos de RAM que o dinâmico) e o perfil enxuto (perfil/nula-enxuto.sh):
+# std recompilada junto (-Zbuild-std) e panic=immediate-abort, com opt-level 3 (o "s" ficou 2-3%
+# mais lento e só 30 KB menor; ver medicoes/medicoes.txt).
+pkgname=nula-e2fs
+version=0.1.0
+revision=1
+build_style=cargo
+configure_args="--bin nula-e2fs"
+hostmakedepends="rust-src"
+short_desc="NulaOS: lsattr, chattr e filefrag (e2fsprogs 1.47.2) em Rust"
+maintainer="DC·ДК <nula@localhost>"
+license="GPL-2.0-or-later, LGPL-2.1-or-later, MIT"
+homepage="https://localhost/nulaos"
+# o que o Rust não faz vai pro programa em C, então o e2fsprogs continua necessário
+depends="e2fsprogs"
+
+# O código fica em e2fs-rs/ (workspace Cargo). Ao copiar pro void-packages, ponha uma cópia de
+# e2fs-rs/ em srcpkgs/nula-e2fs/files/e2fs-rs. Única dependência: libc.
+do_fetch() {
+	local r=${FILESDIR}/e2fs-rs
+	[ -d "$r" ] || r=${FILESDIR}/../../../..
+	mkdir -p ${wrksrc}
+	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-e2fs ${wrksrc}/
+	cp -a $r/pacote/FERRAMENTAS ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto com opt 3, estático
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -C target-feature=+crt-static -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked --bin nula-e2fs -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
+}
+
+do_install() {
+	vinstall target/${RUST_TARGET}/release/nula-e2fs 755 usr/lib/nula/e2fs/bin
+	local f
+	for f in $(grep -v '^#' FERRAMENTAS); do
+		ln -s nula-e2fs ${DESTDIR}/usr/lib/nula/e2fs/bin/$f
+	done
+	vinstall ${FILESDIR}/nula-e2fs.sh 644 etc/profile.d
+}

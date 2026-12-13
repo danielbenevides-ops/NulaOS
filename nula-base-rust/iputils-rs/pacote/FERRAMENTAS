@@ -1,0 +1,5 @@
+# ferramentas ligadas no nula-iputils (uma por linha; viram links em /usr/lib/nula/iputils/bin)
+# o ping fica no pacote nula-ping (base-rs), que entra por alternatives
+tracepath
+arping
+clockdiff

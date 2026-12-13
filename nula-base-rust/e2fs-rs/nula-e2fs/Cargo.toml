@@ -1,0 +1,13 @@
+[package]
+name = "nula-e2fs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT"
+description = "NulaOS: ferramentas pequenas do e2fsprogs (lsattr, chattr, filefrag...) em Rust, num binário só"
+
+[[bin]]
+name = "nula-e2fs"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"

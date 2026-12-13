@@ -1,0 +1,15 @@
+[package]
+name = "nula-iputils"
+version = "0.1.0"
+edition = "2021"
+# tracepath e arping: GPL-2.0-or-later (como no iputils); clockdiff: BSD-3-Clause.
+# O binário junta os dois, então vale GPL-2.0-or-later pro todo.
+license = "GPL-2.0-or-later AND BSD-3-Clause"
+description = "NulaOS: tracepath, arping e clockdiff (iputils 20250605) em Rust, num binário só"
+
+[[bin]]
+name = "nula-iputils"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"

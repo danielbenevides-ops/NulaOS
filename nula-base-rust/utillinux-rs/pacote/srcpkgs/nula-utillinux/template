@@ -7,12 +7,12 @@
 # std recompilada junto (-Zbuild-std) e panic=immediate-abort, com opt-level 3 (com "s" os casos
 # pesados ficavam até 27% mais lentos; ver medicoes/medicoes.txt, 13/12).
 pkgname=nula-utillinux
-version=0.1.0
-revision=2
+version=0.2.0
+revision=1
 build_style=cargo
 configure_args="--bin nula-utillinux"
 hostmakedepends="rust-src"
-short_desc="NulaOS: ferramentas do util-linux (getopt, findmnt, column, flock, chrt...) em Rust"
+short_desc="NulaOS: ferramentas do util-linux (getopt, findmnt, hexdump, logger, lsmem...) em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="GPL-2.0-or-later, GPL-2.0-only, BSD-4-Clause-UC, BSD-3-Clause, LGPL-2.1-or-later, MIT, Public Domain"
 homepage="https://localhost/nulaos"
