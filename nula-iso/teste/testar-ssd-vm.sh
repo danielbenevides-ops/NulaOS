@@ -17,6 +17,7 @@
 # Precisa: qemu, OVMF, sgdisk, mtools, dosfstools, ntfs-3g (mkntfs/ntfscp),
 #          xorriso; root pra conferir o grub.cfg (losetup + mount).
 set -eu
+AQUI=$(cd "$(dirname "$0")" && pwd)
 ISO=${1:?uso: $0 <iso> [pasta]}
 W=${2:-/tmp/nula-teste-ssd}
 case "$W" in ""|/) exit 1 ;; esac
@@ -71,7 +72,7 @@ chmod -R u+w "$W/iso"
 grep -q '^default=linux$' "$W/iso/boot/grub/grub_void.cfg" || { falha "iso-sem-default-linux"; exit 1; }
 sed -i 's/^default=linux$/default=linuxram/' "$W/iso/boot/grub/grub_void.cfg"
 # console na serial só no teste (a ISO oficial sai com quiet)
-sed -i '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' "$W/iso/boot/grub/grub_void.cfg"
+sed -i -e '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/iso/boot/grub/grub_void.cfg"
 mkfs.vfat -F 32 -n VOID_LIVE -C "$W/live.img" $(( ($(fim "$SSD" 2) - $(ini "$SSD" 2) + 1) / 2 )) >/dev/null
 ( cd "$W/iso" && mcopy -s -i "$W/live.img" ./* ::/ )
 dd if="$W/live.img" of="$SSD" bs=512 seek="$(ini "$SSD" 2)" conv=notrunc,sparse status=none
@@ -111,9 +112,14 @@ DISCOS="-drive file=$WIN,format=raw,if=none,id=win -device virtio-blk-pci,drive=
 
 echo "== fase 1: boot pela partição VOID_LIVE do SSD e instalar nele ($(date +%T))"
 # shellcheck disable=SC2086
+rm -f "$W/mon1.sock"
 timeout "${TEMPO_FASE1:-7200}" qemu-system-x86_64 $BASE $DISCOS \
 	-drive file="$W/auto.img",format=raw,if=none,id=auto -device virtio-blk-pci,drive=auto \
-	-display none -serial file:"$W/fase1.log" || true
+	-display none -serial file:"$W/fase1.log" \
+	-monitor unix:"$W/mon1.sock",server,nowait &
+Q1=$!
+"$AQUI/vigiar-tela.sh" "$W/mon1.sock" "$W/telas1" $Q1 "${OLHAR_TELA:-90}" &
+wait $Q1 || true
 if grep -a -q "NULA-INSTALAR ok" "$W/fase1.log"; then ok "instalou-pelo-ssd"; else
 	falha "instalou-pelo-ssd"; tail -200 "$W/fase1.log"; exit 1
 fi

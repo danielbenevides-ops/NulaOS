@@ -33,7 +33,7 @@ if command -v xorriso >/dev/null; then
 	xorriso -osirrox on -indev "$ISO" -extract /boot/grub/grub_void.cfg "$W/grub_void.cfg" >/dev/null 2>&1
 	chmod u+w "$W/grub_void.cfg" 2>/dev/null
 	if [ -s "$W/grub_void.cfg" ] && ! grep -q ttyS0 "$W/grub_void.cfg"; then
-		sed -i '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' "$W/grub_void.cfg"
+		sed -i -e '/^[[:space:]]*linux[[:space:]]/{ s/ quiet//; s/$/ console=ttyS0,115200 console=tty0/; }' -e 's/terminal_output gfxterm$/terminal_output gfxterm serial/' -e '1i serial --unit=0 --speed=115200\nterminal_input console serial\nterminal_output console serial' "$W/grub_void.cfg"
 		rm -f "$W/teste.iso"
 		xorriso -indev "$ISO" -outdev "$W/teste.iso" -boot_image any replay \
 			-update "$W/grub_void.cfg" /boot/grub/grub_void.cfg >"$W/xorriso.log" 2>&1 &&
@@ -81,11 +81,16 @@ BASE="-machine q35,accel=$ACEL -cpu $CPU -smp 4 -m $MEM
 
 echo "== fase 1: instalar pela ISO ($(date +%T))"
 # shellcheck disable=SC2086
+rm -f "$W/mon1.sock"
 timeout "${TEMPO_FASE1:-10800}" qemu-system-x86_64 $BASE \
 	-drive file="$W/disco.qcow2",format=qcow2,if=virtio \
 	-drive file="$W/auto.img",format=raw,if=virtio \
 	-drive file="$ISO",media=cdrom,readonly=on \
-	-boot order=d -display none -serial file:"$W/fase1.log" || true
+	-boot order=d -display none -serial file:"$W/fase1.log" \
+	-monitor unix:"$W/mon1.sock",server,nowait &
+Q1=$!
+"$AQUI/vigiar-tela.sh" "$W/mon1.sock" "$W/telas1" $Q1 "${OLHAR_TELA:-90}" &
+wait $Q1 || true
 if ! grep -a -q "NULA-INSTALAR ok" "$W/fase1.log"; then
 	echo "FASE 1 FALHOU ($(date +%T))"; tail -200 "$W/fase1.log"; exit 1
 fi
@@ -101,6 +106,7 @@ timeout "${TEMPO_FASE2:-7200}" qemu-system-x86_64 $BASE \
 	-display none -serial file:"$W/fase2.log" \
 	-monitor unix:"$W/mon.sock",server,nowait &
 QP=$!
+"$AQUI/vigiar-tela.sh" "$W/mon.sock" "$W/telas2" $QP "${OLHAR_TELA:-90}" &
 PRINT=0
 while kill -0 $QP 2>/dev/null; do
 	if [ $PRINT = 0 ] && grep -a -q "NULA-TESTE tela" "$W/fase2.log" 2>/dev/null; then
