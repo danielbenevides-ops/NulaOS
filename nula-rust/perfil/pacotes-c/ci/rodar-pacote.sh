@@ -85,8 +85,10 @@ treinar() { # treinar <variante-gen> <arquivo profdata>
 	local v=$1 out=$2 d=$W/prof/$1
 	g "treino PGO $v"
 	rm -rf "$d"; mkdir -p "$d"
-	LLVM_PROFILE_FILE="$d/%m-%p.profraw" bash "$CI/treino.sh" "$PKG" "$W/raiz/$v" "$W/treino" > "$S/logs/treino-$v.log" 2>&1
+	for b in "$W/raiz/$v"/usr/bin/*; do echo "$b"; LD_LIBRARY_PATH="$W/raiz/$v/usr/lib" ldd "$b" 2>&1 | grep -E "not found|$W" ; done | head -20
+	LLVM_PROFILE_FILE="$d/%m-%p.profraw" bash -x "$CI/treino.sh" "$PKG" "$W/raiz/$v" "$W/treino" > "$S/logs/treino-$v.log" 2>&1
 	echo "treino rc=$? perfis: $(ls "$d" | wc -l)"
+	tail -30 "$S/logs/treino-$v.log"
 	local pd; pd=$(command -v llvm-profdata || ls /usr/lib/llvm/*/bin/llvm-profdata 2>/dev/null | sort -V | tail -1)
 	echo "llvm-profdata: $pd ($($pd --version 2>&1 | grep -m1 -i version))"
 	"$pd" merge -o "$out" "$d"/*.profraw && chown builder: "$out" && ls -l "$out"
@@ -119,4 +121,7 @@ else
 	variante clang-v3 1 NULA_C=clang NULA_C_NIVEL=x86-64-v3 NULA_C_LTO=thin
 fi
 du -sh "$S/xbps"/* 2>/dev/null
+# os artefatos não descem pra fora do GitHub; o resumo vai pro log do job
+echo "=== RESUMO-BUILD ==="; cat "$JSON"
+[ -f "$S/bench.json" ] && { echo "=== RESUMO-BENCH ==="; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(d,ensure_ascii=False))' "$S/bench.json"; }
 exit 0
