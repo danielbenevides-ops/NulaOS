@@ -2,11 +2,13 @@
 #
 # OPT-IN: não troca o mountpoint do sistema. Ative com NULA_MOUNTPOINT=1 (files/nula-mountpoint.sh).
 # Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil enxuto (revisão 2): std recompilada junto (-Zbuild-std), panic=immediate-abort, opt "s", sem libgcc_s.
 pkgname=nula-mountpoint
 version=0.1.0
-revision=1
+revision=3
 build_style=cargo
 make_build_args="-p nula-mountpoint"
+hostmakedepends="rust-src"
 short_desc="NulaOS: mountpoint (compatível com util-linux) em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="GPL-2.0-or-later"
@@ -19,6 +21,14 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-dmesg $r/nula-mountpoint ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto (13/12): opt "s": 332 -> 47 KB, RSS 2180 -> 1740 KB (C 2504), um pouco mais rápido
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -p nula-mountpoint -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

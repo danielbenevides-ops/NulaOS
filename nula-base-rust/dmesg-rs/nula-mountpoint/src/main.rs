@@ -7,6 +7,30 @@
 //! libselinux, que é de onde vem o ganho (os scripts de boot do Void chamam `mountpoint -q`
 //! várias vezes).
 
+// print!/println!/eprint!/eprintln! sem panic (ver saida.rs). Ficam antes dos módulos.
+#[allow(unused_macros)]
+macro_rules! eprint {
+    ($($t:tt)*) => { $crate::saida::err(format!($($t)*).as_bytes()) };
+}
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    () => { $crate::saida::err(b"\n") };
+    ($($t:tt)*) => {{
+        let mut s = format!($($t)*);
+        s.push('\n');
+        $crate::saida::err(s.as_bytes());
+    }};
+}
+#[allow(unused_macros)]
+macro_rules! print {
+    ($($t:tt)*) => { $crate::saida::out(format_args!($($t)*)) };
+}
+#[allow(unused_macros)]
+macro_rules! println {
+    () => { $crate::saida::out(format_args!("\n")) };
+    ($($t:tt)*) => { $crate::saida::out(format_args!("{}\n", format_args!($($t)*))) };
+}
+mod saida;
 mod getopt;
 
 use getopt::{Ev, Getopt, Has, LongOpt};
@@ -57,6 +81,10 @@ fn finish(rc: i32) -> ! {
             std::process::exit(1);
         }
     }
+    // segunda metade do close_stdout: escrita no stderr que falhou -> saída 1
+    if saida::ERR_FALHOU.load(std::sync::atomic::Ordering::Relaxed) {
+        std::process::exit(1);
+    }
     std::process::exit(rc);
 }
 
@@ -65,7 +93,7 @@ fn ewrite(parts: &[&[u8]]) {
     for p in parts {
         v.extend_from_slice(p);
     }
-    let _ = std::io::stderr().write_all(&v);
+    saida::err(&v);
 }
 
 fn strerror(e: i32) -> String {
@@ -295,6 +323,7 @@ fn main() {
     unsafe {
         PROG = a0.rsplit('/').next().unwrap_or(&a0).to_string();
         libc::setlocale(libc::LC_ALL, b"\0".as_ptr() as *const libc::c_char);
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL); // como o C (a std do Rust ignora o SIGPIPE)
     }
     let (mut quiet, mut nofollow, mut fs_devno, mut dev_devno) = (false, false, false, false);
     let mut g = Getopt::new(&args, b"qdxhV", &LONGOPTS);

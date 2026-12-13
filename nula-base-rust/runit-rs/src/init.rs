@@ -176,8 +176,9 @@ pub fn runit_init(args: Vec<String>) -> ! {
         runit(vec!["runit".to_string()]);
     }
     let usage = || -> ! {
-        eprint(&["usage: init 0|6"]);
-        exit(100)
+        let a0 = args.first().map(|s| s.as_str()).unwrap_or("runit-init");
+        eprint(&["usage: ", a0, " 0|6\n"]);
+        exit(0)
     };
     let a = args.get(1).map(|s| s.as_str()).unwrap_or_else(|| usage());
     match a {
@@ -217,8 +218,9 @@ pub fn runsvchdir(args: Vec<String>) -> ! {
     let dir = match args.get(1) {
         Some(d) if !d.is_empty() => d.clone(),
         _ => {
-            eprint(&["usage: runsvchdir dir"]);
-            exit(100)
+            let a0 = args.first().map(|s| s.as_str()).unwrap_or("runsvchdir");
+            eprint(&["usage: ", a0, " dir\n"]);
+            exit(1)
         }
     };
     let fatal = |m: String| -> ! {

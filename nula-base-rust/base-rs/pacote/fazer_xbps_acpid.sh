@@ -11,6 +11,6 @@ install -m755 $BIN/acpid $BIN/acpi_listen $d/usr/lib/nula/acpid/bin/
 install -m755 $S/nula-acpid/files/nula-acpid/run $d/etc/sv/nula-acpid/run
 ln -s /run/runit/supervise.nula-acpid $d/etc/sv/nula-acpid/supervise
 (cd $OUTD && $XC -q -A x86_64 -l BSD-2-Clause -m "DC·ДК <nula@localhost>" -H https://localhost/nulaos \
-  -n nula-acpid-0.2.0_1 -s "NulaOS: acpid e acpi_listen em Rust (proc, netlink e input)" \
+  -n nula-acpid-0.2.0_2 -s "NulaOS: acpid e acpi_listen em Rust (proc, netlink e input)" \
   -D "glibc>=2.34_1" --shlib-requires "libc.so.6" $d)
 (cd $OUTD && sha256sum *.xbps > SHA256SUMS)

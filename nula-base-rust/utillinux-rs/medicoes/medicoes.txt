@@ -96,3 +96,61 @@
 | cal -wjy 2024 | C 1.18 ± 0.11 ms | Rust 0.87 ± 0.07 ms | 1.34x | RSS C 2316 KB | Rust 1496 KB |
 | cal -v -y 2024 | C 1.14 ± 0.06 ms | Rust 0.87 ± 0.07 ms | 1.30x | RSS C 2316 KB | Rust 1464 KB |
 | cal -n 2000 1 1900 | C 5.09 ± 0.41 ms | Rust 2.29 ± 0.19 ms | 2.23x | RSS C 2316 KB | Rust 1576 KB |
+
+
+## 13/12: perfil enxuto (0.1.0_2)
+
+Perfil enxuto (`../perfil/nula-enxuto.sh`: std recompilada com -Zbuild-std, panic=immediate-abort),
+mais o +crt-static de sempre. Comparados: C (2.39.3; cal 2.39 compilado), atual (0.1.0_1, std
+pronta), enx s e enx 3. Tempo: `taskset -c 2 hyperfine -N` (ms, média±desvio). RAM: ru_maxrss em KB,
+o MENOR de 40 rodadas (com 5 rodadas o ruído era de ±150 KB e a conta enganava).
+
+| caso | C | atual | enx s | enx 3 | RAM C | atual | s | 3 |
+|---|---|---|---|---|---|---|---|---|
+| getopt -o ab:c:: -l alpha,beta:,gamma:: -n script -- -a -b 1 | 1.04±0.07 | 0.81±0.04 | 0.79±0.05 | 0.78±0.05 | 2096 | 1040 | 892 | 876 |
+| getopt abc -a -b -c x y | 1.04±0.06 | 0.78±0.08 | 0.76±0.06 | 0.83±0.14 | 2100 | 984 | 892 | 876 |
+| rev /tmp/ul-rev-peq.txt | 1.01±0.09 | 0.80±0.11 | 0.75±0.03 | 0.76±0.04 | 2032 | 1088 | 892 | 876 |
+| rev /tmp/ul-rev-grande.txt | 121.44±8.83 | 93.52±1.72 | 94.39±1.98 | 92.52±2.92 | 2024 | 1100 | 892 | 940 |
+| namei -l /usr/bin/ls | 1.15±0.12 | 0.93±0.12 | 0.85±0.06 | 0.86±0.05 | 2552 | 1436 | 1116 | 1248 |
+| whereis ls | 1.81±0.25 | 1.66±0.09 | 1.65±0.07 | 1.63±0.05 | 2104 | 1348 | 1020 | 1004 |
+| whereis -l | 1.16±0.09 | 0.97±0.03 | 0.95±0.04 | 0.95±0.04 | 2044 | 1220 | 892 | 876 |
+| findmnt | 1.53±0.05 | 0.97±0.03 | 0.94±0.04 | 0.93±0.04 | 3236 | 1276 | 1020 | 1068 |
+| findmnt -J | 1.45±0.05 | 0.94±0.03 | 0.95±0.10 | 0.98±0.04 | 3268 | 1360 | 1020 | 1068 |
+| findmnt -F /tmp/ul-fm-grande.mi | 62.30±1.13 | 12.48±0.36 | 13.68±0.26 | 12.44±1.19 | 6212 | 4420 | 4148 | 4192 |
+| findmnt -s -F /tmp/ul-fm-grande.fstab -T /srv/1999 | 45.01±0.46 | 35.50±0.52 | 45.07±0.40 | 33.69±0.21 | 4148 | 2172 | 1832 | 1944 |
+| column  <ul-col-palavras.txt | 2.24±0.08 | 0.99±0.03 | 0.96±0.03 | 0.93±0.03 | 2524 | 1336 | 1100 | 1192 |
+| column -t <ul-col-tab.txt | 1.80±0.07 | 1.20±0.04 | 1.18±0.03 | 1.18±0.03 | 2332 | 1336 | 1064 | 1192 |
+| column -t -c 200 <ul-col-grande.txt | 57.14±1.49 | 23.79±0.36 | 25.34±0.66 | 24.26±0.50 | 12180 | 11180 | 10872 | 11016 |
+| column -t <ul-col-largo.txt | 2.04±0.04 | 1.29±0.04 | 1.30±0.03 | 1.29±0.03 | 2340 | 1336 | 1064 | 1192 |
+| setsid true | 1.70±0.06 | 1.55±0.04 | 1.51±0.05 | 1.51±0.05 | 2028 | 1320 | 1320 | 1316 |
+| flock /tmp/ul-x/lk true | 1.82±0.08 | 1.66±0.10 | 1.65±0.07 | 1.62±0.05 | 2036 | 1320 | 1252 | 1252 |
+| look abc /tmp/ul-look/dict | 0.96±0.04 | 0.77±0.03 | 0.75±0.03 | 0.75±0.03 | 2216 | 1192 | 1032 | 1092 |
+| taskset -p 1 | 0.95±0.04 | 0.75±0.03 | 0.74±0.03 | 0.73±0.03 | 2172 | 972 | 808 | 940 |
+| taskset 4 true | 1.67±0.04 | 1.53±0.04 | 1.53±0.05 | 1.50±0.04 | 2044 | 1320 | 1324 | 1320 |
+| ionice -p 1 | 0.95±0.04 | 0.75±0.03 | 0.73±0.03 | 0.73±0.03 | 2160 | 1008 | 808 | 940 |
+| renice 5 -p 999999999 | 0.94±0.03 | 0.76±0.03 | 0.78±0.15 | 0.79±0.04 | 2088 | 1092 | 864 | 1060 |
+| chrt -p 1 | 1.05±0.07 | 0.83±0.07 | 0.82±0.12 | 0.81±0.05 | 2160 | 1012 | 808 | 876 |
+| chrt -o 0 true | 1.85±0.09 | 1.69±0.22 | 1.71±0.25 | 1.61±0.14 | 2104 | 1324 | 1260 | 1320 |
+| uuidparse c232ab00-9414-11ec-b3c8-9e6bdeced846 1ec9414c-232a | 1.12±0.05 | 0.90±0.14 | 0.84±0.04 | 0.87±0.09 | 2292 | 1472 | 1072 | 1296 |
+| uuidparse  <ul-uuids.txt | 22.32±0.76 | 9.73±0.28 | 10.87±0.26 | 9.67±0.28 | 5100 | 4160 | 3888 | 4108 |
+| mcookie | 0.99±0.06 | 0.77±0.04 | 0.75±0.04 | 0.76±0.04 | 2160 | 1020 | 824 | 944 |
+| mcookie -f /tmp/ul-mcookie/enorme -m 20000000 | 30.32±0.55 | 29.45±0.68 | 29.62±1.03 | 30.81±0.98 | 2168 | 1020 | 824 | 940 |
+| cal -y 2024 | 1.11±0.05 | 0.85±0.18 | 0.82±0.06 | 0.81±0.04 | 2288 | 1312 | 904 | 1120 |
+| cal -n 2000 1 1900 | 4.99±0.49 | 2.15±0.04 | 2.76±0.19 | 2.13±0.05 | 2332 | 1348 | 904 | 1120 |
+
+Tamanho do binário: atual 1.873.480 bytes; enx s 1.466.888; enx 3 1.571.208.
+
+- enx s: menos RAM, mas mais lento nos casos pesados: findmnt -s (fstab grande) 45,1 contra 35,5 ms
+  (+27%), cal -n 2000 2,76 contra 2,15, uuidparse (6000) 10,9 contra 9,7, column grande 25,3
+  contra 23,8. Não adotado.
+- enx 3: RAM menor ou igual à atual em todos os 30 casos (de 0 a -400 KB; ex.: cal -y 1312 -> 1120,
+  uuidparse 1472 -> 1296, getopt 1040 -> 876). Tempo igual ou melhor. O column grande ficou na
+  dúvida (a máquina tinha carga ~4,8 de outros trabalhos): 6 rodadas alternadas deram mediana
+  26,1 contra 26,1 ms, e o callgrind conta 303,2 contra 307,5 milhões de instruções (-1,4%). Empate.
+- Adotado: enx 3 (0.1.0_2). Testes de novo com ele: 29210/29226 iguais (só o -V difere, de propósito).
+- Junto: conserto do stderr com erro (`2>/dev/full`, `2>&-`). O C sai com CLOSE_EXIT_CODE quando
+  uma escrita no stderr falhou (close_stdout olha o ferror(stderr)); o Rust ignorava. Divergiam:
+  `getopt -o a -- -z 2>/dev/full` (C 3, Rust 1), `mcookie -f /nao 2>&-` (C 1, Rust 0),
+  `setsid /nao/existe 2>/dev/full` (C 1, Rust 127). Agora 37 comandos x 5 modos (`>/dev/full`,
+  `2>/dev/full`, `>&-`, `2>&-`, cano fechado) dão o mesmo código de saída no C e no Rust. Não há
+  print!/eprint! no código, então o panic=immediate-abort não vira SIGILL aqui.

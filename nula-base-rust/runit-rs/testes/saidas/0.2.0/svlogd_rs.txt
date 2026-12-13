@@ -1,0 +1,67 @@
+== basico
+rc=0
+current
+lock
+um
+dois
+tres
+744
+== -t
+@TAI x
+@TAI y
+== -tt
+DATA x
+== -ttt
+DATA x
+== -r -R
+a.b.c.d
+== -l
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+== rotacao s
+@TAI.s
+@TAI.s
+@TAI.s
+config
+current
+lock
+46
+linha 00460 abcdefghij
+linha 00461 abcdefghij
+== padroes
+um erro aqui
+fatal erro
+stderr:
+fatal geral
+fatal erro
+== dois dirs
+xa
+b
+--
+b
+== processador
+@TAI.s
+@TAI.s
+config
+current
+lock
+state
+LINHA 00000 ABC
+LINHA 00001 ABC
+== sem dir
+svlogd: warning: unable to open log directory: /tmp/tmp.aC1jSaHEio/naoexiste: file does not exist
+svlogd: fatal: no functional log directories.
+rc=111
+== uso
+usage: BIN/svlogd [-ttv] [-r c] [-R abc] [-l len] [-b buflen] dir ...
+
+rc=111
+== sigalrm
+@TAI.s
+current
+lock
+antes
+depois
+== lock
+svlogd: warning: unable to lock directory: /tmp/tmp.aC1jSaHEio/j: temporary failure
+svlogd: fatal: no functional log directories.
+rc=111

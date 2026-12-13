@@ -41,19 +41,18 @@ fn prog() -> &'static str {
 fn usage(err: bool) -> ! {
     let t = include_str!("vmstat.help").replacen(" vmstat [options]", &format!(" {} [options]", prog()), 1);
     if err {
-        let _ = std::io::stdout().flush();
+        crate::cio::flush();
         eprint!("{}", t);
-        std::process::exit(1);
+        crate::cio::exit(1);
     }
     print!("{}", t);
-    crate::close_stdout();
-    std::process::exit(0);
+    crate::cio::exit(0);
 }
 
 fn die(msg: &str) -> ! {
-    let _ = std::io::stdout().flush();
+    crate::cio::flush();
     eprintln!("{}: {}", prog(), msg);
-    std::process::exit(1);
+    crate::cio::exit(1);
 }
 
 fn die_errno(msg: &str) -> ! {
@@ -277,7 +276,7 @@ fn tz_hdr() -> String {
     format!(" {:>19}", z)
 }
 
-type Out<'a> = std::io::StdoutLock<'a>;
+type Out<'a> = crate::cio::COut;
 
 fn vm_header(o: &mut Out, c: &Cfg) {
     let mut s = String::new();
@@ -382,7 +381,7 @@ fn pcts(us: u64, sy: u64, id: u64, wa: u64, st: u64, gu: u64, div: u64) -> [u64;
 }
 
 fn new_format(c: &mut Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     let half = c.sleep >> 1;
     let Some(mut st) = read_stat() else { die_errno("Unable to create system stat structure") };
@@ -526,7 +525,7 @@ fn left(n: &[u8], w: usize) -> String {
 }
 
 fn disk_format(c: &Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     if read_disks().is_none() {
         die_errno("Unable to create diskstat structure");
@@ -575,7 +574,7 @@ fn disk_format(c: &Cfg) -> i32 {
 }
 
 fn part_format(c: &Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     let ds = read_disks().unwrap_or_else(|| die_errno("Unable to create diskstat structure"));
     if !ds.iter().any(|d| d.name == c.part) {
@@ -601,7 +600,7 @@ fn part_format(c: &Cfg) -> i32 {
 }
 
 fn disk_sum(_c: &Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     let ds = read_disks().unwrap_or_else(|| die_errno("Unable to create diskstat structure"));
     let (mut nd, mut np) = (0i32, 0i32);
@@ -641,7 +640,7 @@ fn disk_sum(_c: &Cfg) -> i32 {
 }
 
 fn sum_format(c: &Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     let st = read_stat().unwrap_or_else(|| die_errno("Unable to create system stat structure"));
     let vm = read_vm();
@@ -730,7 +729,7 @@ fn slab_header(o: &mut Out) {
 }
 
 fn slab_format(c: &Cfg) -> i32 {
-    let out = std::io::stdout();
+    let out = crate::cio::COut;
     let mut o = out.lock();
     if read_slabs().is_err() {
         die_errno("Unable to create slabinfo structure");
@@ -766,6 +765,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
         PROG = a0.rsplit('/').next().unwrap_or(&a0).to_string();
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
+    crate::cio::set_prog(&args[0]);
     proc::init_locale();
     let mut c = Cfg {
         a: false,
@@ -794,8 +794,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             b'f' => {
                 let p = read_stat().map(|s| s.procs).unwrap_or(0);
                 println!("{:>13} forks", p);
-                crate::close_stdout();
-                std::process::exit(0);
+                crate::cio::exit(0);
             }
             b'm' => c.mode |= SLAB,
             b'n' => c.moreheaders = false,
@@ -824,8 +823,7 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             b'h' => usage(false),
             b'V' => {
                 println!("{} from procps-ng 4.0.6 (nula-procps {})", prog(), env!("CARGO_PKG_VERSION"));
-                crate::close_stdout();
-                std::process::exit(0);
+                crate::cio::exit(0);
             }
             b'y' => c.y = true,
             _ => usage(true),
@@ -864,6 +862,8 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
             }
         };
     }
+    // setlinebuf(stdout) do C: cada linha sai na hora (e um erro de escrita aparece já ali)
+    crate::cio::linebuf();
     let rc = match c.mode {
         0 => new_format(&mut c),
         DISK => disk_format(&c),
@@ -873,6 +873,5 @@ pub fn main(args: Vec<Vec<u8>>) -> i32 {
         DISKSUM => disk_sum(&c),
         _ => usage(true),
     };
-    crate::close_stdout();
-    rc
+    crate::cio::exit(rc)
 }

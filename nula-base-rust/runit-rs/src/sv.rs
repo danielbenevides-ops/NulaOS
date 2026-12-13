@@ -277,7 +277,13 @@ fn control(sv: &mut Sv, name: &str, c: &str) -> bool {
     let fd = open("supervise/control", libc::O_WRONLY | libc::O_NONBLOCK, 0);
     if fd == -1 {
         let e = errno();
-        if e == libc::ENODEV || e == libc::ENXIO {
+        if (e == libc::ENODEV || e == libc::ENXIO) && c.starts_with('x') {
+            // igual ao C: "sv exit" num serviço cujo runsv já saiu não é erro
+            sv.out.push_str("ok: ");
+            sv.out.push_str(name);
+            sv.out.push_str(": runsv not running\n");
+            flush(sv);
+        } else if e == libc::ENODEV || e == libc::ENXIO {
             fail(sv, name, "runsv not running", None);
         } else {
             fail(sv, name, "unable to open supervise/control", Some(e));
@@ -294,7 +300,7 @@ fn control(sv: &mut Sv, name: &str, c: &str) -> bool {
 }
 
 fn usage() -> ! {
-    eprint(&["usage: sv [-v] [-w sec] command service ..."]);
+    eprint(&["usage: sv [-v] [-w sec] command service ...\n"]);
     exit(100)
 }
 

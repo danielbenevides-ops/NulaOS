@@ -34,3 +34,46 @@ hyperfine -N -w 30 -r 500
 Pico de memória (ru_maxrss, menor de 5): C=2500 KB  Rust=2136 KB
 Binário: C 18 KB (+ libmount/libblkid/libselinux já instaladas), Rust 331 KB.
 Compatibilidade: 759/759 com /proc, 759/759 sem /proc, 759/759 em C.UTF-8.
+
+--- 13/12: perfil enxuto (../perfil/nula-enxuto.sh), revisão 0.1.0_2 ---
+Mesma VM, taskset -c 2. "enx s" = std recompilada + immediate-abort + opt "s"; "enx 3" = igual
+com opt 3. Testes refeitos nas três versões, todos iguais ao C: compara.sh 854/854, fuzz.sh
+4800/4800, mountpoint 3036/3036 (com e sem /proc, locale C e C.UTF-8).
+O arquivo grande agora é um log de 15 MB com 84 mil linhas (linhas mais longas que o de 12/12).
+
+dmesg (tempo médio)               C          atual      enx s      enx 3
+  ao vivo                         4,0 ms     1,7 ms     1,6 ms     1,5 ms
+  ao vivo -x -T                   4,4 ms     2,5 ms     2,4 ms     2,0 ms
+  -F 15 MB                        300 ms     20,9 ms    26,9 ms    20,6 ms
+  -F 15 MB -x -T                  320 ms     44,8 ms    51,5 ms    41,4 ms
+  -F 15 MB cor e -d               323 ms     49,0 ms    52,8 ms    45,0 ms
+  -F 15 MB -l err                 27,3 ms    9,6 ms     10,4 ms    9,1 ms
+dmesg pico de RSS (KB)
+  ao vivo                         2064       2172       1800       1844
+  ao vivo -J                      2132       2248       1796       1840
+  -F 15 MB                        4052       6288       5828       5876
+mountpoint                        C          atual      enx s      enx 3
+  -q /proc / /home / -d /         1,2 ms     1,1-1,2 ms 0,93-1,0   0,93-0,97 ms
+  RSS                             2504       2180-2216  1740       1752 KB
+Tamanho: dmesg 447 472 → 112 840 (s) / 156 024 (3); mountpoint 331 760 → 47 088 (s) / 57 680 (3).
+
+Adotado: dmesg com enx 3 (com "s" ficava até 29% mais lento no log grande); mountpoint com enx s.
+Os dois sem libgcc_s. Obs.: no -F com arquivo grande o Rust ainda usa mais RAM que o C
+(~5,9 contra 4,1 MB), porque lê o arquivo inteiro de uma vez.
+
+--- 13/12 b: revisão 0.1.0_3 (conserto da saída com erro de escrita) ---
+Achado: com panic=immediate-abort, o print!/eprint! da std entra em pânico quando a escrita falha
+e o pânico vira SIGILL (código 132). Na 0.1.0_2: dmesg --help/-V >/dev/full, dmesg -z ou
+-F /nao 2>/dev/full, mountpoint com opção errada 2>/dev/full. E a std reabre fds 0/1/2 fechados
+como /dev/null antes do main, então ">&-" ficava invisível (o C vê EBADF).
+Conserto: src/saida.rs nos dois (print!/eprint! sem pânico, erro guardado; construtor em
+.init_array vê se 1 e 2 vinham fechados). No fim saem como o close_stdout do util-linux: erro
+no stdout → "write error[: erro]" e código 1, EPIPE e EBADF no flush final ignorados, falha no
+stderr → código 1. No dmesg, erro no meio da saída → "dmesg: write failed: erro" e "dmesg: write
+error", código 1, como o C.
+Levantamento junto com gzip e ping (ver base-rs/medicoes, 13/12 c): 0.1.0_2 104/155 iguais ao C,
+0.1.0_3 152/155 (os 3 que sobram são do ping -h).
+Testes: compara.sh 854/854, fuzz.sh 4800/4800, compara-mountpoint.sh 759/759 nas duas passadas.
+Tempo (núcleo 2): dmesg -F log 131 KB 1,0 → 1,0 ms; mountpoint / 0,96 → 0,95 ms.
+RSS (menor de 40): dmesg -F 2104 → 2124 KB; mountpoint 1932 → 1932 KB (ruído).
+Tamanho: dmesg 156 024 → 158 608; mountpoint 47 088 → 46 952 bytes.

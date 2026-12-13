@@ -1,0 +1,36 @@
+## halt -w e -B (wtmp/utmp, sem o carimbo de hora)
+wtmp: 768 bytes
+01000000000000007e7e0000000000000000000000000000000000000000000000000000000000007e7e000073687574646f776e0000000000000000 bytearray(b'6.18.44-fc-v1607')
+02000000000000007e000000000000000000000000000000000000000000000000000000000000007e7e00007265626f6f7400000000000000000000 bytearray(b'6.18.44-fc-v1607')
+utmp: 384 bytes
+02000000000000007e000000000000000000000000000000000000000000000000000000000000007e7e00007265626f6f7400000000000000000000 bytearray(b'6.18.44-fc-v1607')
+## reboot -f dentro de um namespace de PID
+/mnt/project-files/nula-base-rust/runit-rs/testes/teste_voidtools.sh: line 41:   522 Hangup                  unshare --pid --fork sh -c "$B/reboot -f -n -d; sleep 5"
+rc=129
+## poweroff sem runit-init
+poweroff: poweroff failed: No such file or directory
+rc=1
+## halt com opção errada
+halt: invalid option -- 'z'
+halt: Usage: halt [-n] [-f] [-d] [-w] [-B]
+rc=1
+## pause: TERM faz sair com 0, HUP é ignorado
+vivo depois do HUP
+rc=0
+## vlogger
+  erro: BIN/vlogger: invalid option -- 'q'
+  erro: usage: vlogger [-isS] [-f file] [-p pri] [-t tag] [message ...]
+<27>DATA tagA: duas palavras e mais
+<158>DATA tagB: linha1
+
+<158>DATA tagB: linha2
+
+<4>DATA tagC[PID]: com-pid
+<13>DATA longa: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(1039 chars)
+<13>DATA longa: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(493 chars)
+
+<13>DATA vlogger: via-run
+
+<29>DATA meuservico: via-run
+
+<13>DATA comologger: via logger

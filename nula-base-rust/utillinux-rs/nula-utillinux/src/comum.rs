@@ -5,6 +5,10 @@ use std::ffi::{CStr, OsStr};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 
+/// Vira true quando uma escrita no stderr falha (como o ferror(stderr) do C). O close_stdout
+/// do util-linux olha isso no fim e sai com o código de erro (stderr cheio ou fechado).
+static STDERR_FALHOU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Escreve no stderr de uma vez (o stderr do C não tem buffer).
 pub fn eprint_bytes(b: &[u8]) {
     let mut s = b;
@@ -14,6 +18,7 @@ pub fn eprint_bytes(b: &[u8]) {
             if errno() == libc::EINTR {
                 continue;
             }
+            STDERR_FALHOU.store(true, std::sync::atomic::Ordering::Relaxed);
             return;
         }
         s = &s[r as usize..];
@@ -159,6 +164,11 @@ impl Out {
             } else {
                 warnx(prog, b"write error");
             }
+            return Some(close_code);
+        }
+        // a segunda metade do close_stdout: flush_standard_stream(stderr) falha se alguma
+        // escrita no stderr já falhou (ferror), e aí sai com CLOSE_EXIT_CODE
+        if STDERR_FALHOU.load(std::sync::atomic::Ordering::Relaxed) {
             return Some(close_code);
         }
         None

@@ -65,7 +65,7 @@ const EXCL: [&[u8]; 9] = [
 
 fn try_help() -> ! {
     eprintln!("Try 'dmesg --help' for more information.");
-    std::process::exit(1);
+    crate::sair(1);
 }
 
 fn short_has(c: u8) -> Option<Has> {
@@ -109,7 +109,7 @@ fn excl_check(c: i32, st: &mut [i32; 9]) {
                     }
                 }
                 eprintln!("{}", s);
-                std::process::exit(1);
+                crate::sair(1);
             }
             break;
         }
@@ -232,7 +232,7 @@ fn colormode(s: &str) -> Color {
 
 fn usage() -> ! {
     print!("{}", include_str!("help.txt"));
-    std::process::exit(0);
+    crate::sair(0);
 }
 
 pub fn parse(ctl: &mut Ctl, args: &[String]) {
@@ -264,7 +264,7 @@ pub fn parse(ctl: &mut Ctl, args: &[String]) {
                 ctl.fltr_fac = true;
                 let a = optarg.unwrap();
                 if string_to_bitarray(a.as_bytes(), &mut ctl.facilities, &parse_facility, 0) < 0 {
-                    std::process::exit(1);
+                    crate::sair(1);
                 }
             }
             0x48 /* H */ => {
@@ -291,7 +291,7 @@ pub fn parse(ctl: &mut Ctl, args: &[String]) {
                 ctl.fltr_lev = true;
                 let a = optarg.unwrap();
                 if string_to_bitarray(a.as_bytes(), &mut ctl.levels, &parse_level, LEV_NAMES.len()) < 0 {
-                    std::process::exit(1);
+                    crate::sair(1);
                 }
             }
             0x6e /* n */ => {
@@ -320,7 +320,7 @@ pub fn parse(ctl: &mut Ctl, args: &[String]) {
             }
             0x56 /* V */ => {
                 println!("dmesg (nula-dmesg) {}, compatível com o dmesg do util-linux", env!("CARGO_PKG_VERSION"));
-                std::process::exit(0);
+                crate::sair(0);
             }
             0x77 /* w */ => ctl.follow = true,
             0x57 /* W */ => {
@@ -536,7 +536,7 @@ fn strtou32_or_err(s: &str, msg: &str) -> u32 {
     let nodig = i == ds;
     let erange = || -> ! {
         eprintln!("dmesg: {}: '{}': {}", msg, s, crate::strerror(libc::ERANGE));
-        std::process::exit(1);
+        crate::sair(1);
     };
     if !nodig && neg && v != 0 {
         erange();

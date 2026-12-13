@@ -89,3 +89,51 @@ Cenários:
 Tamanho:
   C 34.2: kmod 202 KB (libkmod embutida, 110 KB de .text) + libzstd, liblzma, libz, libc.
   Rust: 576 KB, um arquivo só, liga só na libc (libzstd/liblzma/libz por dlopen quando precisa).
+
+
+## 13/12: perfil enxuto (0.1.0_2)
+
+Perfil enxuto (`../perfil/nula-enxuto.sh`): std recompilada junto (-Zbuild-std) e
+panic=immediate-abort. O crate nula-kmod segue em opt "s" (Cargo.toml); "enx s" e "enx 3" é o opt
+da std (e do LTO final, que usa o do crate). C = kmod 34.2 compilado como o do Void. Tempo:
+`taskset -c 2 hyperfine -N` (ms); RAM: ru_maxrss em KB, menor de 20 rodadas. Binários sem símbolos:
+atual 577.024 bytes, enx s 285.696, enx 3 269.120.
+
+| cenário | C | atual | enx s | enx 3 | RAM C | atual | s | 3 |
+|---|---|---|---|---|---|---|---|---|
+| lsmod-150 | 1.61±0.04 | 1.51±0.09 | 1.53±0.06 | 1.53±0.05 | 2248 | 2056 | 1904 | 1860 |
+| lsmod-1500 | 7.21±0.26 | 7.12±0.20 | 7.15±0.35 | 7.21±0.32 | 2500 | 2176 | 2036 | 1988 |
+| modinfo-btrfs-arquivo | 5.53±0.13 | 5.63±0.13 | 5.99±0.62 | 6.05±0.28 | 7112 | 7084 | 6928 | 6900 |
+| modinfo-nome | 2.56±0.07 | 2.48±0.06 | 2.45±0.07 | 2.51±0.11 | 3608 | 3508 | 3336 | 3292 |
+| modinfo-F-alias-200 | 31.50±0.98 | 32.53±1.27 | 32.19±0.86 | 31.16±0.69 | 7200 | 7160 | 7020 | 6984 |
+| depmod-arvore-6470 | 1103.25±40.67 | 1091.96±62.91 | 1072.63±39.67 | 1061.75±44.50 | 93552 | 59024 | 58828 | 58820 |
+| depmod-n-arvore | 1035.86±31.68 | 1000.46±41.81 | 1009.06±32.25 | 1012.53±32.04 | 60764 | 59000 | 58832 | 58824 |
+| modprobe-c | 4.74±0.55 | 3.87±0.04 | 3.93±0.06 | 3.87±0.06 | 4520 | 4340 | 4188 | 4128 |
+| modprobe-D-nfs | 1.35±0.09 | 1.28±0.10 | 1.22±0.06 | 1.21±0.06 | 2348 | 2212 | 2060 | 2044 |
+| modprobe-n-v-btrfs | 1.27±0.06 | 1.23±0.05 | 1.21±0.05 | 1.22±0.05 | 2496 | 2300 | 2144 | 2120 |
+| modprobe-R-alias | 1.28±0.06 | 1.20±0.05 | 1.19±0.05 | 1.19±0.05 | 2724 | 2560 | 2412 | 2396 |
+
+Na 1ª medição o modprobe -c com enx 3 saiu 4,08±0,58 contra 3,62 ms. O callgrind mostrou +11% de
+instruções: com a std recompilada o compilador deixou de embutir o extend_from_slice e o closure
+"linha" do index.rs::dump_at (com enx s, +5%: o Vec::reserve). Conserto no index.rs: funções junta()
+e linha() com #[inline(always)] e o reserve só quando falta espaço. Instruções do modprobe -c depois:
+atual 22,31 M, enx s 22,26 M, enx 3 21,98 M. O modinfo do btrfs é quase todo libzstd (54,3 M
+instruções nos três).
+
+A máquina tinha carga de outros trabalhos (~4 a 5), então os casos que ficaram perto foram
+medidos de novo em 6 rodadas alternadas (atual, enx 3, atual, ...), mediana de cada rodada:
+    lsmod-1500 3: medianas 9.41 9.23 9.32 9.6 9.61 8.27 | média das medianas 9.24 | mínimo 8.0
+    lsmod-1500 atual: medianas 9.64 9.42 9.54 9.56 7.56 9.65 | média das medianas 9.23 | mínimo 7.27
+    modinfo-btrfs 3: medianas 5.9 5.95 5.92 5.5 5.5 5.43 | média das medianas 5.70 | mínimo 5.25
+    modinfo-btrfs atual: medianas 5.68 5.93 5.93 5.5 5.54 5.54 | média das medianas 5.69 | mínimo 5.24
+    modinfo-nome 3: medianas 2.37 2.38 2.38 2.35 2.37 2.36 | média das medianas 2.37 | mínimo 2.2
+    modinfo-nome atual: medianas 2.39 2.39 2.39 2.39 2.37 2.39 | média das medianas 2.39 | mínimo 2.24
+    depmod-n 3: medianas 995.08 999.68 967.48 1001.79 982.22 1038.44 | média das medianas 997.45 | mínimo 952.75
+    depmod-n atual: medianas 983.0 999.55 976.7 1030.22 1014.06 1002.47 | média das medianas 1001.00 | mínimo 961.21
+    modprobe-c 3: medianas 3.89 3.88 3.8 3.83 3.81 3.85 | média das medianas 3.84 | mínimo 3.67
+    modprobe-c atual: medianas 3.87 3.89 3.88 3.86 3.84 3.86 | média das medianas 3.87 | mínimo 3.73
+
+Tudo empatado ou melhor. Adotado: enx 3 (0.1.0_2). Testes de novo com ele, contra o kmod 34.2:
+lsmod 838/838, modinfo 4606/4606, depmod 536/536, modprobe 2086/2086. Com >/dev/full, 2>/dev/full,
+>&- e 2>&- (lsmod com /proc falso, modinfo, modprobe -c/-D/-n, depmod -n) o código de saída e a
+saída são iguais aos do C nas três versões. O código não usa print!/eprint!.

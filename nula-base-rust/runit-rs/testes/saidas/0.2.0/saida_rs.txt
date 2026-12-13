@@ -1,0 +1,391 @@
+[sv-status | normal] rc=0
+  out: run: svc: (pid N) Ns
+[sv-status | out_full] rc=0
+[sv-status | err_full] rc=0
+  out: run: svc: (pid N) Ns
+[sv-status | out_closed] rc=0
+[sv-status | err_closed] rc=0
+  out: run: svc: (pid N) Ns
+[sv-status-2 | normal] rc=1
+  out: run: svc: (pid N) Ns
+  out: down: parado: Ns
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-status-2 | out_full] rc=1
+[sv-status-2 | err_full] rc=1
+  out: run: svc: (pid N) Ns
+  out: down: parado: Ns
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-status-2 | out_closed] rc=1
+[sv-status-2 | err_closed] rc=1
+  out: run: svc: (pid N) Ns
+  out: down: parado: Ns
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-status-svdir | normal] rc=0
+  out: run: svc: (pid N) Ns
+[sv-status-svdir | out_full] rc=0
+[sv-status-svdir | err_full] rc=0
+  out: run: svc: (pid N) Ns
+[sv-status-svdir | out_closed] rc=0
+[sv-status-svdir | err_closed] rc=0
+  out: run: svc: (pid N) Ns
+[sv-check | normal] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-check | out_full] rc=0
+[sv-check | err_full] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-check | out_closed] rc=0
+[sv-check | err_closed] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-v-up | normal] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-v-up | out_full] rc=0
+[sv-v-up | err_full] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-v-up | out_closed] rc=0
+[sv-v-up | err_closed] rc=0
+  out: ok: run: svc: (pid N) Ns
+[sv-down-nada | normal] rc=1
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-down-nada | out_full] rc=1
+[sv-down-nada | err_full] rc=1
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-down-nada | out_closed] rc=1
+[sv-down-nada | err_closed] rc=1
+  out: fail: nada: unable to change to service directory: file does not exist
+[sv-uso | normal] rc=100
+  err: usage: sv [-v] [-w sec] command service ...
+  err: 
+[sv-uso | out_full] rc=100
+  err: usage: sv [-v] [-w sec] command service ...
+  err: 
+[sv-uso | err_full] rc=100
+[sv-uso | out_closed] rc=100
+  err: usage: sv [-v] [-w sec] command service ...
+  err: 
+[sv-uso | err_closed] rc=100
+[sv-cmd-ruim | normal] rc=0
+[sv-cmd-ruim | out_full] rc=0
+[sv-cmd-ruim | err_full] rc=0
+[sv-cmd-ruim | out_closed] rc=0
+[sv-cmd-ruim | err_closed] rc=0
+[sv-exit-morto | normal] rc=0
+  out: ok: morto: runsv not running
+[sv-exit-morto | out_full] rc=0
+[sv-exit-morto | err_full] rc=0
+  out: ok: morto: runsv not running
+[sv-exit-morto | out_closed] rc=0
+[sv-exit-morto | err_closed] rc=0
+  out: ok: morto: runsv not running
+[sv-down-morto | normal] rc=1
+  out: fail: morto: runsv not running
+[sv-down-morto | out_full] rc=1
+[sv-down-morto | err_full] rc=1
+  out: fail: morto: runsv not running
+[sv-down-morto | out_closed] rc=1
+[sv-down-morto | err_closed] rc=1
+  out: fail: morto: runsv not running
+[sv-status-morto | normal] rc=1
+  out: fail: morto: runsv not running
+[sv-status-morto | out_full] rc=1
+[sv-status-morto | err_full] rc=1
+  out: fail: morto: runsv not running
+[sv-status-morto | out_closed] rc=1
+[sv-status-morto | err_closed] rc=1
+  out: fail: morto: runsv not running
+[chpst-uso | normal] rc=100
+  err: usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog
+  err: 
+[chpst-uso | out_full] rc=100
+  err: usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog
+  err: 
+[chpst-uso | err_full] rc=100
+[chpst-uso | out_closed] rc=100
+  err: usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog
+  err: 
+[chpst-uso | err_closed] rc=100
+[chpst-user-ruim | normal] rc=111
+  err: chpst: fatal: unknown user/group: naoexiste_xyz
+[chpst-user-ruim | out_full] rc=111
+  err: chpst: fatal: unknown user/group: naoexiste_xyz
+[chpst-user-ruim | err_full] rc=111
+[chpst-user-ruim | out_closed] rc=111
+  err: chpst: fatal: unknown user/group: naoexiste_xyz
+[chpst-user-ruim | err_closed] rc=111
+[chpst-env-ruim | normal] rc=111
+  err: chpst: fatal: unable to switch to directory: nada: file does not exist
+[chpst-env-ruim | out_full] rc=111
+  err: chpst: fatal: unable to switch to directory: nada: file does not exist
+[chpst-env-ruim | err_full] rc=111
+[chpst-env-ruim | out_closed] rc=111
+  err: chpst: fatal: unable to switch to directory: nada: file does not exist
+[chpst-env-ruim | err_closed] rc=111
+[chpst-ok | normal] rc=0
+[chpst-ok | out_full] rc=0
+[chpst-ok | err_full] rc=0
+[chpst-ok | out_closed] rc=0
+[chpst-ok | err_closed] rc=0
+[envdir-uso | normal] rc=100
+  err: usage: envdir dir child
+  err: 
+[envdir-uso | out_full] rc=100
+  err: usage: envdir dir child
+  err: 
+[envdir-uso | err_full] rc=100
+[envdir-uso | out_closed] rc=100
+  err: usage: envdir dir child
+  err: 
+[envdir-uso | err_closed] rc=100
+[setlock-uso | normal] rc=100
+  err: usage: setlock [ -nNxX ] file program [ arg ... ]
+  err: 
+[setlock-uso | out_full] rc=100
+  err: usage: setlock [ -nNxX ] file program [ arg ... ]
+  err: 
+[setlock-uso | err_full] rc=100
+[setlock-uso | out_closed] rc=100
+  err: usage: setlock [ -nNxX ] file program [ arg ... ]
+  err: 
+[setlock-uso | err_closed] rc=100
+[softlimit-uso | normal] rc=100
+  err: usage: softlimit [-a allbytes] [-c corebytes] [-d databytes] [-f filebytes] [-l lockbytes] [-m membytes] [-o openfiles] [-p processes] [-r residentbytes] [-s stackbytes] [-t cpusecs] child
+  err: 
+[softlimit-uso | out_full] rc=100
+  err: usage: softlimit [-a allbytes] [-c corebytes] [-d databytes] [-f filebytes] [-l lockbytes] [-m membytes] [-o openfiles] [-p processes] [-r residentbytes] [-s stackbytes] [-t cpusecs] child
+  err: 
+[softlimit-uso | err_full] rc=100
+[softlimit-uso | out_closed] rc=100
+  err: usage: softlimit [-a allbytes] [-c corebytes] [-d databytes] [-f filebytes] [-l lockbytes] [-m membytes] [-o openfiles] [-p processes] [-r residentbytes] [-s stackbytes] [-t cpusecs] child
+  err: 
+[softlimit-uso | err_closed] rc=100
+[setuidgid-uso | normal] rc=100
+  err: usage: setuidgid account child
+  err: 
+[setuidgid-uso | out_full] rc=100
+  err: usage: setuidgid account child
+  err: 
+[setuidgid-uso | err_full] rc=100
+[setuidgid-uso | out_closed] rc=100
+  err: usage: setuidgid account child
+  err: 
+[setuidgid-uso | err_closed] rc=100
+[svlogd-uso | normal] rc=111
+  err: usage: svlogd [-ttv] [-r c] [-R abc] [-l len] [-b buflen] dir ...
+  err: 
+[svlogd-uso | out_full] rc=111
+  err: usage: svlogd [-ttv] [-r c] [-R abc] [-l len] [-b buflen] dir ...
+  err: 
+[svlogd-uso | err_full] rc=111
+[svlogd-uso | out_closed] rc=111
+  err: usage: svlogd [-ttv] [-r c] [-R abc] [-l len] [-b buflen] dir ...
+  err: 
+[svlogd-uso | err_closed] rc=111
+[svlogd-dir-ruim | normal] rc=111
+  err: svlogd: warning: unable to open log directory: nada/x: file does not exist
+  err: svlogd: fatal: no functional log directories.
+[svlogd-dir-ruim | out_full] rc=111
+  err: svlogd: warning: unable to open log directory: nada/x: file does not exist
+  err: svlogd: fatal: no functional log directories.
+[svlogd-dir-ruim | err_full] rc=111
+[svlogd-dir-ruim | out_closed] rc=111
+  err: svlogd: warning: unable to open log directory: nada/x: file does not exist
+  err: svlogd: fatal: no functional log directories.
+[svlogd-dir-ruim | err_closed] rc=111
+[svlogd-v | normal] rc=0
+  err: svlogd: info: new: lg/current
+  err: svlogd: info: close: lg
+[svlogd-v | out_full] rc=0
+  err: svlogd: info: append: lg/current
+  err: svlogd: info: close: lg
+[svlogd-v | err_full] rc=0
+[svlogd-v | out_closed] rc=0
+  err: svlogd: info: append: lg/current
+  err: svlogd: info: close: lg
+[svlogd-v | err_closed] rc=0
+[svlogd-v-gira | normal] rc=0
+  err: svlogd: info: read: lgr/config
+  err: svlogd: info: new: lgr/current
+  err: svlogd: info: rename: lgr/current @TAI.s 1055
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1079
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: close: lgr
+[svlogd-v-gira | out_full] rc=0
+  err: svlogd: info: read: lgr/config
+  err: svlogd: info: append: lgr/current
+  err: svlogd: info: rename: lgr/current @TAI.s 1065
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1069
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: close: lgr
+[svlogd-v-gira | err_full] rc=0
+[svlogd-v-gira | out_closed] rc=0
+  err: svlogd: info: read: lgr/config
+  err: svlogd: info: append: lgr/current
+  err: svlogd: info: rename: lgr/current @TAI.s 1067
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1063
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1064
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1068
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: rename: lgr/current @TAI.s 1083
+  err: svlogd: info: delete: lgr/@TAI.s
+  err: svlogd: info: close: lgr
+[svlogd-v-gira | err_closed] rc=0
+[svlogd-e | normal] rc=0
+  err: linha um
+  err: linha dois
+[svlogd-e | out_full] rc=0
+  err: linha um
+  err: linha dois
+[svlogd-e | err_full] rc=0
+[svlogd-e | out_closed] rc=0
+  err: linha um
+  err: linha dois
+[svlogd-e | err_closed] rc=0
+[runsv-uso | normal] rc=1
+  err: usage: runsv dir
+  err: 
+[runsv-uso | out_full] rc=1
+  err: usage: runsv dir
+  err: 
+[runsv-uso | err_full] rc=1
+[runsv-uso | out_closed] rc=1
+  err: usage: runsv dir
+  err: 
+[runsv-uso | err_closed] rc=1
+[runsv-dir-ruim | normal] rc=111
+  err: runsv nada: fatal: unable to change to directory: file does not exist
+[runsv-dir-ruim | out_full] rc=111
+  err: runsv nada: fatal: unable to change to directory: file does not exist
+[runsv-dir-ruim | err_full] rc=111
+[runsv-dir-ruim | out_closed] rc=111
+  err: runsv nada: fatal: unable to change to directory: file does not exist
+[runsv-dir-ruim | err_closed] rc=111
+[runsvdir-uso | normal] rc=1
+  err: usage: runsvdir [-P] dir
+  err: 
+[runsvdir-uso | out_full] rc=1
+  err: usage: runsvdir [-P] dir
+  err: 
+[runsvdir-uso | err_full] rc=1
+[runsvdir-uso | out_closed] rc=1
+  err: usage: runsvdir [-P] dir
+  err: 
+[runsvdir-uso | err_closed] rc=1
+[runsvchdir-uso | normal] rc=1
+  err: usage: runsvchdir dir
+  err: 
+[runsvchdir-uso | out_full] rc=1
+  err: usage: runsvchdir dir
+  err: 
+[runsvchdir-uso | err_full] rc=1
+[runsvchdir-uso | out_closed] rc=1
+  err: usage: runsvchdir dir
+  err: 
+[runsvchdir-uso | err_closed] rc=1
+[utmpset-uso | normal] rc=1
+  err: usage: utmpset [-w] line
+  err: 
+[utmpset-uso | out_full] rc=1
+  err: usage: utmpset [-w] line
+  err: 
+[utmpset-uso | err_full] rc=1
+[utmpset-uso | out_closed] rc=1
+  err: usage: utmpset [-w] line
+  err: 
+[utmpset-uso | err_closed] rc=1
+[utmpset-ok | normal] rc=111
+  err: utmpset: warning: unable to logout line pts/99 in utmp: no such entry
+[utmpset-ok | out_full] rc=111
+  err: utmpset: warning: unable to logout line pts/99 in utmp: no such entry
+[utmpset-ok | err_full] rc=111
+[utmpset-ok | out_closed] rc=111
+  err: utmpset: warning: unable to logout line pts/99 in utmp: no such entry
+[utmpset-ok | err_closed] rc=111
+[halt-ruim | normal] rc=1
+  err: halt: invalid option -- 'x'
+  err: halt: Usage: halt [-n] [-f] [-d] [-w] [-B]
+[halt-ruim | out_full] rc=1
+  err: halt: invalid option -- 'x'
+  err: halt: Usage: halt [-n] [-f] [-d] [-w] [-B]
+[halt-ruim | err_full] rc=1
+[halt-ruim | out_closed] rc=1
+  err: halt: invalid option -- 'x'
+  err: halt: Usage: halt [-n] [-f] [-d] [-w] [-B]
+[halt-ruim | err_closed] rc=1
+[runit-nao-pid1 | normal] rc=111
+  err: - runit: fatal: must be run as process no 1.
+[runit-nao-pid1 | out_full] rc=111
+  err: - runit: fatal: must be run as process no 1.
+[runit-nao-pid1 | err_full] rc=111
+[runit-nao-pid1 | out_closed] rc=111
+  err: - runit: fatal: must be run as process no 1.
+[runit-nao-pid1 | err_closed] rc=111
+[runit-init-uso | normal] rc=0
+  err: usage: runit-init 0|6
+  err: 
+[runit-init-uso | out_full] rc=0
+  err: usage: runit-init 0|6
+  err: 
+[runit-init-uso | err_full] rc=0
+[runit-init-uso | out_closed] rc=0
+  err: usage: runit-init 0|6
+  err: 
+[runit-init-uso | err_closed] rc=0
+[vlogger-s | normal] rc=0
+  err: teste: linha um
+  err: teste: linha dois
+[vlogger-s | out_full] rc=0
+  err: teste: linha um
+  err: teste: linha dois
+[vlogger-s | err_full] rc=0
+[vlogger-s | out_closed] rc=0
+  err: teste: linha um
+  err: teste: linha dois
+[vlogger-s | err_closed] rc=0

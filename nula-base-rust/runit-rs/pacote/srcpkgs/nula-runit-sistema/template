@@ -6,7 +6,7 @@
 # antes de usar no PC: boot de teste com init=/usr/lib/nula/runit/bin/runit-init.
 # Pra voltar: xbps-install -f runit (o C volta e este pacote sai).
 pkgname=nula-runit-sistema
-version=0.1.0
+version=0.2.0
 revision=1
 build_style=meta
 depends="nula-runit-${version}_${revision}"

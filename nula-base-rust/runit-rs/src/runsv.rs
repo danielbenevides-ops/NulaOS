@@ -405,7 +405,7 @@ fn argv_is_finish(a: &Argv) -> bool {
 
 pub fn main(args: Vec<String>) -> ! {
     if args.len() != 2 || args[1].starts_with('-') {
-        eprint(&["usage: runsv dir"]);
+        eprint(&["usage: runsv dir\n"]);
         exit(1);
     }
     let dir = args[1].clone();

@@ -16,6 +16,16 @@ Ganhos (medicoes/medicoes.txt): 3 a 5x mais rápido lendo um log grande, cerca d
 normal, mesmo pico de memória. Custa 437 KB de binário (o do C tem 69 KB, mas usa bibliotecas que
 o util-linux já instala).
 
+Revisão 0.1.0_2 (13/12): os dois usam o perfil enxuto (`../perfil/nula-enxuto.sh`: std recompilada,
+panic=immediate-abort, sem libgcc_s). dmesg com opt 3: 447 → 156 KB, ~300 KB menos de RAM e um
+pouco mais rápido (com opt "s" ficava até 29% mais lento no log grande). mountpoint com opt "s":
+332 → 47 KB, RSS 2180 → 1740 KB (o C usa 2504). Testes todos iguais ao C de novo.
+
+Revisão 0.1.0_3 (13/12): com panic=immediate-abort, um print com o stdout ou stderr cheio
+(`>/dev/full`) virava SIGILL. Agora a saída passa por `src/saida.rs` (sem pânico) e no fim sai
+como o close_stdout do util-linux; `>&-` também é visto. Tempo, RAM e testes iguais à 0.1.0_2
+(medicoes, seção 13/12 b).
+
 Escolhas e diferenças:
 - `-V` diz que é o nula-dmesg; o resto da saída é igual.
 - `-C`, `-c`, `-D`, `-E` e `-n` (limpar o buffer, ligar e desligar o console) estão feitos, mas

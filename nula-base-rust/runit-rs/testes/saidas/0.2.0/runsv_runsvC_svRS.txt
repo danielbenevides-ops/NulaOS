@@ -1,0 +1,72 @@
+## inicio
+run: ./svc: (pid N) Ns; run: log: (pid N) Ns
+stat=run logstat=run
+pidfile ok
+## hup
+ok
+## usr1
+ok
+## pause
+run: ./svc: (pid N) Ns, paused; run: log: (pid N) Ns
+T
+## cont
+run: ./svc: (pid N) Ns; run: log: (pid N) Ns
+## down
+ok: down: ./svc: Ns, normally up
+down: ./svc: Ns, normally up; run: log: (pid N) Ns
+stat=down
+## up
+ok: run: ./svc: (pid N) Ns
+run: ./svc: (pid N) Ns; run: log: (pid N) Ns
+## kill
+run: ./svc: (pid N) Ns; run: log: (pid N) Ns
+## restart
+ok: run: ./svc: (pid N) Ns
+## once
+down: ./svc: Ns, normally up; run: log: (pid N) Ns
+## custom-t
+down: ./svc: Ns, normally up; run: log: (pid N) Ns
+## normalmente-down
+down: ./svc: Ns; run: log: (pid N) Ns
+ok: run: ./svc: (pid N) Ns, normally down
+## check
+ok: run: ./svc: (pid N) Ns
+## lock-duplo
+runsv svc: fatal: unable to lock supervise/lock: temporary failure
+rc=0
+## status-sem-runsv
+warning: ./nada: unable to open supervise/ok: file does not exist
+rc=0
+## dir-inexistente
+fail: ./naoexiste: unable to change to service directory: file does not exist
+rc=0
+## exit
+ok: ./svc: runsv not running
+runsv saiu
+runsv rc=0
+## log
+run args=0 pid=N sid=N
+got-HUP
+got-USR1
+got-TERM
+finish 7 0
+run args=0 pid=N sid=N
+finish -1 9
+run args=0 pid=N sid=N
+got-TERM
+finish 7 0
+run args=0 pid=N sid=N
+got-TERM
+finish 7 0
+run args=0 pid=N sid=N
+custom-t
+got-TERM
+finish 7 0
+run args=0 pid=N sid=N
+custom-t
+got-TERM
+finish 7 0
+run args=0 pid=N sid=N
+got-TERM
+finish 7 0
+## stderr-runsv

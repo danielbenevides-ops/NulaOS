@@ -1,4 +1,10 @@
 //! acpi_listen: mostra os eventos que o acpid repassa pelo socket.
+// Saída sem panic: o C ignora erro de escrita (stdout/stderr cheio ou fechado); o print! da std
+// daria panic, que no perfil enxuto (panic=immediate-abort) vira SIGILL.
+macro_rules! print { ($($t:tt)*) => {{ use std::io::Write as _; let _ = write!(std::io::stdout(), $($t)*); }} }
+macro_rules! println { ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stdout(), $($t)*); }} }
+macro_rules! eprint { ($($t:tt)*) => {{ use std::io::Write as _; let _ = write!(std::io::stderr(), $($t)*); }} }
+macro_rules! eprintln { ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stderr(), $($t)*); }} }
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};

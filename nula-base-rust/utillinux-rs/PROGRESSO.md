@@ -119,3 +119,13 @@ com um std::hint::black_box pra empatar com o do C.
   Ativado. Só o modo sem cores (stdout que não é terminal); terminal vai pro C.
 - 16 ferramentas ativadas; binário 1.872.520 bytes.
 - Falta: lsblk, lsns, lslocks (adiados, ver acima).
+
+## 13/12: perfil enxuto, revisão 0.1.0_2
+
+- Testado o perfil enxuto (std recompilada, panic=immediate-abort): opt "s" fica mais lento nos casos
+  pesados; opt 3 tem RAM <= atual em todos os casos e o mesmo tempo. Adotado enx 3.
+- Conserto: erro de escrita no stderr agora faz sair com CLOSE_EXIT_CODE como o close_stdout do C
+  (comum.rs: STDERR_FALHOU). Antes: getopt 1 (C 3), mcookie 0 (C 1), setsid 127 (C 1).
+- build.sh, template (do_build enxuto, revision=2, hostmakedepends rust-src) e fazer_xbps.sh (0.1.0_2)
+  atualizados; testes/comum.py aponta pro binário novo em /tmp/ul-target/x86_64-unknown-linux-gnu/.
+- Testes: 29210/29226 (só -V). Medições em medicoes/medicoes.txt (13/12).

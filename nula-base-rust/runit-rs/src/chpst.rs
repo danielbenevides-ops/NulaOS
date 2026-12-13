@@ -17,12 +17,12 @@ fn fatal(prog: &str, m: &str) -> ! {
 
 fn usage(prog: &str) -> ! {
     let u = match prog {
-        "envdir" => "usage: envdir dir prog",
-        "envuidgid" => "usage: envuidgid account prog",
-        "pgrphack" => "usage: pgrphack prog",
-        "setuidgid" => "usage: setuidgid account prog",
-        "setlock" => "usage: setlock [-nNxX] file program [arg ...]",
-        "softlimit" => "usage: softlimit [-a allbytes] [-c corebytes] [-d databytes] [-f filebytes] [-l lockbytes] [-m membytes] [-o openfiles] [-p processes] [-r residentbytes] [-s stackbytes] [-t cpusecs] child",
+        "envdir" => "usage: envdir dir child\n",
+        "envuidgid" => "usage: envuidgid account child\n",
+        "pgrphack" => "usage: pgrphack child\n",
+        "setuidgid" => "usage: setuidgid account child\n",
+        "setlock" => "usage: setlock [ -nNxX ] file program [ arg ... ]\n",
+        "softlimit" => "usage: softlimit [-a allbytes] [-c corebytes] [-d databytes] [-f filebytes] [-l lockbytes] [-m membytes] [-o openfiles] [-p processes] [-r residentbytes] [-s stackbytes] [-t cpusecs] child\n",
         _ => "usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog\n",
     };
     eprint(&[u]);
@@ -97,7 +97,12 @@ fn uidgid(prog: &str, s: &str, with_supplementary: bool) -> User {
 }
 
 fn envdir(prog: &str, dir: &str) {
-    let rd = std::fs::read_dir(dir).unwrap_or_else(|e| fatal(prog, &format!("unable to open directory: {}: {}", dir, errstr(e.raw_os_error().unwrap_or(0)))));
+    let rd = std::fs::read_dir(dir).unwrap_or_else(|e| {
+        // o C faz chdir(dir) e depois opendir("."): diretório que não existe cai no chdir
+        let n = e.raw_os_error().unwrap_or(0);
+        let m = if n == libc::ENOENT || n == libc::ENOTDIR { "unable to switch to directory" } else { "unable to open directory" };
+        fatal(prog, &format!("{}: {}: {}", m, dir, errstr(n)))
+    });
     let mut ents: Vec<_> = rd.filter_map(|e| e.ok()).collect();
     ents.sort_by_key(|e| e.file_name());
     for e in ents {

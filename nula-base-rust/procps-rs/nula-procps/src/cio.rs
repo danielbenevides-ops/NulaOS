@@ -1,6 +1,6 @@
 //! Saída pelo stdio da própria libc (o mesmo FILE* que o C usa), pra que o buffer do stdout, a
 //! ordem entre stdout e stderr e os erros de escrita fiquem iguais aos do procps-ng.
-//! Usado por sysctl, pidof, pmap e w.
+//! Usado por sysctl, pidof, pmap, w, free, uptime e vmstat (e pelo print!/eprint! do crate, ver main.rs).
 
 use std::ffi::CStr;
 
@@ -112,6 +112,59 @@ pub fn warn(msg: &[u8], e: i32) {
     t.extend_from_slice(&strerror(e));
     t.push(b'\n');
     err(&t);
+}
+
+/// Nome curto em PROG e PROG_FULL sem mexer no locale (free, uptime e vmstat já fazem o
+/// setlocale deles e guardam o errno que sobra; no C esses três fazem
+/// program_invocation_name = program_invocation_short_name).
+pub fn set_prog(argv0: &[u8]) {
+    let short = argv0.rsplit(|&c| c == b'/').next().unwrap_or(argv0).to_vec();
+    unsafe {
+        PROG = short.clone();
+        PROG_FULL = short;
+    }
+}
+
+/// io::Write por cima do stdout da libc: `writeln!(COut, ...)` vira fwrite no mesmo FILE* do C
+/// (mesmo buffer, mesmos erros de escrita, que o exit() acima vê depois).
+pub struct COut;
+impl COut {
+    pub fn lock(&self) -> COut {
+        COut
+    }
+}
+impl std::io::Write for COut {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        out(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        unsafe { libc::fflush(stdout) };
+        Ok(())
+    }
+}
+
+/// setlinebuf(stdout), como o vmstat do C faz antes de imprimir.
+pub fn linebuf() {
+    unsafe { libc::setvbuf(stdout, std::ptr::null_mut(), libc::_IOLBF, 0) };
+}
+
+/// Escrita direta no fd 2 (o eprint!/eprintln! do crate passa por aqui, ver main.rs): erro não
+/// derruba o programa (o eprint! do Rust dava panic com stderr cheio); só fica anotado, e o
+/// exit() acima sai com 1, como o close_stdout do C faz quando o stderr falhou.
+pub fn err_raw(b: &[u8]) {
+    let mut b = b;
+    while !b.is_empty() {
+        let n = unsafe { libc::write(2, b.as_ptr() as *const _, b.len()) };
+        if n < 0 {
+            if errno() == libc::EINTR {
+                continue;
+            }
+            unsafe { ERR_FAIL = true };
+            return;
+        }
+        b = &b[n as usize..];
+    }
 }
 
 /// fflush(stdout), pra quem precisa (ex.: antes de error(3)).

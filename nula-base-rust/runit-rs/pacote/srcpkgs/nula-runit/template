@@ -2,14 +2,17 @@
 #
 # runit + utilitários em C do void-runit (halt, pause, vlogger) reescritos em Rust,
 # num binário só (multicall). Só depende da libc (crate libc), sem crates de terceiros.
-# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain, mais o perfil enxuto
+# (perfil/nula-enxuto.sh): std recompilada com opt "s" e panic=immediate-abort, sem libgcc_s.
+# O runsv roda uma vez por serviço e o runsvdir/svlogd ficam sempre de pé, então a RAM conta.
 #
 # OPT-IN: este pacote NÃO mexe no runit do sistema. Os nomes ficam em
 # /usr/lib/nula/runit/bin. Pra trocar de verdade, instale nula-runit-sistema.
 pkgname=nula-runit
-version=0.1.0
+version=0.2.0
 revision=1
 build_style=cargo
+hostmakedepends="rust-src"
 short_desc="NulaOS: runit (runsv, sv, runsvdir, chpst, svlogd...) reescrito em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="BSD-3-Clause"
@@ -22,6 +25,14 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/src ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto: com 20 serviços (runsvdir + 20 runsv + 20 svlogd) o PSS somado cai ~22%
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_check() {

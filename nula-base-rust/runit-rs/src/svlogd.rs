@@ -59,31 +59,74 @@ fn warn(m: &str) {
     eprint(&["svlogd: warning: ", m]);
 }
 
+/// -v: mensagens "info" no stderr, iguais às do C
+static VERBOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn info(parts: &[&str]) {
+    if VERBOSE.load(std::sync::atomic::Ordering::Relaxed) {
+        let mut v: Vec<&str> = vec!["svlogd: info: "];
+        v.extend_from_slice(parts);
+        eprint(&v);
+    }
+}
+
 fn tai64n_hex() -> String {
     let t = taia_now();
     format!("@{:016x}{:08x}", t.sec, t.nano)
 }
 
-fn stamp(mode: u8) -> String {
+/// Escreve `v` em base `radix` com zeros à esquerda até `width` dígitos (igual a {:0w} / {:0wx}),
+/// sem passar pelo format!: o svlogd faz isto uma vez por linha.
+fn push_num(out: &mut String, mut v: u64, width: usize, radix: u64) {
+    let mut tmp = [0u8; 20];
+    let mut i = tmp.len();
+    loop {
+        i -= 1;
+        let d = (v % radix) as u8;
+        tmp[i] = if d < 10 { b'0' + d } else { b'a' + d - 10 };
+        v /= radix;
+        if v == 0 {
+            break;
+        }
+    }
+    for _ in (tmp.len() - i)..width {
+        out.push('0');
+    }
+    for &c in &tmp[i..] {
+        out.push(c as char);
+    }
+}
+
+/// Carimbo da linha (-t, -tt, -ttt) escrito em `out`, que é limpo antes.
+fn stamp_into(out: &mut String, mode: u8) {
+    out.clear();
     match mode {
-        1 => format!("{} ", tai64n_hex()),
+        0 => {}
+        1 => {
+            let t = taia_now();
+            out.push('@');
+            push_num(out, t.sec, 16, 16);
+            push_num(out, t.nano as u64, 8, 16);
+            out.push(' ');
+        }
         _ => {
             let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
             unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts) };
             let mut tm: libc::tm = unsafe { std::mem::zeroed() };
             unsafe { libc::gmtime_r(&ts.tv_sec, &mut tm) };
-            let sep = if mode == 2 { '_' } else { 'T' };
-            format!(
-                "{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}.{:05} ",
-                tm.tm_year + 1900,
-                tm.tm_mon + 1,
-                tm.tm_mday,
-                sep,
-                tm.tm_hour,
-                tm.tm_min,
-                tm.tm_sec,
-                ts.tv_nsec / 10000
-            )
+            push_num(out, (tm.tm_year + 1900) as u64, 4, 10);
+            out.push('-');
+            push_num(out, (tm.tm_mon + 1) as u64, 2, 10);
+            out.push('-');
+            push_num(out, tm.tm_mday as u64, 2, 10);
+            out.push(if mode == 2 { '_' } else { 'T' });
+            push_num(out, tm.tm_hour as u64, 2, 10);
+            out.push(':');
+            push_num(out, tm.tm_min as u64, 2, 10);
+            out.push(':');
+            push_num(out, tm.tm_sec as u64, 2, 10);
+            out.push('.');
+            push_num(out, (ts.tv_nsec / 10000) as u64, 5, 10);
+            out.push(' ');
         }
     }
 }
@@ -104,6 +147,9 @@ impl LogDir {
         self.proc = None;
         self.pats.clear();
         if let Ok(c) = std::fs::read(format!("{}/config", self.name)) {
+            if !c.is_empty() {
+                info(&["read: ", &self.name, "/config"]);
+            }
             for line in c.split(|&b| b == b'\n') {
                 if line.is_empty() {
                     continue;
@@ -149,6 +195,7 @@ impl LogDir {
                 if o.ends_with(".u") && olds.len() < self.nmin {
                     break;
                 }
+                info(&["delete: ", &self.name, "/", &o]);
                 let c = cs(&o);
                 if unsafe { libc::unlink(c.as_ptr()) } == -1 {
                     warn(&format!("{}: unable to unlink {}: {}", self.name, o, lasterr()));
@@ -179,10 +226,14 @@ impl LogDir {
             self.fdcur = -1;
         }
         let cur = self.at("current");
+        if self.size > 0 {
+            info(&["rename: ", &self.name, "/current ", &fnsave, " ", &self.size.to_string()]);
+        }
         if let Some(p) = self.proc.clone() {
             // processador: current vira a entrada, a saída vai pra "processed" e depois pro arquivo final
             let prev = cs("previous");
             unsafe { libc::rename(cur.as_ptr(), prev.as_ptr()) };
+            info(&["processing: ", &self.name, "/", &fnsave]);
             let pid = unsafe { libc::fork() };
             if pid == 0 {
                 unsafe {
@@ -216,6 +267,7 @@ impl LogDir {
                     libc::rename(ns.as_ptr(), st.as_ptr());
                     libc::unlink(prev.as_ptr());
                 }
+                info(&["processed: ", &self.name, "/", &fnsave]);
             } else {
                 warn(&format!("{}: processor failed, keeping previous", self.name));
             }
@@ -274,6 +326,7 @@ impl LogDir {
         }
         ld.ok = true;
         ld.read_config();
+        let existia = stat("current").is_some();
         // current que não foi fechado direito (sem +x) vira um .u
         if let Some(st) = stat("current") {
             if st.st_size > 0 && st.st_mode & libc::S_IXUSR == 0 {
@@ -283,6 +336,9 @@ impl LogDir {
             }
         }
         ld.open_current();
+        if ld.fdcur >= 0 {
+            info(&[if existia { "append: " } else { "new: " }, name, "/current"]);
+        }
         ld
     }
 
@@ -321,6 +377,9 @@ impl LogDir {
     }
 
     fn close(&mut self) {
+        if self.fddir >= 0 {
+            info(&["close: ", &self.name]);
+        }
         if self.fdcur >= 0 {
             unsafe {
                 libc::fsync(self.fdcur);
@@ -348,7 +407,6 @@ pub fn svlogd(args: Vec<String>) -> ! {
     let mut repl: Option<u8> = None;
     let mut replace: Vec<u8> = Vec::new();
     let mut linemax: usize = 1000;
-    let mut verbose = false;
     let mut i = 1;
     while i < args.len() && args[i].starts_with('-') && args[i].len() > 1 {
         let a = args[i].as_bytes().to_vec();
@@ -365,7 +423,7 @@ pub fn svlogd(args: Vec<String>) -> ! {
             };
             match c {
                 b't' => ts += 1,
-                b'v' => verbose = true,
+                b'v' => VERBOSE.store(true, std::sync::atomic::Ordering::Relaxed),
                 b'V' => eprint(&["$Id: nula-runit svlogd 0.1 $"]),
                 b'r' => {
                     let v = val(&mut i);
@@ -414,13 +472,7 @@ pub fn svlogd(args: Vec<String>) -> ! {
     let mut buf = vec![0u8; 8192];
     let mut eof = false;
     let mut term = false;
-    let stamp_now = |ts: u8| -> String {
-        if ts == 0 {
-            String::new()
-        } else {
-            stamp(ts)
-        }
-    };
+    let mut scratch: Vec<u8> = Vec::new();
     let mut line_start = true;
     let mut curstamp = String::new();
     loop {
@@ -432,20 +484,23 @@ pub fn svlogd(args: Vec<String>) -> ! {
         }
         for s in drain(sp) {
             match s {
-                libc::SIGTERM => term = true,
+                libc::SIGTERM => {
+                    info(&["sigterm received."]);
+                    term = true
+                }
+                libc::SIGCHLD => info(&["sigchild received."]),
                 libc::SIGALRM => {
+                    info(&["sigalarm received."]);
                     for l in lds.iter_mut() {
                         l.rotate(false);
                     }
                 }
                 libc::SIGHUP => {
+                    info(&["sighangup received."]);
                     for l in lds.iter_mut() {
                         l.close();
                     }
                     lds = dirs.iter().map(|d| LogDir::open(d)).collect();
-                    if verbose {
-                        eprint(&["svlogd: info: sighup received, reopening logs."]);
-                    }
                 }
                 _ => {}
             }
@@ -464,28 +519,38 @@ pub fn svlogd(args: Vec<String>) -> ! {
                 got = &buf[..n as usize];
             }
         }
-        for &b0 in got {
+        // vai de '\n' em '\n' (antes era byte a byte)
+        let mut rest = got;
+        while !rest.is_empty() {
             if line_start {
-                curstamp = stamp_now(ts);
+                stamp_into(&mut curstamp, ts);
                 line_start = false;
             }
-            let mut b = b0;
-            if b != b'\n' {
-                if let Some(r) = repl {
-                    if !(0x20..0x7f).contains(&b) || replace.contains(&b) {
-                        b = r;
+            let (seg, fim) = match rest.iter().position(|&b| b == b'\n') {
+                Some(p) => (&rest[..p], Some(p + 1)),
+                None => (rest, None),
+            };
+            match repl {
+                Some(r) => {
+                    for &b in seg {
+                        pending.push(if !(0x20..0x7f).contains(&b) || replace.contains(&b) { r } else { b });
                     }
                 }
-                pending.push(b);
-                continue;
+                None => pending.extend_from_slice(seg),
             }
-            emit(&mut lds, &curstamp, &pending, linemax);
-            pending.clear();
-            line_start = true;
+            match fim {
+                Some(f) => {
+                    emit(&mut lds, &curstamp, &pending, linemax, &mut scratch);
+                    pending.clear();
+                    line_start = true;
+                    rest = &rest[f..];
+                }
+                None => rest = &[],
+            }
         }
         if eof || term {
             if !pending.is_empty() {
-                emit(&mut lds, &curstamp, &pending, linemax);
+                emit(&mut lds, &curstamp, &pending, linemax, &mut scratch);
             }
             for l in lds.iter_mut() {
                 l.close();
@@ -496,8 +561,8 @@ pub fn svlogd(args: Vec<String>) -> ! {
     }
 }
 
-fn emit(lds: &mut [LogDir], stamp: &str, line: &[u8], linemax: usize) {
-    let mut full = Vec::with_capacity(stamp.len() + line.len() + 1);
+fn emit(lds: &mut [LogDir], stamp: &str, line: &[u8], linemax: usize, full: &mut Vec<u8>) {
+    full.clear();
     full.extend_from_slice(stamp.as_bytes());
     full.extend_from_slice(line);
     full.push(b'\n');
@@ -530,10 +595,10 @@ fn emit(lds: &mut [LogDir], stamp: &str, line: &[u8], linemax: usize) {
             }
         }
         if sel {
-            l.write_line(&full, linemax);
+            l.write_line(full, linemax);
         }
         if err {
-            let _ = std::io::stderr().write_all(&full);
+            let _ = std::io::stderr().write_all(full);
         }
     }
 }

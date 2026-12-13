@@ -1,0 +1,111 @@
+## normal
+1
+2
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...
+/mnt/project-files/nula-base-rust/runit-rs/testes/teste_runit.sh: line 7:   583 Hangup                  timeout 30 unshare --pid --fork --mount --mount-proc sh -c "mount --bind $E /etc/runit && exec $RUNIT" > $T/console 2>&1
+## reboot
+1
+2
+3
+saída do unshare=129
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: system reboot.
+## estagio1-100
+1
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: warning: child crashed or exited 100: skipping stage 2.
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...
+## estagio2-crash
+1
+2
+2
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: warning: child crashed: restarting stage 2.
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...
+## ctrlaltdel
+1
+2
+ctrlaltdel
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: ctrl-alt-del request: /etc/runit/ctrlaltdel
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...
+## orfaos
+1
+2
+zumbis=0
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...
+## stopit-ignorado
+1
+2
+ainda-no-2
+3
+saída do unshare=130
+  console: - runit: ID: booting.
+  console: - runit: enter stage: /etc/runit/1
+  console: - runit: leave stage: /etc/runit/1
+  console: - runit: enter stage: /etc/runit/2
+  console: - runit: received signal SIGCONT, stopit is set, leaving stage 2.
+  console: - runit: leave stage: /etc/runit/2
+  console: - runit: enter stage: /etc/runit/3
+  console: - runit: leave stage: /etc/runit/3
+  console: - runit: sending KILL signal to all processes...
+  console: - runit: power off...

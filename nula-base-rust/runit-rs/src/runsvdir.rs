@@ -58,8 +58,8 @@ pub fn main(args: Vec<String>) -> ! {
     let svdir = match args.get(i) {
         Some(s) => s.clone(),
         None => {
-            eprint(&["usage: runsvdir [-P] dir"]);
-            exit(100)
+            eprint(&["usage: runsvdir [-P] dir\n"]);
+            exit(1)
         }
     };
     // área de log no argv (precisa ter pelo menos 7 caracteres)

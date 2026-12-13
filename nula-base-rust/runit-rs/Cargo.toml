@@ -1,6 +1,6 @@
 [package]
 name = "nula-runit"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "BSD-3-Clause"
 description = "NulaOS: runit (runit, runit-init, runsvdir, runsv, sv, chpst, svlogd-less) + halt/pause/vlogger do void-runit, reescritos em Rust"

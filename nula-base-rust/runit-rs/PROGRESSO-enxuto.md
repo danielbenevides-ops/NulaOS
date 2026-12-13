@@ -1,0 +1,19 @@
+# Progresso: nula-runit com perfil enxuto (13/12)
+- C: runit 2.1.2 (apt-get download, Ubuntu) em /tmp/rn-cbin; utmpset/runit-init compilados do orig.tar.gz; halt/pause/vlogger do void-runit master (gcc -O2).
+- Fonte copiada pra /tmp/rn-src. Compilando atual (/tmp/rn-atual) e enxuto (/tmp/rn-enx).
+- Testes (ns de PID+mount com overlay em /etc /dev /run /var/log): atual e enxuto iguais entre si e ao C (fora diferenças já conhecidas e a parte "## log" do teste_runsv, que varia entre rodadas até no C).
+- Memória N=20 (runsvdir+20 runsv+20 svlogd) PSS total: C 5611, atual 7666, enxuto 6095 KB.
+- svlogd 1M linhas (tmpfs): enxuto opt "s" ficou ~8% mais lento que o atual. Corrigido no código (svlogd.rs: carimbo sem format!, leitura por linha e não byte a byte, buffer reusado): 0.2.0 enxuto = 369 ms vs atual 542 e C 540. Saída idêntica (sha256 dos logs).
+- Próximo: suíte completa contra a 0.2.0 (/tmp/rn-bin-novo), medições finais, pacote.
+- 0.2.0: svlogd.rs otimizado, Cargo 0.2.0, template com do_build enxuto, fazer_xbps sem libgcc. .xbps novos gerados (0.1.0 saíram; cópia em /tmp/rn-velho). Faltam: tempos finais, README, medicoes.
+- (retomada 13/12) A 0.2.0 empacotada = /tmp/rn-bin-final (strip dela bate com o .xbps, sha 3149f2f1...). 0.1.0 = binário tirado do .xbps velho, em /tmp/rn-bin-v010. C = /tmp/rn-cbin.
+- Suíte nova (/tmp/rn-out5, rodada5.sh): runsvdir, chpst, utmpset iguais; runsv igual fora da parte "## log" (ordem varia até no C); svlogd só a diferença de propósito (linha sem \n); voidtools só o número de pid na msg do bash. runit_c ainda rodando (C trava no estágio 3, timeouts).
+- Próximo: teste novo testes/teste_saida.sh (stdout/stderr cheio ou fechado).
+- rodada5 completa: runit = mesmo de antes (C trava no estágio 3 em 6/7; 0.2.0 certo nos 7); runsv cruzado C<->0.2.0 igual fora de "## log". OK.
+- teste_saida.sh (rodada6, /tmp/rn-out6): NENHUM SIGILL em C/0.1.0/0.2.0; com /dev/full e fd fechado o comportamento bate com o C. Mas apareceram diferenças no modo normal (velhas): texto/rc de usage (linha em branco extra do C, envdir/setlock/setuidgid, runsvdir rc 1, runit-init rc 0 + nome), chpst -e msg, sv exit com runsv parado (C: "ok:" rc 0), svlogd -v sem msgs info. Consertando em src/.
+- Consertos feitos em src/ (chpst.rs, sv.rs, runsv.rs, runsvdir.rs, init.rs, svlogd.rs): usage igual ao C (linha em branco, textos, rc runsvdir=1, runit-init rc 0 e nome do argv0, runsvchdir rc 1), chpst -e "unable to switch to directory", sv exit sem runsv = "ok:" rc 0, svlogd -v com as msgs info do C (read/new/append/rename/delete/close/processing/sig*). Binário novo em /tmp/rn-bin-v2 (build em /tmp/rn-tgt-v2, perfil nula-env+nula-enxuto). Falta: rodar suíte + teste_saida nele.
+- rodada8 (/tmp/rn-out8): suíte completa na v2 = mesma da 0.2.0 anterior (diferenças só na parte "## log" do runsv, que varia, e pid nas msgs do bash); runit certo nos 7; teste_saida C == v2 (igual, incluindo runsvchdir em C compilado do 2.1.2 e copiado pra /tmp/rn-cbin). Nenhum SIGILL.
+- Próximo: memória N=20/N=50 e tempos (C, 0.1.0=/tmp/rn-bin-v010, 0.2.0=/tmp/rn-bin-v2).
+- Memória (2 rodadas, /tmp/rn-mem-final.txt) PSS total KB: N=20 C 5546 / 0.1.0 7707-7745 / 0.2.0 6058-6066; N=50 C 12923 / 0.1.0 17534 / 0.2.0 14021. Próximo: tempos.
+- Tempos (taskset -c 3, /tmp/rn-tempo-final.txt) feitos. Próximo: refazer .xbps com o binário v2, README, medicoes/.
+- FEITO: .xbps 0.2.0_1 refeitos com o binário consertado (sha em pacotes/SHA256SUMS: ef308c91... e 4f083065...), saídas novas em testes/saidas/0.2.0/ (inclui saida_c/rs), medicoes/memoria_0.2.0.txt e tempo_0.2.0.txt, README com seções "Perfil enxuto (0.2.0)" e "O que o Void deveria testar". Tarefa fechada.

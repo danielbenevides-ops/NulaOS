@@ -1,0 +1,29 @@
+# Tempos (testes/bench_tempo.sh), tudo preso no núcleo 3 (taskset -c 3), hyperfine -N. 13/12/2026.
+# sv_up_w mede 'sv -w 5 up' logo depois de um 'down': o runsv espera 1 s desde o último start, então o número depende de quanto o down demorou (não compara bem).
+C sv_status media_us=900.2 desvio_us=65.8
+C sv_check media_us=879.5 desvio_us=61.8
+C sv_down_w media_us=421388.3 desvio_us=233.0
+C sv_up_w media_us=841359.7 desvio_us=128.8
+C sv_restart_w media_us=421443.7 desvio_us=313.4
+C chpst media_us=1663.2 desvio_us=161.5
+C svlogd_1M_linhas media_ms=687.9 desvio_ms=14.5
+C up200_ms 1660
+C pss_200runsv_total_kB 24132
+0.1.0 sv_status media_us=1053.3 desvio_us=56.1
+0.1.0 sv_check media_us=1082.8 desvio_us=60.3
+0.1.0 sv_down_w media_us=251963.3 desvio_us=702.2
+0.1.0 sv_up_w media_us=919311.6 desvio_us=118135.4
+0.1.0 sv_restart_w media_us=251986.1 desvio_us=345.5
+0.1.0 chpst media_us=1773.1 desvio_us=69.1
+0.1.0 svlogd_1M_linhas media_ms=691.8 desvio_ms=14.0
+0.1.0 up200_ms 616
+0.1.0 pss_200runsv_total_kB 32890
+0.2.0 sv_status media_us=920.7 desvio_us=76.5
+0.2.0 sv_check media_us=903.0 desvio_us=42.0
+0.2.0 sv_down_w media_us=251455.3 desvio_us=396.7
+0.2.0 sv_up_w media_us=985197.2 desvio_us=62529.3
+0.2.0 sv_restart_w media_us=251677.6 desvio_us=365.3
+0.2.0 chpst media_us=1707.7 desvio_us=206.8
+0.2.0 svlogd_1M_linhas media_ms=496.7 desvio_ms=17.4
+0.2.0 up200_ms 596
+0.2.0 pss_200runsv_total_kB 26008

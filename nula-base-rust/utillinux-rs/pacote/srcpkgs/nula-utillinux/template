@@ -2,13 +2,16 @@
 #
 # OPT-IN: não troca nada do sistema. Ative com NULA_UTILLINUX=1 (files/nula-utillinux.sh).
 # Um binário só (nula-utillinux), escolhe a ferramenta pelo nome com que é chamado.
-# Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain;
-# aqui ainda liga +crt-static (binário estático, sem depender da versão da glibc).
+# Perfil Nula (LTO fat, cgu=1, x86-64-v3) vem do patch do toolchain; aqui ainda liga +crt-static
+# (binário estático, sem depender da versão da glibc) e o perfil enxuto (perfil/nula-enxuto.sh):
+# std recompilada junto (-Zbuild-std) e panic=immediate-abort, com opt-level 3 (com "s" os casos
+# pesados ficavam até 27% mais lentos; ver medicoes/medicoes.txt, 13/12).
 pkgname=nula-utillinux
 version=0.1.0
-revision=1
+revision=2
 build_style=cargo
 configure_args="--bin nula-utillinux"
+hostmakedepends="rust-src"
 short_desc="NulaOS: ferramentas do util-linux (getopt, findmnt, column, flock, chrt...) em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="GPL-2.0-or-later, GPL-2.0-only, BSD-4-Clause-UC, BSD-3-Clause, LGPL-2.1-or-later, MIT, Public Domain"
@@ -26,8 +29,12 @@ do_fetch() {
 	cp -a $r/pacote/FERRAMENTAS ${wrksrc}/
 }
 
-pre_build() {
-	export RUSTFLAGS="${RUSTFLAGS} -C target-feature=+crt-static"
+do_build() {
+	# perfil enxuto com opt 3: menos RAM que a std pronta (até -400 KB) e o mesmo tempo
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -C target-feature=+crt-static -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked --bin nula-utillinux -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

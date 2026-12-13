@@ -31,3 +31,25 @@ Exatidão (contra o C 3.10 do Ubuntu, a única versão em C que deu pra rodar aq
     Accessing non-read configuration byte", o Rust para no mesmo byte
   - 300 dumps -v comparados: 76 idênticos ao 3.10, o resto só difere em decodificações do 3.14
 Falta: comparar com o pciutils 3.14 de verdade no Void (testes/compara.sh).
+
+--- 13/12: perfil enxuto (../perfil/nula-enxuto.sh), revisão 0.1.0_2 ---
+Mesma VM, taskset -c 2, hyperfine -N 200 rodadas; RSS = ru_maxrss menor de 5. C = lspci 3.10 do
+Ubuntu (baixado de novo e rodado com LD_LIBRARY_PATH pra libpci; pci.ids 2024.03.31 via -i).
+"enx s" = std recompilada + immediate-abort + opt "s"; "enx 3" = igual com opt 3.
+Testes: compara.sh dá o mesmo nas três versões Rust (27 modos da máquina iguais ao C; os 20 DIFF
+são só dumps do 3.14 que o 3.10 não decodifica, como antes); saída do enxuto idêntica byte a byte
+à do atual. fuzz.sh 1000 dumps: 0 panes nas três, mesmos 77 iguais ao 3.10.
+
+  modo                C          atual      enx s      enx 3
+  lspci (pci.ids)     16,1 ms    12,8 ms    12,5 ms    12,3 ms
+  lspci -vvv          27,6 ms    24,8 ms    24,9 ms    24,5 ms
+  lspci -vv (ids.gz)  31,6 ms    27,6 ms    28,2 ms    27,4 ms   (400 rodadas)
+  lspci -n            9,6 ms     9,3 ms     9,0 ms     8,9 ms
+  RSS pci.ids         6296       5216       4500       4552 KB
+  RSS -vvv            6300       5260       4656       4744 KB
+  RSS -vv ids.gz      6308       5540       4912       4980 KB
+  RSS -n              4168       2436       1808       1864 KB
+  binário                        724 968    334 264    437 016 B
+
+Adotado: enx 3 (com "s" o modo pci.ids.gz ficava ~2% mais lento). Sem libgcc_s; o backtrace da
+std (gimli/addr2line) que pesava ~200 KB saiu junto com a std recompilada.

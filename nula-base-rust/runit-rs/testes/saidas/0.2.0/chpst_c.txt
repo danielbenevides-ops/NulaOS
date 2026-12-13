@@ -1,0 +1,80 @@
+## BIN/chpst -u nobody id
+uid=65534(nobody) gid=65534(nogroup) groups=65534(nogroup)
+rc=0
+## BIN/chpst -u nobody:nogroup id
+uid=65534(nobody) gid=65534(nogroup) groups=65534(nogroup)
+rc=0
+## BIN/chpst -u :65534:65534:100 id
+uid=65534(nobody) gid=65534(nogroup) groups=65534(nogroup),100(users)
+rc=0
+## BIN/chpst -u naoexiste id
+chpst: fatal: unknown user/group: naoexiste
+rc=111
+## BIN/chpst -U nobody sh -c echo UID=$UID GID=$GID
+UID=65534 GID=65534
+rc=0
+## BIN/chpst -e /tmp/tmp.TreGay3RWr/env sh -c echo "FOO=[$FOO] APAGA=[${APAGA-unset}] NUL=[$NUL] OCULTO=[${.oculto-}]" 2>/dev/null || echo "FOO=[$FOO] APAGA=[${APAGA-unset}]"; printf "%s" "$NUL" | od -c | head -1
+sh: 1: Bad substitution
+rc=2
+## BIN/chpst -b nomefalso sh -c echo $0
+nomefalso
+rc=0
+## BIN/chpst -n 7 sh -c cut -d" " -f19 /proc/$$/stat
+7
+rc=0
+## BIN/chpst -m 200000000 sh -c ulimit -v; ulimit -d; ulimit -s; ulimit -l
+195312
+195312
+195312
+8192
+rc=0
+## BIN/chpst -o 50 -p 77 -f 1000 -c 0 sh -c ulimit -n; ulimit -u; ulimit -f; ulimit -c
+50
+sh: 1: ulimit: Illegal option -u
+1
+0
+rc=0
+## BIN/chpst -P sh -c ps -o sid=,pgid= -p $$ | awk "{print (\$1==$$ && \$2==$$) ? \"lider\" : \"nao\"}"
+lider
+rc=0
+## BIN/chpst -0 sh -c cat /proc/self/fdinfo/0 >/dev/null 2>&1 && echo stdin-aberto || echo stdin-fechado
+stdin-fechado
+rc=0
+## BIN/chpst -/ / sh -c pwd
+/
+rc=0
+## BIN/chpst -v true
+rc=0
+## BIN/chpst -L /tmp/tmp.TreGay3RWr/trava echo pegou
+chpst: fatal: unable to lock: T/trava: temporary failure
+rc=111
+## BIN/chpst -l /tmp/tmp.TreGay3RWr/trava echo pegou-depois-de-esperar
+pegou-depois-de-esperar
+rc=0
+## BIN/envdir /tmp/tmp.TreGay3RWr/env sh -c echo "[$FOO]"
+[bar]
+rc=0
+## BIN/setuidgid nobody id -u
+65534
+rc=0
+## BIN/softlimit -o 33 sh -c ulimit -n
+33
+rc=0
+## BIN/pgrphack sh -c ps -o sid= -p $$ | tr -d " " | grep -qx $$ && echo lider
+lider
+rc=0
+## BIN/envuidgid nobody sh -c echo $UID:$GID
+65534:65534
+rc=0
+## BIN/chpst
+usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog
+
+rc=100
+## BIN/chpst -x true
+chpst: illegal option -- x
+usage: chpst [-vVP012] [-u user[:group]] [-U user[:group]] [-b argv0] [-e dir] [-/ root] [-n nice] [-l|-L lock] [-m n] [-d n] [-o n] [-p n] [-f n] [-c n] [-t n] prog
+
+rc=100
+## BIN/chpst naoexiste-prog
+chpst: fatal: unable to run: naoexiste-prog: file does not exist
+rc=111

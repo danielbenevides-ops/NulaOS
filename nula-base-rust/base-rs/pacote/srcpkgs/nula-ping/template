@@ -2,11 +2,13 @@
 #
 # Entra como alternativa do ping (igual ao iputils): xbps-alternatives -s nula-ping troca, -s iputils volta.
 # Perfil Nula (LTO fat, cgu=1, panic=abort, x86-64-v3) vem do patch do toolchain.
+# Perfil enxuto (revisão 2): std recompilada junto (-Zbuild-std), panic=immediate-abort, opt 3, sem libgcc_s.
 pkgname=nula-ping
 version=0.1.0
-revision=1
+revision=3
 build_style=cargo
 make_build_args="-p nula-ping"
+hostmakedepends="rust-src"
 short_desc="NulaOS: ping (compatível com iputils) em Rust"
 maintainer="DC·ДК <nula@localhost>"
 license="BSD-2-Clause"
@@ -24,6 +26,14 @@ do_fetch() {
 	[ -d "$r" ] || r=${FILESDIR}/../../../..
 	mkdir -p ${wrksrc}
 	cp -a $r/Cargo.toml $r/Cargo.lock $r/nula-which $r/nula-gzip $r/nula-ping $r/nula-acpid ${wrksrc}/
+}
+
+do_build() {
+	# perfil enxuto (13/12): opt 3; RSS 2464 -> 2240 KB (menos que o C), mesmo tempo no flood
+	unset CARGO_PROFILE_RELEASE_PANIC
+	export RUSTC_BOOTSTRAP=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+	export RUSTFLAGS="${RUSTFLAGS} -Zunstable-options -Cpanic=immediate-abort"
+	cargo build --release --locked -p nula-ping -Zbuild-std=std,panic_abort --target ${RUST_TARGET}
 }
 
 do_install() {

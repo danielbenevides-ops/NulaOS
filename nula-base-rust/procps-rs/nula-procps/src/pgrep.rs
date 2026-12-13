@@ -464,8 +464,9 @@ pub fn main(mut args: Vec<Vec<u8>>) -> i32 {
         Modo::Pgrep
     };
     unsafe { MODO = m };
-    // o pidwait abre o epoll antes de tudo
-    let epollfd = if m == Modo::Pidwait { unsafe { libc::epoll_create(1) } } else { -1 };
+    // o C abre o epoll antes de tudo nos três modos (só o pidwait usa). Fazemos igual: com o
+    // stdout fechado (`pgrep x >&-`) o epoll fica com o fd 1 e a escrita dá EINVAL, como no C.
+    let epollfd = unsafe { libc::epoll_create(1) };
 
     let mut opt_signal: i64 = libc::SIGTERM as i64;
     let mut shortopts: Vec<u8> = Vec::new();

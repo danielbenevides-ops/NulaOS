@@ -1,6 +1,12 @@
 //! nula-acpid: daemon de eventos ACPI (compatível com acpid 2.0.34) em Rust.
 //! Fontes de evento: arquivo (/proc/acpi/event ou -e), netlink genérico
 //! (família acpi_event) e camada de input (/dev/input/event*).
+// Saída sem panic: o C ignora erro de escrita (stdout/stderr cheio ou fechado); o print! da std
+// daria panic, que no perfil enxuto (panic=immediate-abort) vira SIGILL.
+
+macro_rules! println { ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stdout(), $($t)*); }} }
+
+macro_rules! eprintln { ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stderr(), $($t)*); }} }
 mod tabela;
 
 use regex_lite::Regex;
@@ -741,10 +747,10 @@ const OPTS: &[(char, &str, &str, bool)] = &[
 ];
 
 fn usage() -> ! {
-    println!("Usage: acpid [OPTIONS]");
+    eprintln!("Usage: acpid [OPTIONS]");
     for (c, l, h, _) in OPTS {
         let opt = format!("  -{}, --{}", c, l);
-        println!("{:<21}{}", opt, h);
+        eprintln!("{:<21}{}", opt, h);
     }
     std::process::exit(1);
 }
