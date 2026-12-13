@@ -3,9 +3,7 @@
 Trocar o base-system do Void por Rust, peça por peça.
 
 - `INVENTARIO.md`: cada pacote do base-system, se ainda é C, e o que existe em Rust.
-- `runit-rs/`: o **nula-runit**, nosso runit em Rust (runit, runit-init, runsvdir, runsv, sv,
-  chpst, svlogd, utmpset, runsvchdir + halt, pause, vlogger do void-runit). Testes, medições
-  e os .xbps.
+- `runit-rs/` (nula-runit, runit em Rust) **não entrou no main**: fica só no branch `nula-base-rust`.
 - `base-rs/`: **which, gzip, ping e acpid** escritos por nós em Rust, com testes contra o C,
   medições e .xbps.
 - `pci-rs/`: **lspci** em Rust (pciutils 3.14, com todas as capabilities), testes contra o C,

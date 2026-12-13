@@ -13,7 +13,7 @@ que preste; **dados** = não é código.
 | coreutils | 9.4 | 6944 | **Rust** | uutils 0.13 (overlay no PATH) | quase | cp/mv/rm ficam em C (ver nula-rust) |
 | xbps | 0.60.7 | n/d | **Rust** | os 16 xbps-* nossos | sim (E2E 35/35) | falta rodar no Void de verdade |
 | sudo | 1.9.17p2 | 3472 | **Rust** | sudo-rs | sim pro uso comum | sem plugins/LDAP |
-| runit | 2.3.1 | 510 | **Rust (novo)** | nula-runit (nosso) | sim nos testes | comparado com o 2.1.2 do Ubuntu; ver runit-rs/ |
+| runit | 2.3.1 | 510 | **Rust (novo)** | nula-runit (nosso) | sim nos testes | comparado com o 2.1.2 do Ubuntu; runit-rs/ fica só no branch nula-base-rust (fora do main) |
 | runit-void | 20250212 | (scripts) | **parcial (novo)** | halt, pause, vlogger no nula-runit | sim nos testes | seedrng (485 linhas, cripto) e os scripts de boot ficam |
 | (dep) bzip2/libbz2 | 1.0.8 | 79 | **opt-in** | libbzip2-rs (nula-bzip2-rs) | sim | 141 KB contra 79 KB |
 | (dep) zlib | 1.3 | n/d | **opt-in** | zlib-rs | sim | rever shlib-provides fora do caminho padrão |
@@ -65,4 +65,4 @@ que preste; **dados** = não é código.
 - O resto ou não tem substituto, ou é imaturo, ou é arriscado demais (senha, SSH, disco, boot).
 - Novos (base-rs/): which, gzip, ping, acpid. seedrng fica em C por enquanto (cripto).
 - Leva 9 (13/12): nula-procps 0.4.0 (+pkill, pidwait, pidof, pmap, w), nula-utillinux (16 ferramentas do util-linux) e nula-kmod (lsmod, modinfo, depmod, modprobe só consulta). Tudo opt-in.
-- Perfil enxuto (13/12, `perfil/nula-enxuto.sh`: std recompilada, panic=immediate-abort): adotado em todos os nossos (acpid, which, gzip, ping, dmesg, mountpoint, lspci, procps, util-linux, kmod e runit). Agora todos gastam menos RAM que o C, menos o sysctl (sem link) e o runit (9% acima do C, 21% abaixo da versão anterior). Também conserta saída com disco cheio ou cano fechado, que dava SIGILL.
+- Perfil enxuto (13/12, `perfil/nula-enxuto.sh`: std recompilada, panic=immediate-abort): adotado em todos os nossos (acpid, which, gzip, ping, dmesg, mountpoint, lspci, procps, util-linux, kmod e, no branch, o runit). Agora todos gastam menos RAM que o C, menos o sysctl (sem link) e o runit (9% acima do C, 21% abaixo da versão anterior). Também conserta saída com disco cheio ou cano fechado, que dava SIGILL.
