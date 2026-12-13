@@ -1,4 +1,4 @@
-# NulaOS: 900 melhorias, do Rust ao kernel
+# NulaOS: 1000 melhorias, do Rust ao kernel
 
 Lista de 11/12/2026. Os itens 1 a 100 são da passagem pro Rust customizado; do 101 em diante vale qualquer parte do Linux no NulaOS (kernel, disco, rede, áudio, gráficos, jogos, energia, desktop), sem repetir o que já está no nula-tune, no nula-gamer e no nula-defensivo. Cada item tem componente, ganho com número e fonte, esforço e risco. "Medido aqui" = máquina de nuvem (4 núcleos Xeon 2,1 GHz, sem GPU, rustc 1.97); no Ryzen 5 4600G os números mudam.
 
@@ -9756,6 +9756,1110 @@ No nginx usado em desenvolvimento ou só na rede de casa, pôr access_log off (o
 
 **Nota:** Sem log não dá pra ver quem acessou; manter ligado se o servidor ficar exposto.
 
+## 901 a 1000: eletrônica e embarcados, Wine e emuladores, terminal e navegador, rede de casa, shell e disco
+
+#### 901. F() nos textos do Serial.print no Arduino
+**Categoria:** memória · **Componente:** sketches Arduino AVR (Uno, Nano) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr todo texto fixo dos Serial.print e Serial.println dentro de F("..."), e as tabelas fixas com PROGMEM, pra eles ficarem só na flash e não serem copiados pra RAM na partida.
+
+**Ganho:** Sketch com 16 mensagens de menu e erro: variáveis globais caíram de 834 para 188 bytes de RAM (77% menos, de 40% para 9% dos 2 KB do Uno), com 24 bytes a mais de flash; tamanho do arduino-builder, determinístico.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra texto constante; texto montado em tempo de execução continua na RAM. No ESP32 a constante já fica na flash e o F() não muda nada.
+
+#### 902. Escrever direto no registrador no laço apertado, não com digitalWrite
+**Categoria:** desempenho · **Componente:** firmware Arduino AVR · **Esforço:** baixo · **Risco:** baixo
+
+Nos laços que mexem em pino muitas vezes (multiplexar display de 7 segmentos, gerar pulso, ler teclado matricial), usar PORTB, PORTD e PIND direto, ou digitalWriteFast, no lugar de digitalWrite e digitalRead.
+
+**Ganho:** 40 mil escritas em pino no simavr a 16 MHz: 158.408 us com digitalWrite contra 13.828 us com PORTB (11,5 vezes mais rápido), e o sketch ficou com 1.904 contra 2.228 bytes de flash.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O código fica preso ao chip (o pino 13 é o bit 5 do PORTB no Uno, mas não no Mega), então deixar o mapeamento num #define. Fora do laço apertado o digitalWrite basta.
+
+#### 903. Serial.print em partes no lugar de String no Arduino
+**Categoria:** memória · **Componente:** sketches Arduino AVR · **Esforço:** baixo · **Risco:** baixo
+
+Mandar a linha pela serial em vários Serial.print (com F() nos textos) no lugar de montar um String com +=, e usar char[] com snprintf quando precisar da linha inteira.
+
+**Ganho:** Sketch que manda 200 linhas de leitura: 2.274 contra 3.958 bytes de flash (42% menos) e 192 contra 218 bytes de RAM global; o tempo foi o mesmo (336.920 contra 336.516 us), porque quem segura é a serial.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Além da flash, o String usa o heap, que fragmenta no Uno com 2 KB e pode travar o sketch depois de horas ligado; no teste curto o heap voltou ao normal, então esse efeito não foi medido aqui.
+
+#### 904. Ponto fixo no lugar de float com printf no firmware
+**Categoria:** memória · **Componente:** firmware AVR e Cortex-M (avr-libc, newlib-nano) · **Esforço:** médio · **Risco:** baixo
+
+Fazer as contas de sensor em inteiro com escala (centésimos de grau, milivolts) e imprimir com %d.%02d, sem float e sem a biblioteca de printf com ponto flutuante.
+
+**Ganho:** Firmware de teste no ATmega328P: 2.958 contra 4.910 bytes de flash (40% menos). No Cortex-M0+ com newlib-nano: 5.676 contra 30.400 bytes com _printf_float (5,4 vezes menor). Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho é de flash, não de velocidade: formatar mil temperaturas levou 3,19 milhões de ciclos em ponto fixo contra 2,42 milhões com float, por causa das divisões de 32 bits. Trocar só printf_flt por dtostrf quase não muda (4.882 contra 4.910 bytes).
+
+#### 905. analogRead mais rápido com prescaler 16 quando 8 bits bastam
+**Categoria:** desempenho · **Componente:** firmware Arduino AVR (ADC) · **Esforço:** baixo · **Risco:** médio
+
+No setup, baixar o prescaler do ADC de 128 para 16 (ADCSRA = (ADCSRA & ~7) | 4) quando o projeto precisa de muitas leituras por segundo e não da precisão total de 10 bits.
+
+**Ganho:** Mil leituras no simavr a 16 MHz: 14.852 us com prescaler 16 contra 106.000 us com o padrão (7,1 vezes mais rápido, de cerca de 106 para 15 us por leitura).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O datasheet do ATmega328P pede clock do ADC entre 50 e 200 kHz pra precisão total; a 1 MHz se perde uns 2 bits. O simavr imita o tempo da conversão, não o ruído, então a perda de precisão não foi medida aqui. Prescaler 32 ou 64 é meio-termo.
+
+#### 906. Serial a 115200 baud, não 9600, no sketch que imprime muito
+**Categoria:** desempenho · **Componente:** firmware Arduino e monitor serial · **Esforço:** baixo · **Risco:** baixo
+
+Abrir a serial com Serial.begin(115200) (e o monitor na mesma velocidade) em vez dos 9600 dos exemplos, porque o Serial.print fica esperando o buffer de 64 bytes esvaziar.
+
+**Ganho:** 200 linhas de leitura no simavr a 16 MHz: 336.920 us a 115200 contra 4.116.620 us a 9600 (12,2 vezes menos tempo travado no print).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com fio longo ou conversor USB serial ruim, 115200 pode dar erro; 57600 já ganha 6 vezes. No ESP32 dá pra subir mais (921600).
+
+#### 907. newlib-nano no firmware de STM32 e RP2040
+**Categoria:** compilador · **Componente:** arm-none-eabi-gcc (STM32, RP2040, Cortex-M) · **Esforço:** baixo · **Risco:** baixo
+
+Ligar o firmware Cortex-M com --specs=nano.specs (newlib-nano) junto de -Os e gc-sections, e só acrescentar -u _printf_float se precisar mesmo imprimir float.
+
+**Ganho:** Firmware de teste com snprintf no Cortex-M0+: 5.676 contra 35.580 bytes de flash com a newlib cheia (6,3 vezes menor) e 596 contra 2.536 bytes de RAM estática. Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O SDK do RP2040 e o STM32CubeIDE já costumam ligar o nano; vale conferir nos projetos com Makefile próprio. O malloc do nano é mais simples, o que não pesa em firmware pequeno.
+
+#### 908. Pré-compilar os módulos MicroPython com mpy-cross
+**Categoria:** memória · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** baixo · **Risco:** baixo
+
+Mandar pra placa os módulos grandes já compilados em .mpy (mpy-cross da mesma versão do firmware), deixando em .py só o main.py pequeno.
+
+**Ganho:** Módulo de 35,3 KB: import em 338 us contra 5.835 us do .py (17 vezes) e precisou de 86 KB de heap contra 264 KB pra carregar (3,1 vezes menos); arquivo de 18,6 KB. Port unix, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RAM que o módulo ocupa depois de carregado é a mesma; o ganho é não compilar na placa, onde o pico de RAM do compilador dá MemoryError. O .mpy tem que bater com a versão do firmware. Na placa o tempo absoluto é bem maior que no PC.
+
+#### 909. @micropython.viper nos laços de bit e byte
+**Categoria:** desempenho · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** médio · **Risco:** baixo
+
+Marcar com @micropython.viper (ou @micropython.native, que muda menos o código) as funções de laço apertado como CRC, checksum, conversão de buffer e leitura de bits.
+
+**Ganho:** CRC8 de 4 KB no port unix: 166 us com viper contra 2.078 us em Python normal (12,5 vezes); com native 1.062 us (2 vezes). Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O viper usa tipos de máquina (estoura como em C) e pede ptr8 e int(); não aceita tudo do Python. Gera código maior na RAM, então usar só nas funções quentes.
+
+#### 910. Buffer pré-alocado no MicroPython, sem concatenar bytes
+**Categoria:** desempenho · **Componente:** MicroPython (ESP32, RP2040) · **Esforço:** baixo · **Risco:** baixo
+
+Montar quadros de comunicação e leituras de sensor num bytearray criado uma vez (e usar readinto e memoryview), em vez de concatenar bytes a cada volta.
+
+**Ganho:** Montar 3 mil quadros de 32 bytes: 4.995 us com bytearray pré-alocado contra 23.766 us concatenando (4,8 vezes); com heap de 16 KB, 4.236 contra 25.191 us (5,9 vezes). Port unix, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na placa, com pouco heap, a concatenação ainda dispara o coletor de lixo no meio do laço e causa pausas; o bytearray evita isso.
+
+#### 911. Taxa de amostragem certa no analisador lógico
+**Categoria:** ferramentas · **Componente:** sigrok-cli e PulseView com analisador fx2lafw · **Esforço:** baixo · **Risco:** baixo
+
+Capturar a umas 8 a 10 vezes a velocidade do sinal (1 MHz pra UART de 115200, 2 a 4 MHz pra I2C de 400 kHz), não no máximo de 24 MHz, e no sigrok-cli pedir só a anotação que interessa (-A uart=rx-data).
+
+**Ganho:** 24 mil bytes de UART a 115200: decodificar levou 1.450 ms a 1 MHz contra 1.911 ms a 24 MHz (24% menos), o arquivo .sr ficou com 38 contra 224 KB (5,9 vezes) e são 24 vezes menos amostras na memória. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra medir tempo de borda ou glitch, aí sim amostrar alto. Pedir só rx-data tirou mais 13% (1.342 contra 1.537 ms). Captura gerada por script, sem ruído; captura real comprime menos e a diferença de arquivo cresce.
+
+#### 912. Ondas em FST no lugar de VCD
+**Categoria:** armazenamento · **Componente:** Icarus Verilog (vvp) e GTKWave · **Esforço:** baixo · **Risco:** baixo
+
+Rodar a simulação com vvp -fst (ou converter com vcd2fst) e abrir o .fst no GTKWave.
+
+**Ganho:** 16 LFSRs por 200 mil ciclos: arquivo de 8,1 contra 79,0 MB (9,8 vezes menor), simulação 7% mais rápida (3.060 contra 3.274 ms) e o GTKWave abriu em 0,23 contra 1,07 s (4,7 vezes) com 108 contra 122 MB. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O escritor de FST do vvp usou 97 contra 12 MB de RAM durante a simulação. Alguns scripts de correção automática leem só VCD; nesse caso converter com fst2vcd na hora.
+
+#### 913. $dumpvars só do nível que interessa
+**Categoria:** desempenho · **Componente:** Icarus Verilog (testbench) · **Esforço:** baixo · **Risco:** baixo
+
+No testbench, chamar $dumpvars com profundidade e módulo (por exemplo $dumpvars(1, tb.dut)) em vez de $dumpvars(0, tb), e ligar o dump completo só quando for depurar.
+
+**Ganho:** 16 LFSRs por 200 mil ciclos: 2.018 contra 3.274 ms (38% menos) e onda de 14,4 contra 79,0 MB (5,5 vezes menor). Sem dump nenhum, 1.444 ms. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Se o erro estiver num submódulo, aumentar o nível só dele. Junta bem com o FST.
+
+#### 914. GHDL com backend LLVM pra simulação VHDL longa
+**Categoria:** desempenho · **Componente:** GHDL (VHDL) · **Esforço:** médio · **Risco:** baixo
+
+Instalar o GHDL com backend LLVM (ou GCC) e compilar com ghdl -a -O2 e ghdl -e -O2 pras simulações longas, deixando o mcode pra teste rápido.
+
+**Ganho:** Banco de 16 LFSRs por 500 mil ciclos: 2.232 ms com LLVM -O2 contra 4.943 ms com mcode (2,2 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compilar custa 123 ms e 65 MB contra 4 ms do mcode, então em simulação de poucos segundos o mcode empata. No Ubuntu o ghdl-llvm procurou libLLVM-18.so.18.1 com nome errado; conferir o pacote do Void antes de pôr na lista.
+
+#### 915. ngspice gravando o resultado em binário
+**Categoria:** desempenho · **Componente:** ngspice (modo batch) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts do ngspice, deixar set filetype=binary (o padrão) e não trocar pra ascii, e ler o .raw com um leitor binário (PyLTSpice, spicelib ou o próprio ngspice).
+
+**Ganho:** Escada RC de 200 estágios, 2 ms de transiente: 715 contra 1.449 ms com saída ASCII (2 vezes) e arquivo de 32,9 contra 94,7 MB (2,9 vezes menor). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** ASCII só pra abrir num editor de texto, e aí com .save de poucos nós.
+
+#### 916. .save só dos nós que vai olhar no ngspice
+**Categoria:** memória · **Componente:** ngspice (netlist) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr na netlist um .save com os nós e correntes que vão pro gráfico, em vez de deixar o ngspice guardar todos os vetores.
+
+**Ganho:** Escada RC de 200 estágios: RAM de 13,9 contra 107,8 MB (7,8 vezes menos), 462 contra 715 ms (35% menos) e arquivo de 0,49 contra 32,9 MB. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Nó que não está no .save não pode ser plotado depois sem rodar de novo. Em circuito pequeno o ganho some.
+
+#### 917. Não forçar passo máximo minúsculo no .tran
+**Categoria:** desempenho · **Componente:** ngspice (netlist) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o ngspice escolher o passo (só .tran tstep tstop) e pôr passo máximo só quando a forma de onda sair serrilhada, e mesmo assim na ordem de 1/100 do menor tempo de subida.
+
+**Ganho:** Escada RC de 200 estágios, 2 ms: 715 ms e 108 MB com passo livre contra 6.686 ms, 945 MB de RAM e 325 MB de arquivo com passo máximo de 0,01 us (9,4 vezes mais lento). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra PWM rápido ou chaveamento pode precisar de passo máximo; usar o maior que ainda dá curva certa e conferir com um passo menor uma vez.
+
+#### 918. Ler a serial em bloco no pyserial, nunca byte a byte nem com readline
+**Categoria:** desempenho · **Componente:** scripts Python com pyserial (plotter, logger) · **Esforço:** baixo · **Risco:** baixo
+
+Ler com ser.read(ser.in_waiting or 1) ou ser.read(4096) e separar as linhas com split(b"\n") no próprio script, em vez de ser.read(1) ou ser.readline() num laço.
+
+**Ganho:** 2 MB por uma porta serial virtual, CPU do leitor: 22 ms em bloco (12 ms com read(4096)) contra 8.890 ms byte a byte e 11.738 ms com readline, umas 400 vezes menos. Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O readline do pyserial lê um byte por vez por dentro. A 115200 baud o laço byte a byte gasta uns 5% de um núcleo; a 921600, perto de 40%, e começa a perder dado.
+
+#### 919. numpy.frombuffer pra decodificar quadros binários do sensor
+**Categoria:** desempenho · **Componente:** scripts Python de aquisição · **Esforço:** baixo · **Risco:** baixo
+
+Quando o microcontrolador manda quadros binários de tamanho fixo, juntar os bytes e decodificar tudo de uma vez com numpy.frombuffer e um dtype estruturado, em vez de struct.unpack quadro a quadro.
+
+**Ganho:** 200 mil quadros de 11 bytes: 0,1 ms com frombuffer contra 31,7 ms com unpack_from em laço (cerca de 300 vezes) e 12,5 ms com struct.iter_unpack. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa sincronizar no cabeçalho antes (achar o primeiro 0xA5) e o dtype tem que bater com a ordem de bytes do micro (little-endian no AVR, ESP32 e ARM).
+
+#### 920. oaconvolve pra filtro FIR com muitos coeficientes
+**Categoria:** desempenho · **Componente:** scripts Python de sinais (scipy.signal) · **Esforço:** baixo · **Risco:** baixo
+
+Pra aplicar FIR de mais de uns 150 coeficientes num sinal longo, usar scipy.signal.oaconvolve (ou fftconvolve) em vez de lfilter ou np.convolve.
+
+**Ganho:** FIR de 1.025 coeficientes em 2 milhões de amostras: 63 ms com oaconvolve contra 159 ms com lfilter (2,5 vezes) e 181 ms com np.convolve, erro máximo de 1,2e-15. Mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com 31 coeficientes o lfilter vence (33 contra 48 ms) e com 127 empata (45 contra 42 ms). IIR (Butterworth etc.) continua no lfilter ou sosfilt.
+
+#### 921. resample_poly no lugar de resample pra mudar taxa de amostragem
+**Categoria:** desempenho · **Componente:** scripts Python de sinais (scipy.signal) · **Esforço:** baixo · **Risco:** baixo
+
+Pra converter taxa de amostragem (48 kHz para 44,1 kHz, ou reduzir dado de sensor), usar scipy.signal.resample_poly(x, up, down) em vez de signal.resample, que faz pela FFT.
+
+**Ganho:** 1 milhão de amostras de 48 para 44,1 kHz: 13 contra 32 ms (2,5 vezes). Mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O resample pela FFT supõe sinal periódico e borra as pontas; o resample_poly já filtra o aliasing. Com tamanho de sinal primo o resample fica muito mais lento.
+
+#### 922. Gráfico ao vivo da serial com blit no matplotlib
+**Categoria:** desempenho · **Componente:** plotter serial em Python (matplotlib) · **Esforço:** médio · **Risco:** baixo
+
+No plotter da serial feito em matplotlib, usar FuncAnimation(..., blit=True) ou o par copy_from_bbox e blit, com eixos de escala fixa, em vez de redesenhar a figura inteira a cada leitura.
+
+**Ganho:** 4 canais de 500 pontos: 0,98 ms por quadro com blit contra 18,10 ms redesenhando tudo (18 vezes, de 55 para mais de 1.000 quadros por segundo). Mediana de 3 rodadas de 100 quadros.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido no backend Agg, sem janela; na tela o ganho é menor porque entra o compositor. Se a escala do eixo muda sozinha, tem que redesenhar o fundo de vez em quando.
+
+#### 923. wineserver -p nos scripts que chamam o wine várias vezes
+**Categoria:** jogos · **Componente:** Wine (wineserver) · **Esforço:** baixo · **Risco:** baixo
+
+Em scripts que chamam o wine várias vezes seguidas (configurar prefixo, winetricks, instaladores, launcher do Nula), iniciar antes um wineserver -p no prefixo e encerrar no fim com wineserver -k.
+
+**Ganho:** Comando curto (wine cmd /c exit): 171 ms com wineserver -p contra 1.883 ms com o servidor frio (11 vezes) e contra 258 ms quando o servidor padrão ainda está nos 3 s de folga; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o servidor de pé ficam vivos services.exe, explorer.exe, winedevice e outros, uns 150 MB de RSS somados aqui; por isso fechar com wineserver -k ao acabar. Pra só abrir um jogo, não muda nada.
+
+#### 924. Prefixo novo copiado de um modelo pronto, sem wineboot
+**Categoria:** jogos · **Componente:** Wine (prefixo) · **Esforço:** baixo · **Risco:** baixo
+
+Manter um prefixo modelo recém-criado e já configurado (DLLs, registro, fontes) e criar o de cada jogo com cp -a modelo destino, que no Btrfs vira reflink, em vez de deixar o Wine rodar wineboot -i do zero.
+
+**Ganho:** Prefixo de 690 MB: cópia em 226 ms contra 9.571 ms do wineboot -i com cache quente (42 vezes) e 25 s na primeira vez; mediana de 5 e de 3. O prefixo copiado abriu o cmd normalmente.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Depois de atualizar o Wine, o modelo também precisa de wineboot -u. Aqui a cópia foi em ext4 e saiu da cache; no Btrfs o reflink ainda evita os 690 MB a mais de disco. O modelo guardado em tar.zst ocupou 200 MB e voltou em 1.099 ms.
+
+#### 925. Registro do prefixo configurado com um .reg só
+**Categoria:** jogos · **Componente:** Wine (regedit) · **Esforço:** baixo · **Risco:** baixo
+
+Pra aplicar vários ajustes de registro num prefixo (renderer, versão do Windows, chaves do jogo), juntar tudo num arquivo .reg e rodar wine regedit /S arquivo.reg uma vez, em vez de uma chamada wine reg add por valor.
+
+**Ganho:** 20 valores: 1.691 ms com um regedit /S partindo do servidor frio (264 ms com wineserver -p) contra 6.900 ms com 20 chamadas wine reg add (4,1 vezes; 26 vezes com o servidor persistente); mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O .reg precisa do cabeçalho REGEDIT4 ou Windows Registry Editor Version 5.00 e das chaves completas. Conferir depois com wine reg query.
+
+#### 926. Um prefixo por grupo de jogos parecidos, não um por jogo
+**Categoria:** armazenamento · **Componente:** Wine (Lutris, Heroic, scripts) · **Esforço:** baixo · **Risco:** médio
+
+Fora da Steam, colocar no mesmo prefixo jogos que pedem a mesma configuração (por exemplo, jogos DX9 antigos sem .NET, ou os jogos de um mesmo launcher) e criar prefixo próprio só pra jogo que precisa de DLL, .NET ou registro diferente.
+
+**Ganho:** Cada prefixo novo do Wine 9 de 64 bits ocupou 690 MB e 843 arquivos; com ele aberto, os processos de sistema do Wine somaram uns 150 MB de RSS. Dez jogos em dez prefixos dão cerca de 6,9 GB, contra 690 MB num prefixo só.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Um prefixo quebrado por um instalador afeta o grupo todo; fazer snapshot do Btrfs antes de instalar coisa nova. Launcher e jogo no mesmo prefixo também evitam dois conjuntos de processos do Wine abertos. A Steam não deixa juntar prefixos; ali vale o item da deduplicação.
+
+#### 927. Deduplicar os prefixos do Proton com bees ou duperemove
+**Categoria:** armazenamento · **Componente:** Btrfs (bees ou duperemove) · **Esforço:** médio · **Risco:** baixo
+
+Rodar duperemove -dr de vez em quando (ou deixar o bees ligado) em steamapps/compatdata e nas pastas de prefixos do Lutris e do Heroic, pra que os arquivos iguais dos prefixos dividam os mesmos blocos no Btrfs.
+
+**Ganho:** Dois prefixos criados separadamente: 719 de 721 MB idênticos byte a byte (99,6%); deduplicados, cada prefixo a mais custaria uns 2 MB em vez de cerca de 690 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A deduplicação em si não foi medida aqui (máquina em ext4); o número é o potencial. O duperemove gasta CPU e disco enquanto roda, então agendar com o PC parado. Prefixos do Proton têm a parte de 32 bits e são maiores que estes. Diferente do item de copiar com cp: aqui os prefixos já nasceram separados.
+
+#### 928. Prefixos atualizados em lote logo depois de atualizar o Wine
+**Categoria:** jogos · **Componente:** Wine (wineboot -u) + hook do xbps · **Esforço:** médio · **Risco:** baixo
+
+Num hook do xbps (ou no nula-gamer), quando o pacote wine mudar, rodar wineboot -u em cada prefixo em segundo plano e com nice, pra essa atualização não acontecer na hora de abrir o jogo.
+
+**Ganho:** Primeira abertura com o prefixo desatualizado: 6.777 ms contra 2.938 ms com ele em dia (3,8 s a mais por prefixo, 2,3 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois números incluem os 3 s em que o wineserver fica vivo depois do comando. Vale pro Wine do sistema (Lutris, Heroic, scripts); o Proton da Steam cuida do próprio prefixo. Rodar um prefixo por vez pra não pesar o disco.
+
+#### 929. Só uma ou duas versões do Wine e do Proton instaladas
+**Categoria:** armazenamento · **Componente:** runners do Wine e Proton · **Esforço:** baixo · **Risco:** baixo
+
+Nos gerenciadores (Lutris, Heroic, protonup-rs), manter o Wine do sistema e um Proton-GE em uso e apagar as versões antigas que nenhum jogo usa mais.
+
+**Ganho:** O Wine 9 só de 64 bits ocupa 650 MB instalado aqui (639 MB de bibliotecas mais 11 MB de dados); cada versão esquecida custa isso, e versões diferentes não se deduplicam porque os arquivos mudam.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com a parte de 32 bits o tamanho cresce (não medido). Antes de apagar, conferir quais jogos apontam pra versão no gerenciador.
+
+#### 930. Jogos de CD e DVD em CHD (chdman)
+**Categoria:** armazenamento · **Componente:** chdman (mame-tools) · **Esforço:** baixo · **Risco:** baixo
+
+Converter as imagens de jogos de CD (PS1, Saturn, Sega CD, PC Engine CD, Dreamcast) com chdman createcd e as de DVD (PS2, PSP) com chdman createdvd; DuckStation, PCSX2, Flycast e os núcleos do RetroArch leem o .chd direto.
+
+**Ganho:** CD sintético de 345 MB: 144 MB em CHD contra 148 MB em zip -9 e 345 MB solto (58% menos), jogando sem extrair; faixa de áudio sintética de 52,9 MB: 28,0 MB em CHD (FLAC) contra 47,6 MB em zip -9 e 42,1 MB em 7z; DVD sintético de 232 MB: 82,2 MB com createdvd contra 87,2 MB com createcd.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O 7z -mx9 compactou mais o CD (115 MB), mas emulador não lê 7z direto. As imagens foram montadas aqui com DLLs, dado aleatório, texto e zeros; jogo real com muito vídeo FMV comprime menos. DVD de PS2 vai sempre com createdvd.
+
+#### 931. CHD com zstd pra carregar mais rápido
+**Categoria:** jogos · **Componente:** chdman 0.255 ou mais novo · **Esforço:** baixo · **Risco:** médio
+
+Ao criar os CHD, usar chdman createcd -c cdzs,cdfl pros CDs e chdman createdvd -c zstd pros DVDs, trocando o LZMA padrão por zstd, que descompacta bem mais rápido.
+
+**Ganho:** Extrair o CD de 345 MB: 1,9 s contra 5,2 s do CHD padrão (2,8 vezes) com arquivo 2,6% maior (147,9 contra 144,2 MB); DVD de 232 MB: 1,17 s contra 3,6 s (3,1 vezes) com 84,3 contra 82,2 MB; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O emulador precisa de libchdr com zstd (versões recentes de DuckStation, PCSX2 e dos núcleos do RetroArch); testar um jogo antes de converter a coleção. A diferença aparece no carregamento e nas leituras do disco, não no FPS. Criar com zstd também foi mais rápido no DVD (11 contra 17 s).
+
+#### 932. Versões parecidas de um jogo num 7z sólido pra guardar
+**Categoria:** armazenamento · **Componente:** 7-Zip · **Esforço:** baixo · **Risco:** baixo
+
+Pra arquivar ROMs com várias versões (regiões, revisões, traduções, hacks) ou pacotes de dados parecidos, juntar as variantes de cada jogo num 7z -mx9 sólido, em vez de um zip por arquivo.
+
+**Ganho:** freedoom1.wad e freedoom2.wad (57,6 MB com muito conteúdo em comum): 10,7 MB no 7z sólido contra 21,2 MB em dois zip -9 (49% menos), 14,9 MB em dois 7z separados e 12,6 MB em tar.zst -19 --long.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** É pra guardar. Tirar uma variante do 7z sólido levou 0,64 s contra 0,19 s do unzip, e o RetroArch abre 7z mais devagar; pra jogar, deixar as ROMs soltas ou em zip.
+
+#### 933. DOSBox com cycles fixo ou auto, nunca max
+**Categoria:** energia · **Componente:** DOSBox (dosbox.conf) · **Esforço:** baixo · **Risco:** baixo
+
+No dosbox.conf de cada jogo, usar cycles=auto ou cycles=fixed N com o valor que o jogo precisa, e não cycles=max; pra jogo de modo protegido que pede max, pôr um teto, como cycles=max limit 50000.
+
+**Ganho:** DOSBox 0.74 parado no prompt por 10 s: 1,57 s de CPU com cycles=auto e 1,63 s com fixed 3000 contra 8,21 s com max (82% de um núcleo, 5 vezes mais); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Jogo de 486 ou Pentium precisa de mais ciclos; o certo é achar o fixed que ele pede, não deixar no max. dosbox-staging e DOSBox-X têm opções parecidas.
+
+#### 934. DOSBox com core=dynamic nos jogos que pedem muitos ciclos
+**Categoria:** desempenho · **Componente:** DOSBox (dosbox.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Nos jogos configurados com muitos ciclos (dezenas de milhares), usar core=dynamic, o recompilador, em vez de core=normal, o interpretador.
+
+**Ganho:** Com cycles=fixed 50000, no prompt por 10 s: 2,08 s de CPU com core=dynamic contra 3,96 s com core=normal (47% menos); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O padrão core=auto já troca pra dynamic no modo protegido; o ganho é pra quem fixou core=normal ou pra jogo de modo real com muitos ciclos. Alguns jogos que modificam o próprio código pedem normal. O dynamic usou uns 18 MB a mais de RAM.
+
+#### 935. Escala e filtros de imagem na GPU, não por software nos emuladores
+**Categoria:** energia · **Componente:** DOSBox e RetroArch · **Esforço:** baixo · **Risco:** baixo
+
+No DOSBox, usar scaler=none com saída OpenGL (ou o glshader do dosbox-staging) e no RetroArch usar shader em vez de video_filter, deixando o aumento e o efeito por conta da GPU.
+
+**Ganho:** DOSBox com programa de teste que redesenha a tela 320x200 a cada quadro: 2,03 s de CPU em 10 s com scaler=none contra 5,57 s com normal3x e 6,55 s com hq3x (3,2 vezes); RetroArch em tempo real por 15 s: snes9x 3,79 s sem filtro contra 4,92 s com o filtro 2xBR (30% a mais) e gambatte 1,73 contra 2,36 s com Dot_Matrix_3x; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido num Xvfb sem GPU com saída por superfície, então parte da diferença é copiar uma janela maior. Na RX 580 um shader equivalente quase não pesa na CPU. Combina com o item de escala inteira.
+
+#### 936. SNES no snes9x, bsnes só quando o jogo pede
+**Categoria:** energia · **Componente:** RetroArch (núcleo de SNES) · **Esforço:** baixo · **Risco:** baixo
+
+Usar o núcleo snes9x (ou o bsnes-mercury performance) como padrão do SNES no RetroArch e deixar o bsnes accuracy só pros poucos jogos que dão problema, com override por jogo.
+
+**Ganho:** Em tempo real por 15 s: snes9x com 3,94 s de CPU (26% de um núcleo) e 163 MB contra 11,83 s (79%) e 237 MB do bsnes-mercury accuracy, 3 vezes menos CPU; sem limite de quadros, 3.000 quadros em 3,9 s contra 26,2 s (6,6 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** ROM de teste mínima feita aqui (laço com vídeo ligado); jogo real com chip extra pesa mais. O 4600G roda qualquer um a 60 quadros, então o ganho é energia, calor e folga pra run-ahead. O bsnes-mercury performance ficou perto do snes9x (4,30 s).
+
+#### 937. Stockfish compilado com ARCH=x86-64-avx2
+**Categoria:** jogos · **Componente:** Stockfish · **Esforço:** baixo · **Risco:** baixo
+
+Compilar o Stockfish com make profile-build ARCH=x86-64-avx2 (ou mudar o ARCH no template do pacote), em vez de usar o binário genérico x86-64.
+
+**Ganho:** bench 16 1 13: 1.551.199 nós por segundo contra 1.206.889 do pacote do Ubuntu, compilado pra x86-64 genérico (29% mais rápido); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O 4600G (Zen 2) tem AVX2, mas executa pdep e pext devagar, então usar x86-64-avx2 e não x86-64-bmi2. Pra quem só joga contra a engine o ganho em força é pequeno; vale pra análise.
+
+#### 938. Stockfish com Threads igual aos núcleos livres
+**Categoria:** jogos · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Na GUI de xadrez (Cute Chess, En Croissant, Arena, Nibbler), subir a opção Threads do Stockfish pro número de núcleos livres, porque o padrão UCI é 1 thread, e deixar o THP em madvise pra ele usar páginas grandes na tabela.
+
+**Ganho:** bench 64 MB, profundidade 16: 7.376.624 nós por segundo com 4 threads contra 1.779.263 com 1 (4,1 vezes) e 3.816.769 com 2; com Hash de 1 GB, THP em madvise deu cerca de 7,2 milhões contra 6,4 milhões em never (12%); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No 4600G (6 núcleos e 12 threads) começar com 6; as threads de SMT rendem pouco. Mais threads também quer dizer mais CPU e calor enquanto a engine pensa.
+
+#### 939. Ponder desligado quando joga contra o Stockfish
+**Categoria:** energia · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Quando for você jogando contra a engine, desligar a opção Ponder na GUI; com ela ligada a engine continua calculando enquanto você pensa no lance.
+
+**Ganho:** Stockfish com 4 threads: 37,9 s de CPU nos 10 s de espera pelo lance do jogador com ponder contra 0,0 s sem ponder; mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ponder deixa a engine um pouco mais forte no mesmo tempo de relógio, o que não faz falta em treino casual. Em partida de engine contra engine a escolha é outra.
+
+#### 940. MultiPV 1 na análise do dia a dia
+**Categoria:** jogos · **Componente:** Stockfish na GUI de xadrez · **Esforço:** baixo · **Risco:** baixo
+
+Deixar MultiPV em 1 quando só quer o melhor lance e subir pra 3 ou mais só quando quiser comparar alternativas numa posição.
+
+**Ganho:** Posição de meio-jogo, 4 threads, até profundidade 22: 1.262 ms com MultiPV 1 contra 1.949 ms com 3 (1,5 vezes) e 3.548 ms com 5 (2,8 vezes); mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com MultiPV maior a engine gasta o tempo dividido entre as linhas; na mesma janela de tempo, chega menos fundo na principal. Busca com várias threads varia um pouco de uma rodada pra outra.
+
+#### 941. Histórico do bash compartilhado sem reler o arquivo a cada prompt
+**Categoria:** desempenho · **Componente:** bash (PROMPT_COMMAND) · **Esforço:** baixo · **Risco:** baixo
+
+No bashrc padrão do Nula, usar só 'shopt -s histappend' e PROMPT_COMMAND='history -a', sem o truque 'history -a; history -c; history -r' que apaga e relê o arquivo inteiro a cada prompt; quem quiser puxar o histórico dos outros terminais roda 'history -n' na hora.
+
+**Ganho:** Com 10 mil linhas no histórico, 200 prompts levaram 344,3 ms com o truque de reler (1,7 ms por prompt) contra 8,2 ms só com history -a; com 50 mil linhas foram 1.628 ms (8,1 ms por prompt) contra 15,2 ms, mais de 100 vezes; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo cresce com o tamanho do arquivo, então combina com o item do histórico em poucos milhares de linhas. Quem precisa de histórico igual em todos os terminais na hora pode usar o atuin, que já está na lista.
+
+#### 942. Prompt do git sem estado sujo e sem não rastreados nos repositórios grandes
+**Categoria:** desempenho · **Componente:** prompt do bash (__git_ps1) e do zsh (vcs_info) · **Esforço:** baixo · **Risco:** baixo
+
+No prompt padrão do Nula mostrar só o ramo do git; deixar GIT_PS1_SHOWDIRTYSTATE e GIT_PS1_SHOWUNTRACKEDFILES desligados no bash e check-for-changes desligado no vcs_info do zsh, ou desligar por repositório grande com 'git config bash.showDirtyState false' e 'bash.showUntrackedFiles false'.
+
+**Ganho:** Num repositório de 30 mil arquivos: __git_ps1 com estado sujo, não rastreados, stash e upstream gastou 51,9 ms por prompt contra 28,4 ms só com estado sujo e 5,6 ms só com o ramo (9,3 vezes menos); no zsh o vcs_info com check-for-changes gastou 72,3 ms por prompt contra 8,4 ms só com o ramo; 20 prompts, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Em repositório pequeno a diferença some. Quem gosta do asterisco de modificado pode manter ligado e desligar só nos repositórios grandes pelo git config. Restringir o vcs_info a 'enable git' ganhou só 1 ms por prompt.
+
+#### 943. Prompt com os escapes do próprio shell, sem $(comando)
+**Categoria:** desempenho · **Componente:** bash e zsh (PS1/PROMPT) · **Esforço:** baixo · **Risco:** baixo
+
+Escrever o prompt com os escapes do shell (\A, \u, \h, \W no bash; %T, %n, %m, %1~ no zsh) e ler o ramo do git do arquivo .git/HEAD numa função, no lugar de $(date), $(whoami), $(hostname), $(basename $PWD) e 'git branch | grep | cut' a cada prompt.
+
+**Ganho:** Num repositório pequeno, expandir o prompt 100 vezes levou 966,0 ms com as substituições de comando (9,7 ms por prompt) contra 75,6 ms com escapes e a função (0,76 ms por prompt), 12,8 vezes menos; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Cada $(...) cria um processo, e um pipeline cria vários. Ler .git/HEAD não acha o ramo em worktrees nem em submódulos; aí vale o __git_ps1 só com o ramo, do item anterior.
+
+#### 944. Completions e init das ferramentas guardados em arquivo, sem eval no bashrc
+**Categoria:** desempenho · **Componente:** bashrc e zshrc padrão (pip, npm, uv, gh, zoxide, direnv) · **Esforço:** baixo · **Risco:** baixo
+
+Gerar uma vez a saída de 'pip completion', 'npm completion', 'uv generate-shell-completion', 'gh completion', 'zoxide init' e 'direnv hook' em arquivos (as completions em ~/.local/share/bash-completion/completions, que o bash-completion carrega só quando pede) e regenerar só quando a ferramenta atualizar, no lugar de eval "$(ferramenta ...)" no bashrc.
+
+**Ganho:** Abrir o bash interativo com os seis eval levou 489,4 ms e 58,4 MB de pico contra 27,6 ms lendo as mesmas saídas de arquivo (17,7 vezes menos) e 4,3 ms com rc vazio; sozinhos, pip completion custou 253,8 ms, npm 84,8 ms e uv 38,1 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O arquivo fica velho quando a ferramenta muda de versão; um gatilho do xbps ou um 'make' nos dotfiles resolve. zoxide e direnv sozinhos custam 3 a 5 ms, o grosso vem das ferramentas em Python e Node.
+
+#### 945. macchina no lugar do neofetch ao abrir o terminal
+**Categoria:** desempenho · **Componente:** resumo do sistema no início do shell · **Esforço:** baixo · **Risco:** baixo
+
+Se o usuário quer o resumo do sistema toda vez que abre o terminal, sugerir o macchina (Rust) no lugar do neofetch (script bash parado desde 2020); melhor ainda, rodar só quando pedir.
+
+**Ganho:** neofetch levou 268,0 ms e 32,9 MB contra 29,4 ms e 15,5 MB do macchina 6.4, 9,1 vezes mais rápido; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O fastfetch (C) deve ficar perto do macchina, mas não estava no apt desta máquina pra medir. O mesmo vale pra 'fortune | cowsay' no bashrc: tudo que roda a cada terminal novo soma na abertura.
+
+#### 946. fish: funções em arquivo ou abbr no lugar de alias no config.fish
+**Categoria:** desempenho · **Componente:** fish (config.fish) · **Esforço:** baixo · **Risco:** baixo
+
+Nos dotfiles padrão do fish, trocar as linhas 'alias x=...' do config.fish por abreviações (abbr -a) ou por funções em ~/.config/fish/functions/, que o fish só carrega quando usa.
+
+**Ganho:** Com 60 atalhos, abrir o fish 3.7 levou 34,0 ms com alias contra 9,4 ms com funções em arquivo e 8,1 ms com abbr, 3,6 a 4,2 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No fish o alias vira uma função definida na hora, a cada shell novo. Medido no fish 3.7; o fish 4 da lista também roda o config.fish a cada abertura, então a ideia vale do mesmo jeito.
+
+#### 947. fish: fish_add_path uma vez só, como variável universal
+**Categoria:** desempenho · **Componente:** fish (config.fish) · **Esforço:** baixo · **Risco:** baixo
+
+Rodar 'fish_add_path -U pasta' uma vez no terminal (ou no instalador dos dotfiles) e tirar as chamadas de fish_add_path do config.fish.
+
+**Ganho:** Com 8 pastas no PATH, abrir o fish 3.7 levou 21,6 ms com fish_add_path no config.fish contra 8,6 ms com as pastas gravadas uma vez como universais (2,5 vezes menos); config vazio deu 9,3 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A variável universal fica em ~/.config/fish/fish_variables; pra tirar uma pasta depois é preciso mexer nela (set -e fish_user_paths[n]).
+
+#### 948. Sem command-not-found em Python no shell
+**Categoria:** desempenho · **Componente:** bash e zsh (command_not_found_handle) · **Esforço:** baixo · **Risco:** baixo
+
+Não ligar no Nula um command-not-found que roda Python a cada comando digitado errado; pra achar o pacote de um comando, usar xlocate (xtools) só quando precisar.
+
+**Ganho:** Um comando digitado errado levou 67,0 ms e 21,1 MB com o command-not-found do Ubuntu (Python + banco SQLite) contra 2,5 ms sem o handler, 27 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Também conta em script com comando faltando dentro de laço. O do Ubuntu nem rodou com o Python 3.13 padrão desta máquina (falta apt_pkg) e foi medido com o 3.12, o que mostra como esse tipo de gancho quebra fácil.
+
+#### 949. Python da .venv direto, sem poetry run nem pipenv run
+**Categoria:** desempenho · **Componente:** projetos Python com Poetry ou Pipenv · **Esforço:** baixo · **Risco:** baixo
+
+Nos atalhos, scripts e tarefas do editor, chamar .venv/bin/python (ou ativar a venv uma vez no terminal) no lugar de 'poetry run' e 'pipenv run' a cada execução.
+
+**Ganho:** Rodar um script de uma linha levou 395,5 ms e 67,1 MB com poetry run, 318,1 ms com pipenv run, 43,7 ms com uv run e 13,2 ms chamando .venv/bin/python direto, 30 vezes menos que o poetry; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O poetry run e o pipenv run carregam o programa todo (e resolvem o projeto) só pra achar o Python. Com 'poetry config virtualenvs.in-project true' a .venv fica na pasta do projeto e o caminho é sempre o mesmo.
+
+#### 950. yq em Go no lugar do yq em Python
+**Categoria:** ferramentas · **Componente:** yq (YAML no terminal e em script) · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar e sugerir o yq em Go (mikefarah) no lugar do yq do PyPI, que é um invólucro em Python em volta do jq.
+
+**Ganho:** Ler um campo de um YAML pequeno levou 6,5 ms contra 64,2 ms (9,9 vezes menos) e num YAML de 190 KB com 2 mil serviços 40,6 ms contra 149,5 ms (3,7 vezes); mediana de 7 e de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os dois aceitam quase a mesma sintaxe de consulta, mas não toda: o do PyPI usa a linguagem do jq inteira e o em Go tem a dele, parecida. Conferir os scripts que já usam yq antes de trocar.
+
+#### 951. ls -U sem cor nas pastas com dezenas de milhares de arquivos
+**Categoria:** desempenho · **Componente:** coreutils ls · **Esforço:** baixo · **Risco:** baixo
+
+Pra listar pasta enorme (cache, fotos, saída de simulação), usar 'ls -U --color=never' (ou 'command ls -U'), que não ordena e não precisa olhar o tipo de cada arquivo pra pintar.
+
+**Ganho:** Numa pasta com 100 mil arquivos, ls com cores do dircolors levou 325,2 ms e 26,5 MB contra 76,4 ms sem cor e 41,1 ms e 12,2 MB com -U sem cor, 7,9 vezes menos; ls -l deu 349,4 ms; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Nas pastas do dia a dia, com centenas de arquivos, a diferença não aparece; vale como atalho (por exemplo 'alias lsu="ls -U --color=never"'), não como padrão.
+
+#### 952. fzf alimentado pelo fd, respeitando o .gitignore
+**Categoria:** ferramentas · **Componente:** fzf (FZF_DEFAULT_COMMAND e FZF_CTRL_T_COMMAND) · **Esforço:** baixo · **Risco:** baixo
+
+Na configuração padrão do fzf no Nula, pôr FZF_DEFAULT_COMMAND='fd --type f' e FZF_CTRL_T_COMMAND igual, pra a busca de arquivos pular o que o .gitignore manda ignorar.
+
+**Ganho:** Num projeto com 2 mil arquivos de código e 60 mil numa pasta de build ignorada, listar e filtrar levou 80,2 ms com find (62 mil candidatos) contra 24,0 ms com fd (2 mil candidatos), 3,3 vezes menos; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O fzf 0.48 ou mais novo já tem varredura própria que pula .git e node_modules, mas não lê o .gitignore, então target/, build/ e .venv continuam entrando. Medido com o fzf 0.44 desta máquina. O fd já está no Nula pelo item de busca paralela.
+
+#### 953. entr pra recompilar ao salvar, não laço com sleep
+**Categoria:** energia · **Componente:** entr (ou inotifywait) · **Esforço:** baixo · **Risco:** baixo
+
+Pra recompilar ou rodar testes ao salvar, usar 'ls src/*.c | entr -p make' no lugar de 'while true; do make; sleep 1; done'.
+
+**Ganho:** Num projeto C com 300 arquivos já compilado, 30 s de laço com make e sleep 1 gastaram 0,36 s de CPU (0,29 user e 0,07 sys) contra 0,00 s do entr parado esperando mudança.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O laço também acorda o processador toda hora e o custo cresce com o projeto; o entr usa inotify e só age quando um arquivo muda. Pra Rust o bacon da lista já faz isso.
+
+#### 954. pay-respects no lugar do thefuck
+**Categoria:** ferramentas · **Componente:** corretor de comando errado no shell · **Esforço:** baixo · **Risco:** baixo
+
+Se o usuário quer o corretor de comando digitado errado, empacotar o pay-respects (Rust) no lugar do thefuck.
+
+**Ganho:** Gerar o alias no bashrc levou 2,5 ms com o pay-respects 0.9 contra 114,9 ms do thefuck, que ainda por cima falhou no Python 3.13 (usa o módulo imp, removido no 3.12); mediana de 7 e de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O thefuck está parado e quebrado em Python novo; o pay-respects aceita as mesmas regras básicas e tem modo de sugestão por IA opcional, que deve ficar desligado.
+
+#### 955. Hook de .env em shell puro no lugar do direnv quando só carrega variáveis
+**Categoria:** desempenho · **Componente:** bash e zsh (direnv) · **Esforço:** baixo · **Risco:** médio
+
+Quem usa o direnv só pra carregar um .env por pasta pode trocar por uma função pequena no PROMPT_COMMAND (ou chpwd no zsh) que lê o .env quando muda de pasta.
+
+**Ganho:** Em 100 prompts numa pasta com .envrc, o hook do direnv 2.32 levou 392,4 ms (3,9 ms por prompt, um processo novo a cada prompt) contra 4,4 ms da função própria; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O direnv faz mais: descarrega as variáveis ao sair, pede 'direnv allow' antes de rodar arquivo novo (segurança) e tem layout python e nix. A função não descarrega e lê o .env sem perguntar, então só em pastas suas.
+
+#### 956. less como MANPAGER, não o Neovim
+**Categoria:** desempenho · **Componente:** man (MANPAGER) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o MANPAGER padrão no less e usar o Neovim só pra quem pedir.
+
+**Ganho:** Abrir a página de manual do bash levou 34,2 ms com less contra 196,0 ms com MANPAGER='nvim +Man!', 5,7 vezes menos; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com plugins no Neovim a diferença cresce. Quem gosta de navegar nos links do manual dentro do editor perde isso.
+
+#### 957. handlr no lugar do xdg-open
+**Categoria:** ferramentas · **Componente:** abrir arquivos e links pelo tipo · **Esforço:** baixo · **Risco:** baixo
+
+Empacotar o handlr (handlr-regex, Rust) e fazer o xdg-open do Nula chamar ele, já que no niri não há ambiente desktop pro xdg-open escolher o caminho rápido.
+
+**Ganho:** Abrir um PDF pelo tipo, com um aplicativo falso pra medir só a escolha, levou 44,2 ms com o xdg-open contra 10,0 ms com o handlr, 4,4 vezes menos; só consultar o padrão de PDF foi 18,0 contra 6,6 ms; mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Navegador, terminal e gerenciador de arquivos chamam o xdg-open a cada link e download. O handlr lê o mesmo mimeapps.list, então a configuração não muda.
+
+#### 958. Log grande no less, não no editor
+**Categoria:** memória · **Componente:** less contra vim, nvim e nano · **Esforço:** baixo · **Risco:** baixo
+
+Pra olhar log ou CSV grande, abrir no less (ou em 'less +F' pra acompanhar), e deixar o editor só pra quando for editar.
+
+**Ganho:** Um log de 76 MB apareceu em 4,6 ms com 9,7 MB no less contra 196,1 ms e 97,2 MB no vim, 178,8 ms e 96,9 MB no nvim e 396,9 ms e 186,9 MB no nano; mediana de 5 e de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O editor carrega o arquivo inteiro na memória; o less lê só o pedaço da tela. Com arquivo de GB a diferença vira travamento.
+
+#### 959. htop ou btop no lugar do glances
+**Categoria:** memória · **Componente:** monitor de processos no terminal · **Esforço:** baixo · **Risco:** baixo
+
+Sugerir o htop ou o btop como monitor no terminal e não instalar o glances por padrão.
+
+**Ganho:** Em 30 s abertos, o glances 3.4 gastou 0,60 a 0,69 s de CPU e 39 MB contra 0,14 s e 8,7 MB do htop e 0,05 s e 8,8 MB do btop (12 vezes menos CPU que o glances); 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O glances é Python e lê muita coisa por ciclo; vale quando precisa do modo servidor web dele. No Python 3.13 desta máquina ele nem abriu (falta ujson) e foi medido com o 3.12.
+
+#### 960. Cache do navegador em memória ou no tmpfs
+**Categoria:** armazenamento · **Componente:** Chromium, Brave e apps QtWebEngine (--disk-cache-dir) · **Esforço:** baixo · **Risco:** baixo
+
+Pôr o cache HTTP do Chromium e do Brave no /tmp em tmpfs com --disk-cache-dir=/tmp/chromium-cache-$USER (no arquivo de flags do Nula), e no Firefox browser.cache.disk.parent_directory no /tmp ou browser.cache.disk.enable=false.
+
+**Ganho:** Carregando 10 abas em 10 sites locais com perfil limpo, o processo principal escreveu 16,5 MB com cache em disco contra 0,4 MB com cache em memória (41 vezes menos escrita), com PSS igual dentro do ruído (1.313 a 1.338 MB) e carga sem piora; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Perde o cache no desligar, então a primeira visita do dia baixa tudo de novo; com internet lenta pode não compensar. O resto do perfil (histórico, cookies) escreveu só 0,4 MB, por isso mover o perfil inteiro pra RAM não ganha muito além disso. Firefox não pôde ser medido aqui.
+
+#### 961. JavaScript só nos sites que precisam
+**Categoria:** memória · **Componente:** navegador (NoScript ou uBlock Origin em modo médio) · **Esforço:** médio · **Risco:** médio
+
+Sugerir no guia do Nula bloquear JavaScript por padrão nos sites de leitura (NoScript, ou a opção de bloquear scripts do uBlock Origin) e liberar por site quando precisar.
+
+**Ganho:** 10 abas em 10 sites com JavaScript desligado ocuparam 1.010 a 1.073 MB de PSS contra 1.313 a 1.328 MB com JS (22% menos) e carregaram em 1.091 a 1.391 ms contra 2.442 a 4.517 ms; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Uma das três páginas de teste é pesada em JS de propósito; em sites de texto a economia é menor e em web apps nem dá pra desligar. Dá trabalho liberar site a site no começo.
+
+#### 962. Fontes baixadas pelos sites bloqueadas no navegador
+**Categoria:** memória · **Componente:** navegador (uBlock Origin 'no remote fonts' ou browser.display.use_document_fonts=0) · **Esforço:** baixo · **Risco:** médio
+
+Sugerir bloquear as fontes da web (opção do uBlock Origin ou, no Firefox, browser.display.use_document_fonts=0) e usar as fontes do sistema.
+
+**Ganho:** 10 abas de texto com 4 fontes da web ocuparam 589 a 635 MB de PSS e carregaram em 693 a 777 ms contra 503 a 505 MB e 426 a 514 ms com a fonte do sistema (15% menos memória, uns 9 MB por aba); 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sites que usam fonte de ícones (Material Icons, Font Awesome) mostram quadradinhos no lugar dos ícones; libera por site quando precisar. Sem rede aqui, a economia de download não foi medida.
+
+#### 963. Apostila em PDF no mupdf, não numa aba do navegador
+**Categoria:** memória · **Componente:** leitor de PDF padrão (mupdf, zathura) · **Esforço:** baixo · **Risco:** baixo
+
+Deixar o mupdf (ou o zathura) como leitor padrão de PDF no mimeapps.list do Nula, pra apostila baixada abrir fora do navegador.
+
+**Ganho:** Uma apostila de 80 páginas somou uns 62 MB e 2 processos como aba do Chromium (383 a 427 MB contra 294 a 322 MB da mesma janela vazia) contra 11,9 MB no mupdf e 52 a 74 MB no zathura com poppler; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com o navegador fechado a diferença é bem maior, já que só o motor Chromium vazio ocupou uns 320 MB. O leitor do navegador lida melhor com formulário PDF.
+
+#### 964. Documentação offline no w3m, não numa aba
+**Categoria:** memória · **Componente:** w3m para HTML local (cppreference, docs do Python) · **Esforço:** baixo · **Risco:** baixo
+
+Instalar o w3m no Nula e sugerir ler documentação offline em HTML (cppreference, docs do Python, páginas do projeto) no terminal.
+
+**Ganho:** Uma página HTML de 636 KB abriu em 31,9 ms com 10,9 MB no w3m contra uma janela Chromium (QtWebEngine) de 381 a 394 MB, dos quais uns 67 MB eram só a página; mediana de 5 e 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O w3m não roda JavaScript e mostra tabelas e imagens de forma simples; pra documentação com busca em JS (ou o Zeal, que também é Chromium) o ganho some.
+
+#### 965. App web como aba do navegador aberto, não como app Electron à parte
+**Categoria:** memória · **Componente:** web apps (WhatsApp Web, Notion, Discord no navegador) · **Esforço:** baixo · **Risco:** baixo
+
+Sugerir abrir os apps web do dia a dia como aba ou app instalado (PWA) do navegador que já está aberto, no lugar de um app Electron separado que traz outro Chromium inteiro.
+
+**Ganho:** Um segundo motor Chromium (QtWebEngine) só com about:blank ocupou 294 a 322 MB de PSS, enquanto a mesma página como aba numa instância aberta somou 62 a 67 MB, uns 5 vezes menos; 3 rodadas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Medido com o QtWebEngine no papel do Electron, que é o mesmo motor. Some a vantagem se o navegador nem fica aberto. App nativo ou Tauri da lista continua melhor que os dois.
+
+#### 966. dhcpcd com noarp e nodelay no PC de cabo
+**Categoria:** sistema · **Componente:** dhcpcd (dhcpcd.conf) · **Esforço:** baixo · **Risco:** baixo
+
+No dhcpcd.conf do PC de mesa ligado no cabo, acrescentar as linhas noarp e nodelay, pra ele não esperar a sondagem ARP do endereço oferecido nem o atraso aleatório antes do primeiro pedido.
+
+**Ganho:** Do zero até ter IPv4, contra um dnsmasq em outro namespace: 5.956 ms com o padrão contra 40 ms com noarp e nodelay, mediana de 7; com o lease anterior guardado, 6.436 ms no padrão contra 1.384 ms só com noarp, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O noarp tira a checagem de IP duplicado, então um aparelho com IP fixo mal posto dentro da faixa do roteador passa sem aviso. Com o serviço em segundo plano o boot não espera o dhcpcd, mas a rede fica pronta uns 6 s antes, o que ajuda quem monta compartilhamento ou acerta a hora logo no início.
+
+#### 967. udhcpc do BusyBox no lugar do dhcpcd no PC só com cabo e IPv4
+**Categoria:** memória · **Componente:** cliente DHCP · **Esforço:** médio · **Risco:** médio
+
+No PC que só usa cabo e não precisa de IPv6, trocar o serviço do dhcpcd pelo udhcpc do BusyBox com um script curto que aplica endereço, rota padrão e DNS.
+
+**Ganho:** Parado depois de pegar o endereço: 0,6 MB de PSS (2,2 MB de RSS) num processo contra 2,9 MB de PSS (15,0 MB de RSS) nos cinco processos do dhcpcd com privsep, cerca de 80% menos; e 126 ms do zero até ter IPv4, mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Não faz SLAAC nem DHCPv6 e não tem os hooks prontos do dhcpcd: o script precisa escrever resolv.conf e rota. O ganho absoluto é de uns 2 MB, então só vale numa instalação enxuta; no Wi-Fi o DHCP do próprio iwd já dispensa os dois.
+
+#### 968. resolv.conf com timeout:1 attempts:2
+**Categoria:** sistema · **Componente:** resolvedor da glibc (resolv.conf) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o resolv.conf tiver mais de um DNS (o do roteador e um de reserva), pôr options timeout:1 attempts:2, no Void pelo resolvconf.conf com resolv_conf_options, pra que um servidor fora do ar não segure cada consulta por vários segundos.
+
+**Ganho:** Com o primeiro DNS mudo e o segundo respondendo, getent hosts levou 15.083 ms com o padrão contra 3.072 ms com timeout:1 attempts:2 (4,9 vezes menos) e 2.049 ms somando rotate, mediana de 3; com só o servidor vivo a consulta levou 68 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Enquanto o primeiro DNS responde, nada muda. O rotate espalha as consultas entre os servidores, o que só é bom se todos forem equivalentes. Programas com resolvedor próprio (Firefox com DNS por HTTPS, binários em Go) não leem essas opções.
+
+#### 969. initcwnd e initrwnd maiores na rota da rede de casa
+**Categoria:** desempenho · **Componente:** rota da LAN (ip route) · **Esforço:** baixo · **Risco:** baixo
+
+Na rota da rede local (a que o dhcpcd cria pra 192.168.x.0/24), acrescentar initcwnd 40 initrwnd 40 com ip route change, por exemplo num hook do dhcpcd, pra que respostas pequenas entre os aparelhos de casa saiam em menos idas e voltas.
+
+**Ganho:** Enlace emulado de 100 Mbit/s e 20 ms de RTT, download por HTTP com conexão nova: 64 KB em 74,0 contra 105,3 ms (30% menos), 256 KB em 109,7 contra 147,8 ms e 1 MB em 176,7 contra 213,6 ms, mediana de 9.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só na rota da rede de casa, nunca na rota padrão da internet. Ganha quem lê muitos arquivos pequenos de outro PC, do celular ou do ESP32 por HTTP; em arquivo grande a diferença fica nos primeiros milissegundos. Com o lado de lá sendo celular ou ESP32, só o initrwnd do PC vale pro que ele recebe.
+
+#### 970. quickack na rota da LAN quando o PC é servidor de aparelhos com Nagle
+**Categoria:** desempenho · **Componente:** rota da LAN (ip route) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o PC é o servidor (painel, coletor de dados, servidor de jogo da bancada) e quem conecta é um aparelho que deixa o Nagle ligado, pôr quickack 1 na rota da rede local do PC com ip route change.
+
+**Ganho:** Cliente com Nagle fazendo escreve, escreve, lê contra servidor em outro namespace: 43,99 ms por pedido com a rota padrão contra 0,033 ms com quickack 1 na rota do servidor, mediana de 200 pedidos, 3 rodadas iguais.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O PC passa a mandar um ACK por segmento na rede local, o que não pesa no cabo nem no Wi-Fi de casa. Só na rota da LAN. Se der pra mexer no programa do aparelho, desligar o Nagle lá (item do TCP_NODELAY) resolve na origem; a pilha lwIP do ESP32 costuma vir com Nagle ligado.
+
+#### 971. tcp_mtu_probing=1 contra buraco negro de MTU
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** baixo
+
+Pôr net.ipv4.tcp_mtu_probing=1 no sysctl, pra que o TCP ache sozinho um tamanho de pacote menor quando o caminho descarta pacote grande sem avisar (PPPoE da fibra, VPN, roteador que bloqueia ICMP).
+
+**Ganho:** Enlace emulado que descarta calado pacote maior que 1.400 bytes: enviar 10 MB não terminou em 60 s com o padrão 0 nas 3 rodadas, contra 4.058 ms com tcp_mtu_probing=1, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com caminho saudável nada muda, porque a sondagem só entra depois de perdas seguidas. O certo é o roteador fazer o ajuste de MSS; isso é a rede de segurança do PC, que ajuda no envio (backup, upload). Pro download quem precisa da opção é o servidor do outro lado.
+
+#### 972. tcp_syn_retries=3 pra não travar 2 minutos em servidor que não responde
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** médio
+
+Baixar net.ipv4.tcp_syn_retries de 6 pra 3, pra que um programa tentando conectar em algo que não responde (internet caída com o Wi-Fi ligado, VPN fora, aparelho atrás de outro roteador) desista em segundos e não em mais de 2 minutos.
+
+**Ganho:** Conexão a um endereço cujo SYN some no caminho: o Python desistiu em 134,8 s com o padrão contra 19,4 s com 3, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Na própria rede local o ARP já falha em cerca de 3 s, então isso vale pra destino roteado. Em link muito ruim (celular como modem com sinal fraco) a conexão pode desistir cedo demais; nesse caso 4 é um meio-termo. Programas com timeout próprio não mudam.
+
+#### 973. tcp_retries2=8 pra largar conexão com aparelho que sumiu
+**Categoria:** sistema · **Componente:** sysctl de TCP · **Esforço:** baixo · **Risco:** médio
+
+Baixar net.ipv4.tcp_retries2 de 15 pra 8, pra que conexão aberta com aparelho que sumiu (PC desligado no meio da cópia, ESP32 que reiniciou, celular que saiu da Wi-Fi) dê erro em menos de 2 minutos em vez de ficar pendurada.
+
+**Ganho:** Conexão com envio pendente pra um par que passou a descartar tudo: erro em 107,5 s com 8 contra 938,8 s (mais de 15 minutos) com o padrão 15, 8,7 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A RFC 1122 pede pelo menos 100 s, e 8 fica logo acima disso. Só conta quando há dado esperando confirmação; conexão parada sem dado só cai por keepalive. Em Wi-Fi que some por um minuto e volta, a conexão que antes sobrevivia agora cai.
+
+#### 974. rmem_max e rmem_default em 4 MB pro streaming de jogo por UDP
+**Categoria:** jogos · **Componente:** sysctl de rede (UDP) · **Esforço:** baixo · **Risco:** baixo
+
+No PC que recebe streaming por UDP na rede de casa (Moonlight, Steam Link, câmera IP), subir net.core.rmem_max e net.core.rmem_default pra 4194304.
+
+**Ganho:** UDP a 900 Mbit/s com pacotes de 1.400 bytes entre namespaces: perda mediana de 0,19% com o buffer padrão contra 0% com buffer de 4 MB nas 5 rodadas de 5 s (cerca de 400 mil pacotes cada).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O rmem_max só vale pro programa que pede buffer grande; o rmem_default vale pra todo socket e só ocupa RAM quando há fila. Na taxa comum de streaming (20 a 150 Mbit/s) a perda é menor, mas aparece nas rajadas de cada quadro. Não testei o Moonlight em si.
+
+#### 975. Pasta com milhares de arquivos pela rede: rsync ou tar, não Samba
+**Categoria:** desempenho · **Componente:** cópia entre PCs · **Esforço:** baixo · **Risco:** baixo
+
+Pra copiar pasta com milhares de arquivos pequenos entre PCs pela Wi-Fi (projeto, fotos, saves), usar rsync (por rsync:// ou SSH) ou tar num fluxo só em vez de arrastar pelo compartilhamento Samba.
+
+**Ganho:** 2.008 arquivos (16 MB) num enlace emulado de 100 Mbit/s e cerca de 7 ms de RTT: rsync daemon em 1.587 ms e tar por socat em 1.796 ms, contra 57.639 ms do smbclient mget (cerca de 36 vezes mais lento) e 59.006 ms do smbclient em modo tar, mediana de 3; pelo veth sem atraso o mesmo mget levou 689 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O custo do Samba é a ida e volta por arquivo. O Explorer do Windows e o cifs do kernel juntam alguns pedidos, então a diferença real tende a ser menor que no smbclient, mas continua crescendo com o número de arquivos. Em arquivo grande único não houve diferença (359 Mbit/s no Samba contra 353 no rsync e 365 no HTTP a 400 Mbit/s).
+
+#### 976. case sensitive = yes no Samba em pasta com dezenas de milhares de arquivos
+**Categoria:** desempenho · **Componente:** Samba (smb.conf) · **Esforço:** baixo · **Risco:** médio
+
+No compartilhamento Samba com pasta enorme (fotos, dataset, saves de emulador), pôr case sensitive = yes, preserve case = yes e short preserve case = yes só nesse compartilhamento.
+
+**Ganho:** Criar 300 arquivos novos numa pasta com 30.000 pelo smbclient: 170 ms contra 2.352 ms do padrão, 13,8 vezes mais rápido, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Com isso Foto.jpg e foto.jpg viram arquivos diferentes, e programa do Windows que mude a caixa do nome pode não achar o arquivo; usar em pasta acessada por Linux, celular ou programa que mantém o nome. Pôr também store dos attributes = no somou só 4%.
+
+#### 977. rsync -P pra arquivo grande pela Wi-Fi que cai
+**Categoria:** ferramentas · **Componente:** rsync · **Esforço:** baixo · **Risco:** baixo
+
+Pra mandar arquivo grande pela Wi-Fi (vídeo pro outro PC, imagem de jogo, backup do celular pelo Termux), usar rsync -P (--partial --progress), que guarda o pedaço já recebido se a conexão cair.
+
+**Ganho:** 256 MB num enlace emulado de 100 Mbit/s cortado aos 10 s: terminar depois levou 12.871 ms com --partial contra 22.821 ms sem (44% menos), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem --partial o rsync apaga o arquivo incompleto e recomeça do zero. O pedaço fica no destino com o nome final até terminar; --partial-dir separa. Pra download por HTTP o equivalente é curl -C - ou wget -c.
+
+#### 978. lftp mirror -P 8 pra baixar pasta de servidor HTTP
+**Categoria:** ferramentas · **Componente:** lftp · **Esforço:** baixo · **Risco:** baixo
+
+Pra baixar uma pasta inteira de um servidor HTTP simples (app de servidor de arquivos no celular, python -m http.server, miniserve), usar lftp -c 'mirror -P 8 URL destino' em vez de wget -r.
+
+**Ganho:** 2.008 arquivos (16 MB) por um enlace emulado de 100 Mbit/s e cerca de 7 ms de RTT: 9.216 ms com lftp mirror -P 8 contra 29.583 ms do wget -r, 3,2 vezes mais rápido, mediana de 3; com -P 1 o lftp levou 57.787 ms, então o ganho vem do paralelismo.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Precisa de servidor que liste a pasta em HTML. Se o servidor oferecer a pasta inteira num arquivo só (tar ou zip), isso é ainda mais rápido. Pra um arquivo grande único não ajuda.
+
+#### 979. zip -0 pra mandar fotos e vídeos num arquivo só
+**Categoria:** ferramentas · **Componente:** zip / 7z · **Esforço:** baixo · **Risco:** baixo
+
+Pra juntar fotos e vídeos num arquivo só antes de mandar pro celular ou outro PC, usar zip -0 -r (ou 7z a -tzip -mx=0), porque JPG, MP4 e HEIC já vêm comprimidos.
+
+**Ganho:** 64 arquivos incompressíveis de 3 MB (192 MB): 547 ms com zip -0 contra 4.592 ms com o zip padrão, 8,4 vezes mais rápido, e 212 ms com 7z -mx=0; o tamanho ficou igual (201.337.250 contra 201.367.970 bytes), mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra texto, código e documento a compressão compensa. Os dados do teste foram aleatórios, que se comportam como foto e vídeo já comprimidos.
+
+#### 980. Limite de banda no envio grande pela Wi-Fi quando não há BBR
+**Categoria:** desempenho · **Componente:** rsync e envios longos · **Esforço:** baixo · **Risco:** baixo
+
+Num envio grande que roda pela Wi-Fi enquanto alguém joga ou faz chamada (backup, cópia pro outro PC), limitar a banda a uns 80% do enlace, por exemplo com rsync --bwlimit, quando o PC não estiver usando BBR.
+
+**Ganho:** Com fila de 300 ms no roteador emulado (100 Mbit/s, 7 ms de RTT ocioso), o RTT medido por UDP a cada 50 ms ficou em 228,1 ms com envio cubic sem limite contra 13,2 ms limitado a 80 Mbit/s, mediana de 3 rodadas de 8 s; com BBR sem limite ficou em 16,3 ms.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O envio fica uns 20% mais lento. Com o BBR do item próprio o PC já não enche a fila, então isso serve pra quem fica no cubic ou pra programa que manda com outro controle. Não resolve a fila do download, que é do roteador.
+
+#### 981. TCP_NODELAY nos scripts que conversam com ESP32 e Arduino
+**Categoria:** desempenho · **Componente:** scripts Python e C com socket · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que falam com ESP32, Arduino com Ethernet ou outro serviço por socket TCP no esquema pedido e resposta, ligar TCP_NODELAY no socket ou mandar cada pedido num send só.
+
+**Ganho:** Pedido em dois send (cabeçalho de 4 bytes e corpo de 100) seguido de leitura, no loopback: 44,0 ms por pedido com Nagle contra 0,04 ms com TCP_NODELAY, 23 contra 22.239 pedidos por segundo, mediana de 200 pedidos, repetido 2 vezes.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O atraso vem do Nagle somado ao ACK atrasado do outro lado. Em envio contínuo de dado grande não muda nada. Juntar cabeçalho e corpo num send resolve sem a opção.
+
+#### 982. Telemetria do ESP32 por UDP, não um POST HTTP por leitura
+**Categoria:** desempenho · **Componente:** projetos ESP32 (rede) · **Esforço:** baixo · **Risco:** baixo
+
+Pra mandar leitura de sensor do ESP32 pro PC várias vezes por segundo, usar UDP (ou MQTT com conexão aberta) em vez de abrir um POST HTTP novo a cada leitura.
+
+**Ganho:** 300 leituras por um enlace emulado de 7 ms de RTT: 4.069 ms com um POST novo por leitura (74 por segundo) contra 30 ms em UDP, cerca de 135 vezes mais rápido, com as 300 chegando, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** UDP não reenvia: em Wi-Fi ruim alguma leitura se perde, o que pra telemetria contínua costuma não importar; se cada leitura conta, MQTT com QoS 1. O lado que mandou aqui foi Python no PC fazendo o papel do ESP32.
+
+#### 983. Nome dos aparelhos de casa no /etc/hosts nos scripts, não .local
+**Categoria:** desempenho · **Componente:** resolução de nomes (nss-mdns) · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts e programas que falam com ESP32, impressora ou outro PC de casa o tempo todo, usar IP fixo com nome no /etc/hosts (ou no DNS do roteador) em vez de nome.local pelo avahi.
+
+**Ganho:** Com avahi e nss-mdns: getent de um nome .local que existe levou 28,7 ms contra 15,3 ms pelo /etc/hosts (n=7), e de um .local desligado 5.035 ms até falhar (n=3), medianas.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Os 15 ms de base são o custo de abrir o getent nesta máquina. O ganho maior é com o aparelho desligado: o script falha na hora em vez de esperar 5 s a cada tentativa. O mDNS cru, sem nss, respondeu em 0,15 ms; quem atrasa é o caminho pelo avahi.
+
+#### 984. dnsmasq com no-ping quando o PC dá IP pra ESP32 e celular
+**Categoria:** sistema · **Componente:** dnsmasq (servidor DHCP) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o PC ou um Raspberry é o servidor DHCP da bancada (hotspot pro ESP32, rede do console, celular), pôr no-ping no dnsmasq.conf.
+
+**Ganho:** Aparelho novo pedindo IP: 3.089 ms com o dnsmasq padrão, que faz ping no endereço antes de oferecer, contra 92 ms com --no-ping, 33 vezes mais rápido, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem o ping, um aparelho com IP fixo dentro da faixa pode ganhar endereço repetido; manter os IPs fixos fora da faixa do DHCP. Testei também dhcp-authoritative e não deu diferença (116 contra 109 ms) com esse cliente.
+
+#### 985. Bloqueio de anúncio da casa no dnsmasq, não no unbound
+**Categoria:** memória · **Componente:** DNS da rede de casa · **Esforço:** baixo · **Risco:** baixo
+
+Se for bloquear anúncio e rastreador no DNS da casa toda (no PC ou num Raspberry), carregar a lista no dnsmasq em linhas address=/dominio/, não no unbound com local-zone.
+
+**Ganho:** 200 mil domínios: dnsmasq com 15,4 MB de PSS e respondendo 130 ms depois de ligar, contra 90,1 MB e 372 ms do unbound (5,8 vezes menos RAM); com a mesma lista em addn-hosts o dnsmasq ficou em 20,2 MB e 294 ms, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A lista foi sintética, com nomes aleatórios do tamanho de uma lista real. Não medi a vazão de consultas nem o RPZ do unbound, que pode ser mais leve que local-zone.
+
+#### 986. wsdd2 no lugar do wsdd pro Windows achar o Samba
+**Categoria:** memória · **Componente:** descoberta WS-Discovery · **Esforço:** médio · **Risco:** baixo
+
+Se precisar que o Windows ache o Samba do PC na aba Rede, usar o wsdd2 (em C) no lugar do wsdd em Python.
+
+**Ganho:** Parado anunciando na rede: 0,3 MB de PSS (2,2 MB de RSS) contra 22,0 MB de PSS (30,3 MB de RSS) do wsdd, cerca de 70 vezes menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O wsdd2 pode não estar no repositório do Void e teria que ser empacotado. Só medi a memória, não a descoberta pelo Windows. Quem acessa pelo endereço IP não precisa de nenhum dos dois.
+
+#### 987. ModemManager fora do PC sem modem
+**Categoria:** memória · **Componente:** ModemManager · **Esforço:** baixo · **Risco:** baixo
+
+Não instalar o ModemManager, ou deixar o serviço desligado, no PC sem modem 3G/4G, mesmo usando NetworkManager; ligar só se usar modem USB.
+
+**Ganho:** Parado com D-Bus próprio: 9,5 MB de PSS contra 1,9 MB do D-Bus sozinho, ou seja cerca de 7,6 MB de PSS só do ModemManager, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ModemManager também costuma sondar portas seriais novas, o que pode atrapalhar upload pro Arduino e ESP32. A ancoragem USB do celular aparece como placa de rede comum e não precisa dele.
+
+#### 988. ConnMan no lugar do NetworkManager no notebook
+**Categoria:** memória · **Componente:** gerenciador de rede · **Esforço:** médio · **Risco:** médio
+
+No notebook que precisa de gerenciador com troca de redes Wi-Fi, considerar o ConnMan (com iwd) no lugar do NetworkManager.
+
+**Ganho:** Parado, descontando o D-Bus: cerca de 2,8 MB de PSS do connmand contra 13,0 MB do NetworkManager, 4,6 vezes menos, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Sem Wi-Fi real e sem udev, nenhum dos dois configurou a placa virtual, então o tempo de subir não foi medido. O NetworkManager tem mais integração (VPN, hotspot, applets dos desktops). No PC de mesa no cabo o item do dhcpcd sozinho continua mais leve.
+
+#### 989. tcpdump ou dumpcap pra capturar, Wireshark só pra abrir o arquivo
+**Categoria:** ferramentas · **Componente:** captura de rede · **Esforço:** baixo · **Risco:** baixo
+
+Pra capturar tráfego (depurar ESP32, jogo ou celular), gravar com tcpdump -w ou dumpcap -w e abrir o arquivo depois no Wireshark, em vez de deixar o tshark capturando ao vivo.
+
+**Ganho:** 20 s de captura com 50 Mbit/s de UDP: pico de 12,6 MB de RSS no tcpdump e no dumpcap contra 145,0 MB no tshark -w e 151,9 MB no tshark mostrando na tela, cerca de 11 vezes, e CPU de 0,02 s contra 1,04 s, mediana de 3.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O tshark carrega os dissectores e guarda estado dos pacotes, então cresce com a duração. Pra olhar poucos pacotes ao vivo tanto faz.
+
+#### 990. Conta com vírgula no script numa chamada só de awk, não bc por linha
+**Categoria:** ferramentas · **Componente:** awk contra bc · **Esforço:** baixo · **Risco:** baixo
+
+Quando um script precisa fazer conta de ponto flutuante em muitos valores (leituras de sensor, notas, medidas), passar o arquivo inteiro pro awk numa chamada só em vez de abrir um bc pra cada linha.
+
+**Ganho:** 2.000 valores, uma conta em cada: 3.093 ms com bc por linha contra 4,5 ms com uma chamada de awk (cerca de 690 vezes), mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O bc continua bom pra conta solta no terminal (item 598); o custo aqui é abrir um processo por linha.
+
+#### 991. mapfile pra carregar arquivo num array do bash
+**Categoria:** ferramentas · **Componente:** bash · **Esforço:** baixo · **Risco:** baixo
+
+Nos scripts que precisam das linhas de um arquivo num array, usar mapfile -t (ou readarray) em vez de um laço while read com L+=.
+
+**Ganho:** Arquivo de 2 milhões de linhas: 189 ms com mapfile contra 6.184 ms com while read (33 vezes), com a mesma RAM, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra processar linha por linha sem guardar, o awk continua melhor (item 470).
+
+#### 992. sed e awk saindo cedo com q e exit quando já acharam
+**Categoria:** ferramentas · **Componente:** sed, awk · **Esforço:** baixo · **Risco:** baixo
+
+Quando o script só quer uma linha (a décima, o primeiro casamento), mandar o sed parar com {p;q} e o awk com exit, em vez de deixar ler o arquivo até o fim.
+
+**Ganho:** Arquivo de 2 milhões de linhas: linha 10 em 3,0 ms com sed -n '10{p;q}' contra 43 ms sem o q (14 vezes); casamento perto do começo em 2,9 ms com exit no awk contra 146 ms sem (50 vezes), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** O ganho cresce com o tamanho do arquivo e some se o que se procura está no fim.
+
+#### 993. tail -n 1 pra pegar a última linha de log grande
+**Categoria:** ferramentas · **Componente:** coreutils tail · **Esforço:** baixo · **Risco:** baixo
+
+Pra ler a última linha (ou as últimas) de um log ou CSV grande, usar tail, que pula pro fim do arquivo, em vez de sed -n '$p' ou awk 'END{print}', que leem tudo.
+
+**Ganho:** Arquivo de 2 milhões de linhas: 2,5 ms com tail -n 1 contra 51 ms com sed (20 vezes) e 105 ms com awk END (42 vezes), mediana de 7.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Só vale pra arquivo comum; lendo de um pipe o tail também precisa ler tudo.
+
+#### 994. ls -U em pasta com muitos arquivos
+**Categoria:** ferramentas · **Componente:** coreutils ls · **Esforço:** baixo · **Risco:** baixo
+
+Em scripts e na hora de olhar pastas enormes (cache, capturas, frames exportados), usar ls -U (sem ordenar) quando a ordem não importa.
+
+**Ganho:** Pasta com 100 mil arquivos: 25,6 ms e 12 MB com ls -U contra 64,5 ms e 26 MB com o ls padrão (2,5 vezes, metade da RAM); com -l, 250 contra 320 ms, mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Pra script, melhor ainda é find -maxdepth 1 ou um glob do shell; o -U ajuda quem já usa ls.
+
+#### 995. fallocate ou truncate pra criar arquivo grande, não dd com zeros
+**Categoria:** armazenamento · **Componente:** util-linux fallocate, coreutils truncate · **Esforço:** baixo · **Risco:** baixo
+
+Pra criar imagem de disco de VM, arquivo de swap ou arquivo de teste, usar fallocate -l (espaço reservado) ou truncate -s (arquivo esparso) em vez de dd if=/dev/zero.
+
+**Ganho:** Arquivo de 512 MB: 339 ms com dd e 512 MB escritos no SSD contra 7,2 ms com fallocate (47 vezes, nada escrito) e 5,0 ms com truncate, que ocupa 0 KB até ser usado, mediana de 3 a 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** No Btrfs, swapfile precisa de NOCOW e não pode ser esparso: use btrfs filesystem mkswapfile. Medido em ext4.
+
+### Ganhos pequenos (996 em diante)
+
+#### 996. Firmware AVR feito à mão com -flto, -mcall-prologues e --relax
+**Categoria:** compilador · **Componente:** Makefile de projeto AVR em C (avr-gcc) · **Esforço:** baixo · **Risco:** baixo
+
+Nos projetos AVR em C com Makefile próprio (fora do Arduino, que já usa LTO), compilar e ligar com -Os -flto -mcall-prologues -Wl,--relax.
+
+**Ganho:** Projeto de teste em 4 arquivos: 4.686 contra 5.328 bytes de flash só com -Os (12% menos); só o -flto deu 4.910 (8% menos). Tamanhos determinísticos.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Num arquivo só o -flto não muda nada (4.910 igual). O -mcall-prologues deixa cada chamada de função uns ciclos mais lenta; tirar dele se o laço for crítico.
+
+#### 997. printf_min no AVR quando só imprime inteiro e texto
+**Categoria:** memória · **Componente:** firmware AVR em C (avr-libc) · **Esforço:** baixo · **Risco:** médio
+
+Ligar com -Wl,-u,vfprintf -lprintf_min quando o firmware só imprime inteiros e textos sem formatação de largura.
+
+**Ganho:** Firmware de teste com ponto fixo: 2.580 contra 2.958 bytes de flash (13% menos), tamanho determinístico.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A versão mínima não entende largura nem preenchimento: %02X e %02d saem sem o zero à esquerda, então conferir a saída. Se precisar disso, manter o printf normal.
+
+#### 998. yosys com -abc9 na síntese pro iCE40
+**Categoria:** ferramentas · **Componente:** yosys + nextpnr (FPGA iCE40) · **Esforço:** baixo · **Risco:** baixo
+
+Sintetizar com synth_ice40 -abc9 em vez do fluxo abc padrão.
+
+**Ganho:** FIR de 8 taps com ALU de 16 bits no HX8K: 46,6 contra 44,4 MHz de frequência máxima (5% mais, mediana de 3 sementes do nextpnr), 1.466 contra 1.486 LUTs, síntese em 1.184 contra 1.255 ms com 29 contra 37 MB.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Ganho pequeno e o yosys 0.33 ainda chama o -abc9 de experimental; conferir a simulação pós-síntese no primeiro uso.
+
+#### 999. advzip nas ROMs que precisam continuar em zip
+**Categoria:** armazenamento · **Componente:** advancecomp (advzip) · **Esforço:** baixo · **Risco:** baixo
+
+Quando o emulador ou o conjunto exige zip (MAME, FBNeo, coleções que o frontend lê em zip), recompactar uma vez com advzip -z -4, que usa zopfli e continua gerando zip comum.
+
+**Ganho:** freedoom1.wad: 9,44 MB contra 10,28 MB do zip -9 (8% menos); três arquivos de jogo, 57,7 MB em zip -9, caíram pra 55,4 MB (4%); descompactar ficou igual (0,18 contra 0,19 s).
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** Compactar é lento (216 s pros três, um núcleo só), então é coisa de rodar uma vez, de noite. Arquivo que já vem comprimido quase não muda. O CRC dos arquivos de dentro continua o mesmo, mas o zip em si muda de hash.
+
+#### 1000. ROMs de cartucho soltas em pasta com zstd do Btrfs
+**Categoria:** armazenamento · **Componente:** Btrfs (compressão por pasta) · **Esforço:** baixo · **Risco:** baixo
+
+Pra ROMs e WADs que o emulador abre direto, deixar os arquivos soltos numa pasta com compressão do Btrfs (btrfs property set pasta compression zstd:3) em vez de dentro de zip ou 7z.
+
+**Ganho:** Compressão estimada em blocos de 128 KiB nos WADs do Freedoom: 11,1 MB com zstd:3 contra 10,2 MB do zip -9 (só 9% maior); e o RetroArch abriu uma ROM de 32 MB solta em 155 ms contra 350 ms em zip e 574 ms em 7z; mediana de 5.
+
+**Fonte:** medido aqui (nuvem, 4 núcleos Xeon)
+
+**Nota:** A diferença na abertura é de décimos de segundo. Não serve pra quem mantém coleção verificada em zip. A compressão foi estimada por bloco, como o Btrfs faz, não num Btrfs de verdade.
+
 ## O que não vale a pena
 
 - **x86-64-v3 sozinho:** medido: 0,94x a 0,99x, sem ganho
@@ -10070,6 +11174,54 @@ No nginx usado em desenvolvimento ou só na rede de casa, pôr access_log off (o
 - **core.splitIndex nos repositórios grandes:** Medido aqui: add, commit e reset em 15 mil arquivos levaram 179 contra 188 ms (5%, mediana de 7).
 - **pack.compression=1 pra acelerar o gc:** Medido aqui: repack completo de 25 mil commits em 7.171 contra 7.721 ms (7%, mediana de 3), com pack de 42 contra 41 MB.
 - **Ignorar pasta de build no .gitignore pra acelerar o git status:** Medido aqui: com 20 mil arquivos soltos em build/, git status levou 11,9 ms e com a pasta ignorada 17,0 ms (mediana de 7); o git não desce na pasta não rastreada no modo normal. Ignorar continua certo pra não poluir o status, mas não acelera.
+- **dtostrf no lugar do printf com float no AVR:** Medido aqui: 4.882 contra 4.910 bytes de flash (0,6%), porque a conversão de float continua ligada; o ganho de verdade vem de tirar o float (ponto fixo).
+- **LTO num firmware AVR de um arquivo só:** Medido aqui: 4.910 bytes com e sem -flto; só ajuda com vários arquivos, e o Arduino já liga sozinho.
+- **-O2 no lugar de -Os no firmware AVR:** Medido aqui: 5.008 contra 4.910 bytes (2% maior) sem ganho de tempo que valha num firmware que espera a serial.
+- **--max-allocs-per-node alto no sdcc:** Medido aqui no STM8: 830 contra 854 bytes (2,8% menor) com compilação 5,4 vezes mais lenta (1,41 contra 0,26 s); --opt-code-size deu só 848 bytes.
+- **.options interp no ngspice:** Medido aqui: 662 contra 715 ms e 32,5 contra 32,9 MB; quando o passo já é parecido com o tstep não muda nada, o que ajuda é o .save.
+- **const() nas constantes do MicroPython:** Medido aqui no port unix: 6.642 contra 7.320 us (9%); bom hábito, mas ganho pequeno perto de viper e .mpy.
+- **--ieee-asserts=disable no GHDL:** Medido aqui: 2.136 contra 2.232 ms (4%), dentro do ruído; o ganho é trocar mcode por LLVM.
+- **octave-cli no lugar de octave --no-gui:** Medido aqui: 68 contra 77 ms na partida e mesma RAM (42 MB); já coberto pelo item do -W e --norc.
+- **WINEDEBUG=-all pra abrir jogo mais rápido:** Medido aqui: wine cmd /c exit levou 181 ms com o log padrão contra 183 ms com -all (mediana de 7). Num reg query recursivo de 1.266 ms caiu pra 1.115 ms (12%). Só ajuda programa que enche o log de fixme; não muda a abertura.
+- **mscoree e mshtml desligados ao criar o prefixo:** Medido aqui: wineboot -i em 9.571 ms e 690 MB sem override contra 10.073 ms e 690 MB com; sem wine-mono e wine-gecko instalados o Wine já pula os dois. Com o mono instalado mudaria, mas aí quebra jogo que precisa de .NET.
+- **winemenubuilder desligado pra criar prefixo mais rápido:** Medido aqui: 8.624 contra 9.571 ms (10%, dentro da variação de 3 rodadas) e o mesmo tamanho. Serve pra não encher o menu de atalhos, não pra velocidade.
+- **gambatte no lugar do mGBA pro Game Boy:** Medido aqui: em tempo real, 1,73 contra 1,87 s de CPU em 15 s (7%) e a mesma RAM. Sem limite de quadros o gambatte foi 23% mais rápido, mas a 60 quadros a diferença some.
+- **mgba-sdl sozinho no lugar do RetroArch pra gastar menos RAM:** Medido aqui: 151 MB de RSS nos dois. E o mgba-sdl, com o áudio dummy da máquina sem som, girou a 339% de CPU contra 18% do RetroArch.
+- **Cache de informações dos núcleos do RetroArch:** Medido aqui: abertura em 129 ms com core_info_cache_enable contra 133 ms sem (3%), com 250 arquivos .info.
+- **video_threaded no RetroArch pra aliviar a CPU:** Medido aqui: 3,77 contra 3,73 s de CPU em 15 s com snes9x em tempo real; igual.
+- **Reamostrador do RetroArch na qualidade máxima:** Medido aqui: 4,44 s de CPU em 15 s na qualidade 5 contra 3,79 s no padrão e 3,73 s na mínima. A máxima custa 17% e a mínima não ganha nada sobre o padrão; a regra de não subir já está no item do reamostrador do PipeWire.
+- **Desligar os dispositivos de som que o jogo DOS não usa:** Medido aqui: DOSBox com programa animado, 1,90 contra 1,93 s de CPU em 10 s (2%) sem Sound Blaster, speaker, Tandy e Disney.
+- **Hash maior no Stockfish pra analisar mais rápido:** Medido aqui: bench com 4 threads até profundidade 18 levou 6.541 ms com 16 MB, 7.001 ms com 64 MB e 6.746 ms com 256 MB. Em busca curta não muda; em análise longa de uma posição só pode ajudar, mas isso não foi medido.
+- **gamemode junto com o nula-gamer:** Medido aqui: o gamemoded parado usa 2,6 MB de RSS e o gamemoderun soma uns 19 ms na abertura. É barato, mas repete o que o nula-gamer já faz.
+- **Hunk de 2048 bytes no CHD de DVD:** Medido aqui: 80,8 contra 82,2 MB (1,7% menor) e extrair ficou 10% mais lento (4,0 contra 3,6 s).
+- **Chromium com --renderer-process-limit pra poupar RAM:** Medido aqui: 10 abas em 10 sites, limite de 4 processos deu 1.226 a 1.267 MB contra 1.313 a 1.328 MB (6% menos), juntando sites diferentes no mesmo processo; não paga a perda de isolamento.
+- **Chromium em modo de aparelho fraco (--enable-low-end-device-mode):** Medido aqui: 14% menos PSS (1.118 a 1.135 contra 1.313 a 1.328 MB), mas o teste de JavaScript ficou 46% mais lento (4.687 contra 3.211 ms); com 16 GB não compensa.
+- **Chromium com V8 em lite mode (--js-flags=--lite-mode):** Medido aqui: 9% menos PSS (1.197 a 1.210 MB) e JavaScript 65% mais lento (5.284 contra 3.211 ms); junto com o modo de aparelho fraco não ganhou mais nada.
+- **WebKitGTK (Epiphany, luakit) como navegador leve:** Medido aqui: as mesmas 10 abas no WebKitGTK 2.52 ocuparam 2.153 a 2.185 MB contra 1.834 a 1.895 MB do motor Chromium no mesmo Xvfb, uns 16% a mais.
+- **Back-forward cache desligado no Chromium:** Medido aqui: uma aba navegando por 5 páginas ficou em 431 a 452 MB com o padrão e 434 a 455 MB com --disable-features=BackForwardCache; sem diferença.
+- **--single-process nos apps com QtWebEngine:** Medido aqui: janela com uma página caiu de 408 a 410 MB pra 378 a 401 MB (uns 4%), num modo que o Chromium não suporta e que derruba tudo junto se a página travar.
+- **escape-time 0 no tmux:** Medido aqui: o ESC chega em 501 ms com escape-time 500 contra 10,7 ms com 10 e 6,9 ms com 0, mas o tmux 3.5 do Void já usa 10 ms como padrão.
+- **most no lugar do less:** Medido aqui: abrir log de 90 MB deu 4,3 ms no most contra 5,1 ms no less e 9,7 contra 9,6 MB (empate).
+- **ss no lugar de netstat e lsof:** Medido aqui: com 3 mil sockets, ss -tlnp 18,0 ms, netstat 24,2 ms e lsof 42,1 ms; poucos milissegundos num comando que se roda de vez em quando.
+- **hist_ignore_dups no lugar de hist_ignore_all_dups no zsh:** Medido aqui: 50 mil linhas e 300 comandos novos deram 30,3 ms com all_dups contra 33,3 ms; a opção não custa nada.
+- **vcs_info só com git no zsh:** Medido aqui: 3,2 contra 2,2 ms por prompt fora de repositório (50 prompts em 158,6 contra 112,0 ms); 1 ms não vale um item próprio.
+- **Opções do fzf pra filtrar mais rápido (--algo=v1, --no-sort, --exact):** Medido aqui: filtrar 1 milhão de caminhos deu 202 a 214 ms com qualquer opção contra 207 ms do padrão.
+- **status.showUntrackedFiles=no no repositório de dotfiles:** Medido aqui: git status com 40 mil arquivos fora do repositório levou 8,6 contra 3,9 ms; o git já não desce nas pastas não rastreadas, o ganho real é só tirar a lista da tela.
+- **Samba sem impressoras (load printers = no, disable spoolss):** Medido aqui: sem CUPS instalado o smbd ficou igual, 17,5 MB de PSS e pronto em 70 contra 75 ms.
+- **use sendfile = yes no Samba:** Medido aqui: get de 256 MB pelo veth em 293 e 297 ms contra 283 e 333 ms do padrão, dentro do ruído; num gigabit o cabo limita antes da CPU.
+- **min receivefile size no Samba:** Medido aqui: put de 256 MB em 278 e 316 ms contra 295 e 332 ms do padrão, cerca de 5%.
+- **Samba com store dos attributes = no:** Medido aqui: criar 300 arquivos numa pasta de 30.000 em 138 contra 143 e 147 ms só com case sensitive, cerca de 4%.
+- **Trocar Samba por HTTP ou rsync pra arquivo grande:** Medido aqui: 256 MB a 400 Mbit/s e 7 ms de RTT em 359 Mbit/s no smbclient, 353 no rsync e 365 no curl; sem diferença.
+- **python -m http.server com --protocol HTTP/1.1:** Medido aqui: wget -r da pasta de 2.008 arquivos em 30.323 contra 29.189 ms em HTTP/1.0, sem ganho.
+- **tar com zstd -1 pela Wi-Fi pra pasta de fotos:** Medido aqui: 1.715 contra 1.796 ms do tar puro com dados incompressíveis a 100 Mbit/s, cerca de 5%.
+- **Avahi desligado pra poupar RAM:** Medido aqui: avahi-daemon sem D-Bus com 1,0 MB de PSS e 3,7 MB de RSS; pouco pra valer perder a descoberta de impressora e de aparelhos.
+- **rpcbind desligado:** Medido aqui: 1,2 MB de PSS e 4,0 MB de RSS parado; ganho pequeno demais.
+- **arp-scan no lugar do nmap -sn pra achar aparelho:** Medido aqui: 1.857 contra 1.893 ms numa /24 com as opções padrão; só com -r 1 caiu pra 1.092 ms, com menos repetição e risco de não ver aparelho dormindo.
+- **ss no lugar do netstat:** Medido aqui: com 10 mil sockets, ss -tan em 23,2 contra 27,8 ms e com -p 66,4 contra 68,7 ms; diferença pequena no uso de casa.
+- **tcp_rmem máximo de 32 MB pra download de longe:** Medido aqui: 400 Mbit/s com 80 ms de RTT deram 376 contra 365 Mbit/s do padrão de 6 MB, cerca de 3%.
+- **Jumbo frame (MTU 9000) no cabo entre os PCs:** Medido aqui: no veth 15,2 contra 14,0 Gbit/s (9%), com a CPU saturada nos dois; num gigabit real o cabo limita bem antes.
+- **Desligar o conntrack pro tráfego da rede de casa:** Medido aqui: com firewall nft e conntrack no receptor, 15,0 contra 14,4 Gbit/s sem firewall, dentro do ruído.
+- **dhcp-authoritative no dnsmasq:** Medido aqui: aparelho pedindo IP de outra rede pegou endereço em 109 contra 116 ms do padrão com o udhcpc, sem diferença.
 
 ## Como medi
 
@@ -10087,5 +11239,6 @@ No nginx usado em desenvolvimento ou só na rede de casa, pôr access_log off (o
 - 601 em diante: Blender, Inkscape, darktable, RawTherapee, GIMP, Krita e Godot em linha de comando; LilyPond, MuseScore, FluidSynth, SoX e ffmpeg; Tesseract, ocrmypdf, PyMuPDF, biber, aspell e hunspell; sway sem tela pra lançadores, papel de parede, grim e área de transferência; ngspice, Go, Java e ffmpeg. Itens de jogo (NTSYNC, lsfg-vk, cache do Mesa) vêm das fontes.
 - 701 em diante: GCC, clang, clangd, sanitizers, heaptrack, perf; mypy, pytest, coverage, memray, uv; Vite, Rspack, esbuild, tsc, pnpm; Gradle, Maven, jlink, go test, golangci-lint, cargo. Projetos de verdade (yaml-cpp, rich, apps React de teste) medidos aqui.
 - 801 em diante: pandas, numpy, scipy, R, Octave e Miller com dados sintéticos; PostgreSQL, Valkey, nginx, lighttpd, Caddy e mosquitto só em localhost; scikit-learn, LightGBM, onnxruntime e faiss na CPU; git com repositórios gerados, exiv2, ImageMagick, vips, SVT-AV1 e ffmpeg com fotos e vídeo de teste. A máquina estava carregada por outras medições em parte do tempo, então os números são medianas intercaladas.
+- 901 em diante: simavr, MicroPython, sigrok, ghdl, yosys e pyserial numa pty; Wine 64 bits, chdman, DOSBox, RetroArch e Stockfish; bash, zsh, fish e o motor Chromium pelo QtWebEngine (Firefox e Chromium não instalaram aqui); rede entre namespaces com um emulador de Wi-Fi feito pra isso, porque o kernel da nuvem não tem netem. Wi-Fi de verdade, adb com aparelho e PlatformIO ficaram sem medida.
 - 586 em diante (escola): relatório de 22 páginas compilado em Typst, pdflatex e lualatex, Verilog no Icarus e no Verilator, SymPy contra SymEngine, OpenBLAS com 1 e 4 threads, matplotlib, gnuplot, Octave e Jupyter, todos com mediana de 3 a 5 e a RAM de pico.
 - Exec: 1.000 execuções de um hello world, mediana de 5 rodadas; RAM parada lida no /proc enquanto o processo dorme.
