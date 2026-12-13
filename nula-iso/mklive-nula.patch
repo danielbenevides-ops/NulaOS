@@ -14,7 +14,7 @@ index 6094bd5..461b217 100644
  MENU LABEL Re^boot
  COM32 reboot.c32
 diff --git a/mklive.sh b/mklive.sh
-index 82ac4c7..6c91648 100755
+index 82ac4c7..f748371 100755
 --- a/mklive.sh
 +++ b/mklive.sh
 @@ -133,7 +133,8 @@ install_prereqs() {
@@ -72,7 +72,35 @@ index 82ac4c7..6c91648 100755
      rm -rf "$GRUB_EFI_TMPDIR"
  }
  
-@@ -556,7 +556,7 @@ case "$TARGET_ARCH" in
+@@ -441,10 +441,23 @@ generate_squashfs() {
+     truncate -s "$((ROOTFS_SIZE+ROOTFS_SIZE))M" \
+ 	    "$BUILDDIR"/tmp/LiveOS/rootfs.img >/dev/null 2>&1
+     mkdir -p "$BUILDDIR/tmp-rootfs"
+-    mkfs.ext3 -F -m1 "$BUILDDIR/tmp/LiveOS/rootfs.img" >/dev/null 2>&1
+-    mount -o loop "$BUILDDIR/tmp/LiveOS/rootfs.img" "$BUILDDIR/tmp-rootfs"
+-    cp -a "$ROOTFS"/* "$BUILDDIR"/tmp-rootfs/
+-    umount -f "$BUILDDIR/tmp-rootfs"
++    # NulaOS: sem /dev/loop (container do Actions) o mount falhava calado e a
++    # ISO saía com o rootfs.img vazio (dracut: "Can't find a SQUASHFS
++    # superblock"). Agora tenta o loop e, se não der, monta o ext3 com
++    # mkfs.ext3 -d (sem mount); e confere que o rootfs.img tem o sistema.
++    if mkfs.ext3 -F -m1 "$BUILDDIR/tmp/LiveOS/rootfs.img" >/dev/null 2>&1 &&
++        mount -o loop "$BUILDDIR/tmp/LiveOS/rootfs.img" "$BUILDDIR/tmp-rootfs" 2>/dev/null; then
++        cp -a "$ROOTFS"/* "$BUILDDIR"/tmp-rootfs/ || die "Failed to copy rootfs"
++        umount -f "$BUILDDIR/tmp-rootfs" || die "Failed to umount rootfs.img"
++    else
++        print_step "No loop device, building rootfs.img with mkfs.ext3 -d..."
++        mkfs.ext3 -F -m1 -d "$ROOTFS" "$BUILDDIR/tmp/LiveOS/rootfs.img" >/dev/null ||
++            die "Failed to build rootfs.img"
++    fi
++    _used=$(dumpe2fs -h "$BUILDDIR/tmp/LiveOS/rootfs.img" 2>/dev/null |
++        awk -F: '/^Block count/{t=$2} /^Free blocks/{f=$2} /^Block size/{b=$2} END{print int((t-f)*b/1048576)}')
++    [ "${_used:-0}" -ge $((ROOTFS_SIZE / 2)) ] ||
++        die "rootfs.img has only ${_used:-0}M of ${ROOTFS_SIZE}M (copy failed)"
+     mkdir -p "$IMAGEDIR/LiveOS"
+ 
+     "$VOIDHOSTDIR"/usr/bin/mksquashfs "$BUILDDIR/tmp" "$IMAGEDIR/LiveOS/squashfs.img" \
+@@ -556,7 +569,7 @@ case "$TARGET_ARCH" in
  	x86_64*|i686*)
  		BOOTLOADERS=(syslinux grub)
  		IMAGE_TYPE='hybrid'

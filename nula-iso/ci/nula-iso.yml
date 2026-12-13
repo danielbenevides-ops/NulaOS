@@ -22,7 +22,10 @@ jobs:
         run: |
           xbps-install -Syu xbps
           xbps-install -Syu
-          xbps-install -y bash git mtools dosfstools xorriso squashfs-tools coreutils tar gzip
+          xbps-install -y bash git mtools dosfstools xorriso squashfs-tools coreutils tar gzip e2fsprogs
+          # o container não vê os /dev/loopN do host; sem eles a ISO saía sem o sistema
+          for i in 0 1 2 3 4 5 6 7; do [ -e /dev/loop$i ] || mknod -m 660 /dev/loop$i b 7 $i; done
+          ls -l /dev/loop-control /dev/loop0 || true
       - uses: actions/checkout@v4
       - name: construir
         run: |

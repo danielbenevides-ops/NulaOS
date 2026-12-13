@@ -120,5 +120,9 @@ if ! xorriso -indev "$SAIDA" -find / -name 'efiboot.img' 2>/dev/null | grep -q e
 	"$RAIZ/nula-rust/iso/build-uefi.sh" "$SAIDA" "$SAIDA.uefi" "$TRABALHO/uefi"
 	mv "$SAIDA.uefi" "$SAIDA"
 fi
+# a ISO com o sistema inteiro passa de 1 GB; bem menos que isso é sinal de
+# squashfs vazio (foi o que aconteceu no Actions sem /dev/loop)
+TAM=$(stat -c %s "$SAIDA")
+[ "$TAM" -gt 800000000 ] || { echo "ERRO: ISO com só $((TAM / 1048576)) MB, o sistema não entrou" >&2; exit 1; }
 ( cd "$(dirname "$SAIDA")" && sha256sum "$(basename "$SAIDA")" >"$(basename "$SAIDA").sha256" )
 echo "ISO pronta: $SAIDA ($(du -h "$SAIDA" | cut -f1))"
