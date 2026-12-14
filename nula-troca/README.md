@@ -40,6 +40,16 @@ o FACEIT recusando Windows que passa por outro carregador. Então:
 
 Pro Windows, a máquina é igual a um PC só com Windows.
 
+## Instalar num NulaOS já instalado
+
+A ISO de 13/12/2026 não traz o nula-troca. Com a pasta `nula-troca` no PC:
+
+    sudo sh nula-troca/instalar.sh
+
+Ele instala as dependências pelo xbps, baixa o shim do Ubuntu (confere o
+sha256), copia os comandos e os ganchos. Não mexe em Secure Boot, firmware
+nem partição. `--simular` mostra o que faria; `--remover` tira os arquivos.
+
 ## Como ligar no PC (uma vez)
 
 1. Windows instalado em UEFI/GPT, no outro SSD ou em outra partição.

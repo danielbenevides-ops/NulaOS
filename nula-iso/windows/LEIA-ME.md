@@ -15,7 +15,7 @@ NulaOS direto dele. O disco do Windows nunca é tocado (o script recusa).
    LEIA-ME e o `preparar-ssd.ps1`: tire só o `.ps1` do zip (a ISO o script
    acha sozinho no zip).
 3. **Desligue o Secure Boot** no BIOS (Del ao ligar). Depois de instalado dá
-   pra ligar de novo com o `nula-sb`, de dentro do NulaOS.
+   pra ligar de novo com o `nula-sb`, que vem com o nula-troca.
 4. **Simule primeiro** (não muda nada, só mostra):
 
        powershell -ExecutionPolicy Bypass -File preparar-ssd.ps1 -Simular
@@ -33,7 +33,8 @@ NulaOS direto dele. O disco do Windows nunca é tocado (o script recusa).
    já sugere o SSD da live (marcado "este tem a live") e marca o do Windows
    como "tem Windows". Escolha o SSD secundário e digite `APAGAR`.
 8. Pronto: ao reiniciar, entra o NulaOS, e o Windows aparece no menu do GRUB.
-   O `nula-windows` (do nula-troca) também troca pro Windows quando quiser.
+   Pra trocar pro Windows sem fechar nada (`nula-windows`), instale depois o
+   nula-troca: `sudo sh nula-troca/instalar.sh` (veja `nula-troca/README.md`).
 
 Tamanho: o NulaOS precisa de **40 GB no mínimo**; pra jogar pela Steam,
 **150 GB ou mais**.
