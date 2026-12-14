@@ -69,6 +69,40 @@ nem partição. `--simular` mostra o que faria; `--remover` tira os arquivos.
 O gancho `/etc/kernel.d/post-install/60-nula-sb` reassina o UKI quando o kernel
 atualiza.
 
+## Troca hibernando os dois lados (14/12/2026)
+
+- `nula-windows` hiberna o Nula e liga o Windows. O `Voltar-pro-Nula.cmd`
+  agora também HIBERNA o Windows (`shutdown /h`) em vez de reiniciar, então
+  os dois voltam com tudo aberto e nenhum dos dois faz boot do zero.
+  `Voltar-pro-Nula.cmd -Reiniciar` faz o jeito antigo. Ele liga a hibernação
+  do Windows (`powercfg /hibernate on` e `/type full`) se estiver desligada.
+- Imagem do Nula em LZ4 em vez de LZO: restaura em ~3,8 s contra ~4,4 s
+  (Phoronix, Linux 6.9). O `nula-sb hibernacao` põe o lz4 no initramfs, o
+  `nula-sb montar` marca o UKI, e o gancho do zzz só usa LZ4 com a marca.
+  Sem ela, fica no LZO, que sempre funciona.
+- Cuidado: com o Windows hibernado, NÃO monte as partições NTFS do Windows
+  com escrita pelo Nula. O Windows acorda achando que o disco está como ele
+  deixou e pode corromper arquivos. Só leitura (`mount -o ro`) é seguro.
+
+O piso do tempo é o POST da placa: toda troca passa por um reinício, e
+nenhum sistema pula o firmware pra ligar o outro (kexec só liga Linux).
+
+### Roteiro da BIOS (Mancer B450M-DA), pra fazer na mão
+
+Antes, meça no Windows: Gerenciador de Tarefas > Inicializar > "Último tempo
+do BIOS". A ASRock diz que placas AM4 levam 30 a 45 s do botão ao desktop.
+
+1. Fast Boot ligado (pula testes de hardware e a espera de teclas).
+2. CSM desligado (só UEFI; o Nula e o Windows já são UEFI).
+3. Logo em tela cheia e espera do POST no mínimo, se a BIOS tiver.
+4. Controladoras que você não usa desligadas (LAN PXE, SATA vazio).
+5. Não mexa na RAM depois de estabilizar: mudar a RAM refaz o treino.
+   O "Memory Context Restore" é das placas AM5 com DDR5 (MSI: 43 s → 22 s);
+   não achei essa opção pra AM4.
+
+Depois de cada mudança, confira se o F11/menu de boot ainda abre e se o
+Secure Boot segue com as chaves de fábrica.
+
 ## Cuidados
 
 - O Windows não pode escrever na partição do Nula enquanto ele dorme. Não

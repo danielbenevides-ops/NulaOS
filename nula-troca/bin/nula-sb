@@ -114,6 +114,12 @@ cmd_montar() {
 	install -m 644 "$tmp/nula.signed.efi" "$d/grubx64.efi"
 	sync
 	diz "UKI do kernel $v assinado em $d/grubx64.efi"
+	# Marca se este UKI leva o lz4 (o gancho do zzz só usa LZ4 com a marca).
+	if command -v lsinitrd >/dev/null && lsinitrd "$i" 2>/dev/null | grep -q 'kernel/crypto/lz4\.ko'; then
+		install -d -m 755 /etc/nula && printf '%s\n' "$v" > /etc/nula/hib-lz4
+	else
+		rm -f /etc/nula/hib-lz4
+	fi
 }
 
 cmd_entrada() {
@@ -158,6 +164,21 @@ cmd_hibernacao() {
 	printf '%sresume=UUID=%s resume_offset=%s\n' "$base" "$uuid" "$off" > "$CMDLINE"
 	tam_mib=$(( $(stat -c %s "$f") / 1048576 ))
 	diz "swapfile de ${tam_mib} MiB em $f, ligado só na hora de hibernar (o zram fica sozinho no dia a dia)"
+	# LZ4 na imagem de hibernação: restaura ~15% mais rápido que o LZO padrão
+	# (3,8 s x 4,4 s, Linux 6.9). O kernel do Void traz o lz4 como módulo, e
+	# na volta ele tem que estar carregado ANTES do resume (os processos já
+	# estão congelados ali, então o kernel não consegue pedir o módulo). Por
+	# isso o force_drivers no initramfs. O gancho do zzz só escolhe LZ4 se o
+	# 'montar' confirmou que o UKI deste kernel leva o módulo.
+	install -d -m 755 /etc/dracut.conf.d
+	printf '# nula-sb: lz4 carregado cedo pra restaurar a hibernação em LZ4\nforce_drivers+=" lz4 "\n' \
+		> /etc/dracut.conf.d/50-nula-hibernar-lz4.conf
+	v=$(uname -r)
+	if command -v dracut >/dev/null && dracut --force "/boot/initramfs-$v.img" "$v" >/dev/null 2>&1; then
+		diz "initramfs do kernel $v refeito com o lz4"
+	else
+		diz "aviso: não refiz o initramfs; a hibernação segue em LZO (funciona igual, só um pouco mais lenta)"
+	fi
 	diz "linha de boot em $CMDLINE; agora rode '$PROG montar' e reinicie"
 }
 

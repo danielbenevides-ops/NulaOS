@@ -2,6 +2,14 @@
 # NulaOS: liga o swapfile de hibernação (nula-sb hibernacao) só na hora de
 # hibernar. No dia a dia ele fica desligado e o zram trabalha sozinho.
 [ "$ZZZ_MODE" = hibernate ] || exit 0
+
+# LZ4 em vez de LZO, só se o UKI deste kernel leva o módulo (nula-sb montar
+# grava a marca). Sem a marca fica no LZO, que o kernel sempre sabe ler.
+if [ "$(cat /etc/nula/hib-lz4 2>/dev/null)" = "$(uname -r)" ] &&
+	[ -w /sys/module/hibernate/parameters/compressor ] && modprobe lz4 2>/dev/null; then
+	echo lz4 > /sys/module/hibernate/parameters/compressor 2>/dev/null || true
+fi
+
 f=$(cat /etc/nula/swap-hibernar 2>/dev/null) || exit 0
 [ -f "$f" ] || exit 0
 awk -v f="$f" 'NR>1 && $1==f {a=1} END{exit !a}' /proc/swaps && exit 0
