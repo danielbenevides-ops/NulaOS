@@ -126,3 +126,24 @@ sem a trava de lockdown (como o do Void).
 
 Não testado: PC real, Windows de verdade, Vanguard/Ricochet no Windows com
 MOK inscrita, `nula-sb hibernacao` num btrfs real, o script do Windows.
+
+## Animação do ∅ na troca (14/12/2026)
+
+Pra troca parecer mais rápida, o ∅ do NulaOS fica na tela do começo ao fim:
+
+- **Saindo do Nula:** o `nula-windows` abre o `nula-transicao` por cima da tela
+  (camada overlay do Wayland). O fundo escurece pra #050505 e o ∅ se desenha
+  em traço fino #b9b9ad (~0,7 s), aí o Nula hiberna. Quando o Nula acorda, o ∅
+  se abre e some (~0,65 s). Sem sessão Wayland, a troca segue sem animação.
+  `NULA_SEM_ANIMACAO=1` desliga.
+- **Saindo do Windows:** o `voltar-pro-nula.ps1` mostra o mesmo ∅ numa janela
+  WPF antes do `shutdown /h`; ela some quando o Windows volta, com um clique
+  ou depois de 2 min. `-SemAnimacao` desliga. Essa parte ainda não foi testada
+  num Windows de verdade: se der erro, a troca segue sem ela.
+- **No meio:** aparece o logo da placa. O Windows reusa esse logo quando acorda.
+  Trocar o logo da BIOS da Mancer exigiria gravar uma BIOS modificada, que pode
+  deixar a placa sem ligar; não recomendo.
+
+Código em `transicao/` (Rust, sem libwayland); o binário pronto fica em `bin/`.
+`nula-transicao demo` mostra a animação; `nula-transicao quadros PASTA` grava os
+quadros em PPM.

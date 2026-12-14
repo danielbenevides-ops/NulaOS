@@ -25,7 +25,8 @@ uso: $PROG [opção]
   -c, --checar    mostra se a máquina está pronta pra troca
   -n, --simular   diz o que faria, sem fazer
   -h, --ajuda     esta ajuda
-Variáveis: NULA_WIN_ENTRADA=0003 força a entrada do firmware.
+Variáveis: NULA_WIN_ENTRADA=0003 força a entrada do firmware;
+           NULA_SEM_ANIMACAO=1 troca sem a animação do ∅.
 FIM
 }
 
@@ -116,6 +117,46 @@ desmontar_compartilhadas() {
 		done
 }
 
+# Animação do ∅ (nula-transicao) por cima da sessão Wayland de quem chamou.
+# Se não tiver sessão, binário ou runuser, a troca segue sem animação.
+ANIM_PID=
+ANIM_USER=
+animacao_comecar() {
+	[ -z "${NULA_SEM_ANIMACAO:-}" ] || return 0
+	command -v nula-transicao >/dev/null && command -v runuser >/dev/null || return 0
+	uid=${PKEXEC_UID:-}
+	if [ -z "$uid" ] && [ -n "${SUDO_USER:-}" ]; then
+		uid=$(id -u "$SUDO_USER" 2>/dev/null) || return 0
+	fi
+	[ -n "$uid" ] && [ "$uid" != 0 ] || return 0
+	ANIM_USER=$(id -nu "$uid" 2>/dev/null) || return 0
+	rt=/run/user/$uid
+	wd=
+	for f in "$rt"/wayland-[0-9]*; do
+		case "$f" in *.lock) continue ;; esac
+		[ -S "$f" ] && { wd=${f##*/}; break; }
+	done
+	[ -n "$wd" ] || return 0
+	saida=$(mktemp) || return 0
+	runuser -u "$ANIM_USER" -- env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY="$wd" \
+		nula-transicao saida >"$saida" 2>/dev/null &
+	ANIM_PID=$!
+	# Espera a tela ficar coberta (no máximo 1,5 s) antes de hibernar.
+	i=0
+	while [ $i -lt 15 ] && ! grep -q pronto "$saida" 2>/dev/null; do
+		kill -0 "$ANIM_PID" 2>/dev/null || break
+		sleep 0.1; i=$((i + 1))
+	done
+	rm -f "$saida"
+}
+animacao_terminar() {
+	[ -n "$ANIM_PID" ] || return 0
+	# Avisa o próprio nula-transicao (o runuser fica no meio): ele abre o ∅ e some.
+	pkill -USR1 -x -u "$ANIM_USER" nula-transicao 2>/dev/null ||
+		kill -USR1 "$ANIM_PID" 2>/dev/null || true
+	ANIM_PID=
+}
+
 remontar() {
 	mount -a 2>/dev/null || aviso "não consegui remontar tudo do fstab; rode 'mount -a'"
 }
@@ -160,6 +201,8 @@ if [ "$MODO" = reiniciar ]; then
 fi
 
 echo "Hibernando e indo pro Windows..."
+trap animacao_terminar EXIT
+animacao_comecar
 if ! zzz -R; then
 	# zzz não roda os ganchos de volta quando falha
 	desligar_swap_hib
@@ -169,6 +212,7 @@ if ! zzz -R; then
 fi
 
 # Daqui pra baixo é a volta: o Nula acordou do disco.
+animacao_terminar
 remontar
 efibootmgr -q -N 2>/dev/null || true
 echo "De volta ao Nula."

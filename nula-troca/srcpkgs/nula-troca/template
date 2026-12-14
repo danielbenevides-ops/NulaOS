@@ -1,7 +1,7 @@
 # Template file for 'nula-troca'
 pkgname=nula-troca
 version=0.1.0
-revision=3
+revision=4
 short_desc="NulaOS: troca rápida Nula ⇄ Windows (hiberna e liga direto no Windows) com Secure Boot de fábrica"
 maintainer="dani"
 license="MIT"
@@ -27,6 +27,7 @@ do_install() {
 	local r=${FILESDIR}/../../..
 	vbin ${r}/bin/nula-windows
 	vbin ${r}/bin/nula-sb
+	vbin ${r}/bin/nula-transicao
 	vinstall shim/usr/lib/shim/shimx64.efi.signed.latest 644 usr/share/nula/shim shimx64.efi
 	vinstall shim/usr/lib/shim/mmx64.efi 644 usr/share/nula/shim
 	vinstall ${FILESDIR}/60-nula-sb 755 etc/kernel.d/post-install

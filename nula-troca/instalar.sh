@@ -6,7 +6,7 @@
 #   1. instala as dependências pelo xbps;
 #   2. baixa o shim assinado pela Microsoft (pacote do Ubuntu) e confere o
 #      sha256 antes de usar;
-#   3. copia nula-windows, nula-sb, os ganchos do zzz e do kernel e os
+#   3. copia nula-windows, nula-sb, nula-transicao (animação do ∅), os ganchos do zzz e do kernel e os
 #      arquivos pro Windows.
 #
 # NÃO mexe em Secure Boot, firmware, chaves ou partições. Esses passos são seus,
@@ -26,6 +26,7 @@ DEPS="efibootmgr mokutil sbsigntool ukify systemd-boot-efistub openssl btrfs-pro
 ARQUIVOS="
 usr/bin/nula-windows
 usr/bin/nula-sb
+usr/bin/nula-transicao
 usr/share/nula/shim/shimx64.efi
 usr/share/nula/shim/mmx64.efi
 etc/kernel.d/post-install/60-nula-sb
@@ -57,7 +58,7 @@ case "${1:-}" in
 esac
 
 # --- conferências -----------------------------------------------------------
-for f in bin/nula-windows bin/nula-sb windows/Voltar-pro-Nula.cmd \
+for f in bin/nula-windows bin/nula-sb bin/nula-transicao windows/Voltar-pro-Nula.cmd \
 	srcpkgs/nula-troca/files/60-nula-sb \
 	srcpkgs/nula-troca/files/zzz/suspend-50-nula-hibernar \
 	srcpkgs/nula-troca/files/zzz/resume-50-nula-hibernar; do
@@ -105,6 +106,7 @@ diz "Copiando os arquivos"
 F=$AQUI/srcpkgs/nula-troca/files
 install -Dm755 "$AQUI/bin/nula-windows" "$RAIZ/usr/bin/nula-windows"
 install -Dm755 "$AQUI/bin/nula-sb" "$RAIZ/usr/bin/nula-sb"
+install -Dm755 "$AQUI/bin/nula-transicao" "$RAIZ/usr/bin/nula-transicao"
 install -Dm644 "$TMP/x/usr/lib/shim/shimx64.efi.signed.latest" "$RAIZ/usr/share/nula/shim/shimx64.efi"
 install -Dm644 "$TMP/x/usr/lib/shim/mmx64.efi" "$RAIZ/usr/share/nula/shim/mmx64.efi"
 install -Dm755 "$F/60-nula-sb" "$RAIZ/etc/kernel.d/post-install/60-nula-sb"
